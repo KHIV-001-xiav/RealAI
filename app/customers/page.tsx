@@ -1,15 +1,14 @@
 import type { Metadata } from "next";
 import { DataTable } from "@/components/data-table";
 import { customers } from "@/lib/demo-data";
-import { formatCurrency } from "@/lib/format";
 
 export const metadata: Metadata = { title: "Customers" };
 
 const columns = [
-  { key: "name", label: "Customer", render: (row: (typeof customers)[number]) => <div className="customer-cell"><span className="customer-avatar">{row.initials}</span><span><strong>{row.name}</strong><small>{row.email}</small></span></div> },
+  { key: "name", label: "Customer", display: "customer" },
   { key: "segment", label: "Segment" },
   { key: "orders", label: "Orders" },
-  { key: "spend", label: "Total spend", render: (row: (typeof customers)[number]) => <span className="table-amount">{formatCurrency(row.spend)}</span> },
+  { key: "spend", label: "Total spend", display: "currency" },
   { key: "lastOrder", label: "Last order" }
 ] as const;
 
