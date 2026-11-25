@@ -126,7 +126,7 @@ export default async function DashboardPage() {
         </article>
         <aside className="panel insight-panel">
           <div className="insight-orb"><Icon name="sparkles" size={21} /></div><p className="eyebrow">XIAV INTELLIGENCE</p><h2>See the signal.<br /><span>Act with confidence.</span></h2>
-          <p className="insight-copy">The live workspace is connected. XiAV's AI workers will be built to use approved business records and explain recommended actions.</p><div className="insight-divider" />
+          <p className="insight-copy">The live workspace is connected. XiAV&apos;s AI workers will be built to use approved business records and explain recommended actions.</p><div className="insight-divider" />
           <div className="insight-row"><span className="insight-check"><Icon name="check" size={13} /></span><span>Business records stay scoped to your workspace.</span></div>
           <div className="insight-row"><span className="insight-check"><Icon name="check" size={13} /></span><span>Important actions require authorised approval.</span></div>
           <div className="insight-row"><span className="insight-check"><Icon name="check" size={13} /></span><span>Changes can be traced through the data layer.</span></div>
