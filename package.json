@@ -11,7 +11,8 @@
     "start": "next start",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
-    "schema:check": "node scripts/check-schema.mjs"
+    "schema:check": "node scripts/check-schema.mjs",
+    "prebuild": "npm run schema:check"
   },
   "dependencies": {
     "next": "16.4.6",
