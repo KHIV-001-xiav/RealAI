@@ -248,7 +248,7 @@ async function executeTool(
 
 export async function POST(request: NextRequest) {
   try {
-    const { supabase, userId, workspace } = await getWorkspaceContext();
+    const { supabase, userId, role, workspace } = await getWorkspaceContext();
     if (!userId || !workspace) return NextResponse.json({ error: "Please sign in and open your business workspace." }, { status: 401 });
 
     const token = process.env.AI_GATEWAY_API_KEY || process.env.VERCEL_OIDC_TOKEN;
@@ -316,7 +316,7 @@ export async function POST(request: NextRequest) {
         try {
           if (call.type !== "function") throw new Error("Unsupported tool type.");
           const args = parseToolArguments(call.function.arguments);
-          result = await executeTool(call.function.name, args, { supabase, userId, role: (await getWorkspaceContext()).role, workspace });
+          result = await executeTool(call.function.name, args, { supabase, userId, role, workspace });
         } catch (error) {
           console.error("XiAV tool execution failed:", error);
           result = { ok: false, result: { error: "The requested operation could not be completed safely." } };
