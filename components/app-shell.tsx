@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState, type ReactNode } from "react";
@@ -24,7 +25,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       {mobileOpen && <button className="mobile-scrim" aria-label="Close navigation" onClick={closeMenu} />}
       <aside className={`sidebar ${mobileOpen ? "sidebar--open" : ""}`}>
         <Link className="brand-lockup" href="/" onClick={closeMenu} aria-label="XiAV home">
-          <span className="brand-mark"><img src="/xiav-mark.svg" alt="" width="38" height="38" /></span>
+          <span className="brand-mark"><Image src="/xiav-mark.svg" alt="" width={38} height={38} priority unoptimized /></span>
           <span className="brand-word">XiAV<span className="brand-period">.</span><small>BUSINESS OPERATING SYSTEM</small></span>
         </Link>
 
