@@ -29,7 +29,9 @@ Copy `.env.example` to `.env.local` for local development. On Vercel, set these 
 In Supabase Dashboard → Authentication → URL Configuration, add the exact callback addresses used for testing:
 
 - Local: `http://localhost:3000/auth/callback`
-- Vercel preview: the stable preview hostname for `feat/xiav-auth-onboarding`, followed by `/auth/callback`.
+- Vercel preview: `https://realai-git-feat-xiav-auth-onboarding-khisaivanug-crypto.vercel.app/auth/callback`
+
+The branch preview is also available at `https://realai-git-feat-xiav-auth-onboarding-khisaivanug-crypto.vercel.app`. This hostname is the branch alias; a one-off deployment URL is not a substitute for it. Add the exact callback URL to the allow-list. Do not add a wildcard covering every preview deployment.
 
 The Supabase Site URL should be the intended application URL, not a one-off deployment URL. Keep the redirect allow-list narrow; do not use a broad wildcard for all Vercel deployments.
 
