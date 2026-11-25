@@ -279,7 +279,7 @@ export async function POST(request: NextRequest) {
       ...messages
     ];
     let finalText = "";
-    let actions: Array<{ name: string; ok: boolean; result: unknown }> = [];
+    const actions: Array<{ name: string; ok: boolean; result: unknown }> = [];
 
     for (let round = 0; round < 4; round += 1) {
       const response = await fetch(gatewayUrl, {
@@ -305,13 +305,13 @@ export async function POST(request: NextRequest) {
       };
       const assistantMessage = payload.choices?.[0]?.message;
       if (!assistantMessage) return NextResponse.json({ error: "The AI service returned an empty response. Try again." }, { status: 502 });
-      const calls = assistantMessage.tool_calls ?? [];
+      const calls = (assistantMessage.tool_calls ?? []).slice(0, 1);
       gatewayMessages.push({ role: "assistant", content: assistantMessage.content ?? null, ...(calls.length ? { tool_calls: calls } : {}) });
       if (!calls.length) {
         finalText = assistantMessage.content?.trim() || "I couldn't produce a response. Please try asking another way.";
         break;
       }
-      for (const call of calls.slice(0, 1)) {
+      for (const call of calls) {
         let result: { ok: boolean; result: unknown };
         try {
           if (call.type !== "function") throw new Error("Unsupported tool type.");
