@@ -647,3 +647,69 @@ revoke all on function public.create_order_with_items(uuid, jsonb)
   from public, anon;
 grant execute on function public.create_order_with_items(uuid, jsonb)
   to authenticated;
+
+
+-- Enforce that every inserted order has at least one line and its header total
+-- equals the sum of its line totals. Deferred checks allow the header and lines
+-- to be inserted in one transaction by the order RPC.
+create or replace function private.assert_order_total_matches_items()
+returns trigger
+language plpgsql
+security invoker
+set search_path = ''
+as $$
+declare
+  target_order_id uuid;
+  target_organisation_id uuid;
+  header_total bigint;
+  lines_total numeric;
+  line_count integer;
+begin
+  if tg_table_name = 'orders' then
+    target_order_id := new.id;
+    target_organisation_id := new.organisation_id;
+  else
+    target_order_id := new.order_id;
+    target_organisation_id := new.organisation_id;
+  end if;
+
+  select order_row.total_minor
+    into header_total
+  from public.orders as order_row
+  where order_row.id = target_order_id
+    and order_row.organisation_id = target_organisation_id;
+
+  if not found then
+    raise exception 'An order line must belong to an existing workspace order.'
+      using errcode = '23503';
+  end if;
+
+  select count(*), coalesce(sum(line.line_total_minor), 0)
+    into line_count, lines_total
+  from public.order_items as line
+  where line.order_id = target_order_id
+    and line.organisation_id = target_organisation_id;
+
+  if line_count < 1 or lines_total <> header_total then
+    raise exception 'An order must have at least one line and its total must match the sum of its line totals.'
+      using errcode = '23514';
+  end if;
+
+  return null;
+end;
+$$;
+
+revoke all on function private.assert_order_total_matches_items()
+  from public, anon;
+grant execute on function private.assert_order_total_matches_items()
+  to authenticated;
+
+create constraint trigger orders_require_matching_lines
+after insert on public.orders
+deferrable initially deferred
+for each row execute function private.assert_order_total_matches_items();
+
+create constraint trigger order_items_keep_header_total
+after insert on public.order_items
+deferrable initially deferred
+for each row execute function private.assert_order_total_matches_items();
