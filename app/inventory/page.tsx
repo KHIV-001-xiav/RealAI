@@ -1,17 +1,16 @@
 import type { Metadata } from "next";
 import { DataTable } from "@/components/data-table";
 import { inventory } from "@/lib/demo-data";
-import { formatCurrency } from "@/lib/format";
 
 export const metadata: Metadata = { title: "Inventory" };
 
 const columns = [
-  { key: "name", label: "Product", render: (row: (typeof inventory)[number]) => <div className="product-cell"><span className="product-avatar">{row.initials}</span><span><strong>{row.name}</strong><small>{row.sku}</small></span></div> },
+  { key: "name", label: "Product", display: "product" },
   { key: "category", label: "Category" },
   { key: "stock", label: "Available" },
   { key: "reorderAt", label: "Reorder point" },
-  { key: "unitPrice", label: "Unit price", render: (row: (typeof inventory)[number]) => <span className="table-amount">{formatCurrency(row.unitPrice)}</span> },
-  { key: "stock", label: "Stock health", render: (row: (typeof inventory)[number]) => { const low = row.stock <= row.reorderAt; return <span className={`status-badge status-badge--${low ? "warning" : "success"}`}><span className="status-dot" />{low ? "Low stock" : "Healthy"}</span>; } }
+  { key: "unitPrice", label: "Unit price", display: "currency" },
+  { key: "stock", label: "Stock health", display: "stock-health" }
 ] as const;
 
 export default function InventoryPage() {
