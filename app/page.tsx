@@ -9,8 +9,8 @@ const orderColumns = [
   { key: "reference", label: "Order" },
   { key: "customer", label: "Customer" },
   { key: "date", label: "Date" },
-  { key: "total", label: "Amount", render: (row: (typeof recentOrders)[number]) => <span className="table-amount">{formatCurrency(row.total)}</span> },
-  { key: "status", label: "Status", render: (row: (typeof recentOrders)[number]) => <span className={`status-badge status-badge--${row.statusTone}`}><span className="status-dot" />{row.status}</span> }
+  { key: "total", label: "Amount", display: "currency" },
+  { key: "status", label: "Status", display: "status" }
 ] as const;
 
 const stockWatch = inventory.filter((item) => item.stock <= item.reorderAt);
@@ -22,16 +22,13 @@ export default function DashboardPage() {
         <div><p className="eyebrow">WEDNESDAY, 25 NOVEMBER 2026</p><h1>Your business, <span>in view.</span></h1><p className="page-lede">A clearer picture of what is happening across your operations.</p></div>
         <Link className="button button--primary" href="/orders"><Icon name="shopping-bag" size={15} />View orders</Link>
       </section>
-
       <div className="demo-notice"><Icon name="info" size={16} /><span><strong>Preview workspace.</strong> All figures and records below are sample data, not connected to a real business.</span></div>
-
       <section className="metrics-grid" aria-label="Business summary">
         <article className="metric-card"><div className="metric-topline"><span className="metric-label">Sales this month</span><span className="metric-icon metric-icon--blue"><Icon name="chart" size={17} /></span></div><p className="metric-value">{formatCurrency(12480000)}</p><p className="metric-foot"><span className="metric-positive"><Icon name="trend-up" size={12} /> 8.4%</span><span>vs. previous month</span></p></article>
         <article className="metric-card"><div className="metric-topline"><span className="metric-label">Open orders</span><span className="metric-icon metric-icon--violet"><Icon name="package" size={17} /></span></div><p className="metric-value">28</p><p className="metric-foot"><span className="metric-muted">6 need attention</span></p></article>
         <article className="metric-card"><div className="metric-topline"><span className="metric-label">Low-stock items</span><span className="metric-icon metric-icon--amber"><Icon name="layers" size={17} /></span></div><p className="metric-value">{stockWatch.length.toString().padStart(2,"0")}</p><p className="metric-foot"><span className="metric-warning">Reorder review needed</span></p></article>
         <article className="metric-card"><div className="metric-topline"><span className="metric-label">Active customers</span><span className="metric-icon metric-icon--green"><Icon name="users" size={17} /></span></div><p className="metric-value">146</p><p className="metric-foot"><span className="metric-positive"><Icon name="trend-up" size={12} /> 12 new</span><span>this month</span></p></article>
       </section>
-
       <section className="dashboard-grid">
         <article className="panel">
           <div className="panel-heading"><div><p className="eyebrow">CORE OPERATIONS</p><h2>Recent orders</h2></div><Link className="text-link" href="/orders">All orders <Icon name="arrow-up-right" size={14} /></Link></div>
@@ -48,7 +45,6 @@ export default function DashboardPage() {
           <Link className="insight-link" href="/workers">Explore AI workers <Icon name="arrow-right" size={14} /></Link>
         </aside>
       </section>
-
       <section className="bottom-grid">
         <article className="panel"><div className="panel-heading"><div><p className="eyebrow">INVENTORY CONTROL</p><h2>Items to review</h2></div><Link className="text-link" href="/inventory">View inventory <Icon name="arrow-up-right" size={14} /></Link></div>
           <div className="stock-list">{stockWatch.map((item) => <div className="stock-row" key={item.sku}><div className="product-avatar">{item.initials}</div><div className="stock-product"><strong>{item.name}</strong><span>{item.sku} · Reorder at {item.reorderAt}</span></div><div className="stock-count"><strong>{item.stock}</strong><span>in stock</span></div><span className="status-badge status-badge--warning">Low stock</span></div>)}</div>
