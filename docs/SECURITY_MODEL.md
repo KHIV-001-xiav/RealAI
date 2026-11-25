@@ -13,6 +13,12 @@ XiAV handles business records and may eventually coordinate commercial transacti
 - Test access attempts across separate organisations.
 - Use least-privilege roles and deny access by default.
 
+## Audit integrity
+- Audit history is append-only from the application API: authenticated clients can read permitted events but cannot insert, update, or delete them.
+- Order creation and fulfilment-status events are written by private database triggers.
+- Trigger functions use a fixed empty search path, validate the authenticated workspace actor, and revoke direct execution from API roles.
+- Never accept client-supplied audit events as evidence that a business action occurred.
+
 ## AI security
 - Models do not receive unrestricted database access.
 - Retrieve only minimum authorised context.
