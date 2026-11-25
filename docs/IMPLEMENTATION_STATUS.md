@@ -1,0 +1,31 @@
+# RealAI Implementation Status
+
+Updated: 25 November 2026
+
+## Foundation delivered in this change
+
+- The XiAV product direction has been carried into the RealAI product vision and staged roadmap.
+- A Next.js, React, and TypeScript application scaffold has been added.
+- A responsive Business Command Centre preview and module information pages are in place.
+- The module map covers customers, orders, inventory, procurement, finance, AI assistance, AI workers, trade coordination, and workspace settings.
+- Architecture, security, AI-worker, trade-engine, and African platform strategy documents are recorded.
+- A Supabase schema draft covers organisation membership, customers, products, stock movements, orders, order items, and audit events with initial RLS policies.
+- A GitHub Actions workflow runs lint, TypeScript, and production-build checks.
+
+## Not yet implemented
+
+- Supabase project connection, authentication, or live database access.
+- Persistent customer, product, inventory, and order CRUD.
+- Live AI model calls, retrieval, or worker execution.
+- Approval queue and auditable action execution.
+- WhatsApp, SMS, mobile-money, banking, POS, or logistics integrations.
+- Trade matching, negotiation, fulfilment, or settlement.
+- Offline synchronisation and local-language voice workflows.
+
+## Important safeguards
+
+The dashboard figures are illustrative sample data. Do not use this preview to record real business information.
+
+The SQL file is a schema draft committed for review; it has not been applied to any Supabase project. Review it, run it only in a dedicated development project, check Supabase advisors, and test cross-organisation access before using live data.
+
+Do not mark a roadmap item complete until code, tests, and verification evidence exist. The first implementation milestone after this foundation is authenticated organisation workspaces and verified tenant isolation.
