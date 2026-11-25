@@ -38,28 +38,29 @@ for (const table of requiredTables) {
 
 // No client-facing grants to anonymous/public roles or the RLS-bypassing
 // service role. Service-role access belongs only in trusted server config.
-const grantStatements = [...sql.matchAll(/\\bgrant\\b[\\s\\S]*?;/gi)].map(([statement]) => statement);
+const grantStatements = [...sql.matchAll(new RegExp("\\bgrant\\b[\\s\\S]*?;", "gi"))]
+  .map(([statement]) => statement);
 for (const statement of grantStatements) {
   assert(
-    !/\\bto\\s+(?:public|anon|service_role)\\b/i.test(statement),
-    "Unsafe client grant detected: " + statement.replace(/\\s+/g, " ").trim()
+    !new RegExp("\\bto\\s+(?:public|anon|service_role)\\b", "i").test(statement),
+    "Unsafe client grant detected: " + statement.replace(new RegExp("\\s+", "g"), " ").trim()
   );
 }
 
 // The only SECURITY DEFINER routine must be the private owner-bootstrap
 // trigger, with a fixed search_path and an authenticated-creator check.
-const securityDefinerCount = (sql.match(/\\bsecurity\\s+definer\\b/gi) ?? []).length;
+const securityDefinerCount = [...sql.matchAll(new RegExp("\\bsecurity\\s+definer\\b", "gi"))].length;
 assert(securityDefinerCount === 1, "Expected exactly one SECURITY DEFINER routine.");
 assert(
-  /create\\s+or\\s+replace\\s+function\\s+private\\.add_organization_creator_as_owner[\\s\\S]*?security\\s+definer[\\s\\S]*?set\\s+search_path\\s*=\\s*''[\\s\\S]*?auth\\.uid\\(\\)\\s+is\\s+distinct\\s+from\\s+new\\.created_by/i.test(sql),
+  new RegExp("create\\s+or\\s+replace\\s+function\\s+private\\.add_organization_creator_as_owner[\\s\\S]*?security\\s+definer[\\s\\S]*?set\\s+search_path\\s*=\\s*''[\\s\\S]*?auth\\.uid\\(\\)\\s+is\\s+distinct\\s+from\\s+new\\.created_by", "i").test(sql),
   "Private organization-owner trigger must use a fixed search_path and verify auth.uid()."
 );
 assert(
-  /revoke\\s+all\\s+on\\s+function\\s+private\\.add_organization_creator_as_owner\\(\\)\\s+from\\s+public,\\s+anon,\\s+authenticated/i.test(sql),
+  new RegExp("revoke\\s+all\\s+on\\s+function\\s+private\\.add_organization_creator_as_owner\\(\\)\\s+from\\s+public,\\s+anon,\\s+authenticated", "i").test(sql),
   "Private owner-bootstrap function must not be directly executable by client roles."
 );
 assert(
-  !/create\\s+(?:or\\s+replace\\s+)?function\\s+public\\.[\\s\\S]*?security\\s+definer/i.test(sql),
+  !new RegExp("create\\s+(?:or\\s+replace\\s+)?function\\s+public\\.[\\s\\S]*?security\\s+definer", "i").test(sql),
   "SECURITY DEFINER functions must not be created in the exposed public schema."
 );
 
@@ -71,23 +72,26 @@ for (const constraint of [
   "stock_movements_product_same_organization",
   "stock_movements_order_same_organization"
 ]) {
-  assert(new RegExp("constraint\\s+" + constraint + "\\b", "i").test(sql), "Missing tenant-safe foreign key: " + constraint);
+  assert(
+    new RegExp("constraint\\s+" + constraint + "\\b", "i").test(sql),
+    "Missing tenant-safe foreign key: " + constraint
+  );
 }
 
 assert(
-  /create\\s+policy\\s+stock_movements_insert_staff[\\s\\S]*?recorded_by\\s*=\\s*\\(select\\s+auth\\.uid\\(\\)\\)/i.test(sql),
+  new RegExp("create\\s+policy\\s+stock_movements_insert_staff[\\s\\S]*?recorded_by\\s*=\\s*\\(select\\s+auth\\.uid\\(\\)\\)", "i").test(sql),
   "Stock movement inserts must bind recorded_by to the authenticated user."
 );
 assert(
-  !/grant\\s+(?:all|update|delete)[\\s\\S]*?on\\s+public\\.stock_movements\\b/i.test(sql),
+  !new RegExp("grant\\s+(?:all|update|delete)[\\s\\S]*?on\\s+public\\.stock_movements\\b", "i").test(sql),
   "Stock movements must remain append-only for client roles."
 );
 assert(
-  !/grant\\s+insert[\\s\\S]*?on\\s+public\\.audit_events\\b/i.test(sql),
+  !new RegExp("grant\\s+insert[\\s\\S]*?on\\s+public\\.audit_events\\b", "i").test(sql),
   "Audit event insertion must remain server-side."
 );
 assert(
-  /revoke\\s+all\\s+on\\s+table[\\s\\S]*?public\\.audit_events[\\s\\S]*?from\\s+public,\\s+anon,\\s+authenticated/i.test(sql),
+  new RegExp("revoke\\s+all\\s+on\\s+table[\\s\\S]*?public\\.audit_events[\\s\\S]*?from\\s+public,\\s+anon,\\s+authenticated", "i").test(sql),
   "XiAV tables must begin with revoked default client privileges."
 );
 
