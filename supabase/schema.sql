@@ -439,14 +439,59 @@ create policy audit_events_select_member on public.audit_events
 -- Supabase's newer projects do not automatically expose new public tables to
 -- the Data API. Grant only the required authenticated operations; RLS above
 -- remains the row-level boundary. Anonymous clients receive no table grants.
-revoke all on all tables in schema public from public, anon, authenticated;
+-- Revoke only XiAV's tables; do not alter privileges on unrelated project tables.
+revoke all on table
+  public.profiles,
+  public.organizations,
+  public.organization_members,
+  public.customers,
+  public.products,
+  public.orders,
+  public.order_items,
+  public.stock_movements,
+  public.audit_events
+from public, anon, authenticated;
+
 grant usage on schema public to authenticated;
-grant select, insert, update on public.profiles to authenticated;
-grant select, insert, update on public.organizations to authenticated;
+
+grant select on public.profiles to authenticated;
+grant insert (id, display_name) on public.profiles to authenticated;
+grant update (display_name) on public.profiles to authenticated;
+
+grant select on public.organizations to authenticated;
+grant insert (name, slug, country_code, default_currency, created_by)
+  on public.organizations to authenticated;
+grant update (name, slug, country_code, default_currency)
+  on public.organizations to authenticated;
+
 grant select on public.organization_members to authenticated;
-grant select, insert, update on public.customers to authenticated;
-grant select, insert, update on public.products to authenticated;
-grant select, insert, update on public.orders to authenticated;
-grant select, insert, update on public.order_items to authenticated;
-grant select, insert on public.stock_movements to authenticated;
+
+grant select on public.customers to authenticated;
+grant insert (organization_id, name, business_name, phone, email, notes, is_active)
+  on public.customers to authenticated;
+grant update (name, business_name, phone, email, notes, is_active)
+  on public.customers to authenticated;
+
+grant select on public.products to authenticated;
+grant insert (organization_id, sku, name, category, unit, cost_price, selling_price, reorder_level, is_active)
+  on public.products to authenticated;
+grant update (sku, name, category, unit, cost_price, selling_price, reorder_level, is_active)
+  on public.products to authenticated;
+
+grant select on public.orders to authenticated;
+grant insert (organization_id, order_number, customer_id, status, payment_status, currency, total_amount, notes)
+  on public.orders to authenticated;
+grant update (order_number, customer_id, status, payment_status, currency, total_amount, notes)
+  on public.orders to authenticated;
+
+grant select on public.order_items to authenticated;
+grant insert (organization_id, order_id, product_id, product_name_snapshot, quantity, unit_price)
+  on public.order_items to authenticated;
+grant update (product_id, product_name_snapshot, quantity, unit_price)
+  on public.order_items to authenticated;
+
+grant select on public.stock_movements to authenticated;
+grant insert (organization_id, product_id, order_id, movement_type, quantity_delta, note, recorded_by)
+  on public.stock_movements to authenticated;
+
 grant select on public.audit_events to authenticated;
