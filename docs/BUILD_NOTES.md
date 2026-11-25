@@ -17,6 +17,12 @@
 - Added Settings overview for workspace, team permissions, integrations and security.
 - Expanded sidebar navigation to cover all ten dashboard areas.
 
+## Backend foundation draft
+- Added a reviewed SQL schema for profiles, organisations, memberships, customers, products, orders, order items, stock movements and audit events.
+- Enabled RLS in the schema for every public table and scoped policies through organisation memberships.
+- Added explicit authenticated grants, column-level write grants, composite same-organisation foreign keys and append-only stock movement permissions.
+- The schema is committed as a source draft only; it has not been applied to Supabase because the only project currently visible to the connected Supabase tools is inactive. Confirm and activate the intended project before applying it.
+
 ## Current limitations
 - All visible business records and analytics are fictional sample data.
 - No authentication, database, organisation isolation or persistent writes exist yet.
