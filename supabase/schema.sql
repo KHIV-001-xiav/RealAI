@@ -1,4 +1,4 @@
--- RealAI business core schema draft.
+-- XiAV business core schema draft.
 -- Review before applying to a dedicated development Supabase project.
 -- This file is committed as a schema draft; it has NOT been run against a database.
 
