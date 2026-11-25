@@ -30,7 +30,8 @@ function renderCell<T extends object>(row: T, column: Column<T>): ReactNode {
 
   if (column.display === "status") {
     const allowedTones = ["success", "warning", "info", "neutral"];
-    const rawTone = String(record.statusTone ?? "neutral");
+    const toneKey = `${String(column.key)}Tone`;
+    const rawTone = String(record[toneKey] ?? record.statusTone ?? "neutral");
     const tone = allowedTones.includes(rawTone) ? rawTone : "neutral";
     return <span className={`status-badge status-badge--${tone}`}><span className="status-dot" />{String(value ?? "—")}</span>;
   }
