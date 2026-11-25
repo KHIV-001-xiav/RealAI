@@ -137,6 +137,25 @@ create index orders_org_status_created_idx
 create index order_items_org_order_idx on public.order_items (organisation_id, order_id);
 create index audit_events_org_created_idx on public.audit_events (organisation_id, created_at desc);
 
+-- Ledger-derived stock balances. SECURITY INVOKER makes the querying role's
+-- base-table grants and Row Level Security policies apply to this view.
+create or replace view public.product_stock_balances
+with (security_invoker = true)
+as
+select
+  product.id as product_id,
+  product.organisation_id,
+  coalesce(sum(movement.quantity_delta), 0::numeric) as quantity_on_hand
+from public.products as product
+left join public.stock_movements as movement
+  on movement.product_id = product.id
+ and movement.organisation_id = product.organisation_id
+group by product.id, product.organisation_id;
+
+comment on view public.product_stock_balances is
+  'Ledger-derived stock balances; security_invoker preserves the underlying organisation RLS policies.';
+
+
 -- These narrowly-scoped helpers are SECURITY DEFINER only to avoid recursive
 -- RLS checks when a policy consults organisation_members. They live in a
 -- non-exposed schema, have an empty search_path, qualify every table, and
@@ -337,6 +356,8 @@ grant update (sku, name, description, unit, selling_price_minor, reorder_level, 
   on public.products to authenticated;
 
 grant select, insert on public.stock_movements to authenticated;
+revoke all on public.product_stock_balances from anon, authenticated, public;
+grant select on public.product_stock_balances to authenticated;
 
 grant select, insert on public.orders to authenticated;
 grant update (status, currency, total_minor, notes, updated_at)

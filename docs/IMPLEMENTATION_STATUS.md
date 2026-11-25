@@ -18,7 +18,8 @@ Updated: 25 November 2026
 - Active Supabase project connection and end-to-end authentication/workspace validation. The existing `xiav-dev` project is currently inactive.
 - Customer creation and listing code is present but not yet validated against an active development database.
 - Product catalogue creation and listing code is present, including currency-aware selling-price storage and manager-level write checks; runtime validation is pending.
-- Inventory movement recording and stock-on-hand calculations; order creation and line-item workflows.
+- Inventory movement entry, a recent movement ledger, low-stock/negative-balance indicators, and a `security_invoker` stock-balance view are scaffolded; runtime validation is pending.
+- Order creation and line-item workflows.
 - Live AI model calls, retrieval, or worker execution.
 - Approval queue and auditable action execution.
 - WhatsApp, SMS, mobile-money, banking, POS, or logistics integrations.

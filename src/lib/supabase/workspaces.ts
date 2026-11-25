@@ -19,7 +19,7 @@ export async function getActiveWorkspace() {
   const subject = claimsData?.claims?.sub;
 
   if (claimsError || typeof subject !== "string" || !subject) {
-    return { workspace: null, authenticated: false, error: false };
+    return { workspace: null, authenticated: false, error: false, user_id: null };
   }
 
   const { data, error } = await supabase
@@ -31,7 +31,7 @@ export async function getActiveWorkspace() {
     .limit(1)
     .maybeSingle();
 
-  if (error) return { workspace: null, authenticated: true, error: true };
+  if (error) return { workspace: null, authenticated: true, error: true, user_id: subject };
 
   // Supabase's generated relationship type is not available until database types
   // are generated from the installed schema, so narrow the selected row here.
@@ -49,6 +49,7 @@ export async function getActiveWorkspace() {
   return {
     authenticated: true,
     error: false,
+    user_id: subject,
     workspace: {
       id: organisation.id,
       name: organisation.name,
