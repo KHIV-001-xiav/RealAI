@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState, type ReactNode } from "react";
 import { Icon, type IconName } from "@/components/icon";
+import { SignOutButton } from "@/components/sign-out-button";
 
 const workspaceLinks: Array<{ label: string; href: string; icon: IconName }> = [
   { label: "Overview", href: "/", icon: "grid" },
@@ -28,6 +29,10 @@ export function AppShell({ children }: { children: ReactNode }) {
   const current = allLinks.find((item) => item.href === pathname);
   const closeMenu = () => setMobileOpen(false);
 
+  if (pathname === "/login" || pathname === "/signup" || pathname === "/onboarding") {
+    return <>{children}</>;
+  }
+
   const renderLink = (item: (typeof allLinks)[number]) => {
     const active = pathname === item.href;
     return (
@@ -50,7 +55,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
         <div className="workspace-switcher">
           <span className="workspace-avatar">X</span>
-          <span className="workspace-copy"><strong>Demo business</strong><small>Preview environment</small></span>
+          <span className="workspace-copy"><strong>Your business</strong><small>Secure workspace</small></span>
           <Icon name="chevrons-up-down" size={15} />
         </div>
 
@@ -80,7 +85,8 @@ export function AppShell({ children }: { children: ReactNode }) {
             <div className="breadcrumb"><span>WORKSPACE</span><Icon name="chevron-right" size={13} /><strong>{current?.label ?? "Overview"}</strong></div>
           </div>
           <div className="topbar-right">
-            <span className="environment-pill"><span /> DEMO WORKSPACE</span>
+            <span className="environment-pill"><span /> SAMPLE DATA</span>
+            <SignOutButton />
             <button className="icon-button" aria-label="Notifications are not available in preview"><Icon name="bell" size={18} /><i /></button>
             <span className="topbar-divider" />
             <span className="topbar-avatar" aria-label="Workspace owner">X</span>
