@@ -93,6 +93,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           <div className="topbar-actions">
             <span className="preview-pill">PREVIEW MODE</span>
             <span className="topbar-date">Workspace preview</span>
+            {process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ? <form action="/auth/signout" method="post"><button className="signout-button" type="submit">Sign out</button></form> : null}
             <span className="topbar-user">K</span>
           </div>
         </header>

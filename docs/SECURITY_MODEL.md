@@ -5,6 +5,8 @@ XiAV handles business records and may eventually coordinate commercial transacti
 
 ## Identity and organisation boundaries
 - Authenticate every user before private workspace access.
+- Verify server-side JWT claims with Supabase Auth `getClaims()`; do not use `getSession()` as the server-side authorisation check.
+- Never base roles or organisation permissions on user-editable `user_metadata`.
 - Resolve organisation membership on the server.
 - Never trust an organisation ID merely because it came from a browser request.
 - Enforce tenant isolation with PostgreSQL RLS and server-side permission checks.

@@ -11,8 +11,9 @@ This roadmap turns the full XiAV vision into staged, testable releases. The dest
 - [ ] Add environment and contribution guidance.
 
 ## Phase 1 — Secure business workspace
-- [ ] Connect a development Supabase project.
-- [ ] Implement sign-up, sign-in, sign-out, and protected routes.
+- [ ] Restore and connect the existing `xiav-dev` development project.
+- [ ] Configure its URL and publishable key in local and hosting environments.
+- [ ] Verify sign-up, sign-in, sign-out, and protected routes against the active project.
 - [ ] Create organisation setup and membership invitations.
 - [ ] Verify RLS using cross-tenant tests.
 - [ ] Replace sample data with authenticated database queries.

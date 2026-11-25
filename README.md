@@ -26,7 +26,7 @@ Foundation stage. The first interface uses labelled sample data only. It is not 
 
 - Next.js App Router, React, and TypeScript.
 - Modular monolith first; split services only when justified.
-- Supabase Auth and PostgreSQL.
+- Supabase Auth and PostgreSQL, with cookie-based server-side sessions.
 - PostgreSQL Row Level Security for organisation-level data isolation.
 - Server-side AI provider adapter with allowlisted tools.
 - Responsive, lightweight web application with a path to an installable PWA.
@@ -41,7 +41,7 @@ Requirements: Node.js 20.9+ and npm.
 
 Checks: `npm run lint`, `npm run typecheck`, and `npm run build`.
 
-The initial UI works without environment variables because it uses sample data. Backend integrations are later milestones.
+The initial UI works without environment variables because it uses sample data. To enable sign-in, configure the Supabase project URL and publishable key from `.env.example` in your local environment or hosting provider. The linked development project must be active before authentication can be tested. Never expose a Supabase secret key through a `NEXT_PUBLIC_` variable.
 
 ## Repository map
 

@@ -7,6 +7,7 @@ Start as a modular monolith: one deployable application with separated business 
 - Next.js App Router, React, and TypeScript.
 - Responsive server-rendered interface.
 - Supabase Auth and PostgreSQL.
+- `@supabase/ssr` cookie-based sessions for Next.js server rendering, with JWT claim verification in the request proxy.
 - PostgreSQL Row Level Security (RLS), server-side membership checks, and explicit role permissions.
 - Schema validation at external input boundaries.
 - Provider-independent server-side AI adapter with allowlisted domain tools.
@@ -29,6 +30,10 @@ Start as a modular monolith: one deployable application with separated business 
 - **trade:** buyer requests, offers, fulfilment, evidence, disputes.
 - **integrations:** messaging, mobile money, banks, POS, logistics.
 - **audit:** security-sensitive and business-critical activity history.
+
+## Authentication boundary
+
+Use separate browser and request-scoped server clients. Store SSR session tokens in cookies through `@supabase/ssr`; refresh them in `src/proxy.ts`. Use `auth.getClaims()` to validate JWT claims in server request handling. Never treat a browser-provided session object or user-editable metadata as authorisation.
 
 ## Data boundaries
 Every business-owned record must carry an organisation identifier or be reachable only through a record that carries one. Resolve the active organisation from verified membership; never trust an organisation ID supplied by the browser alone. Enforce RLS and repeat membership and role checks in server actions and route handlers. Test cross-tenant access explicitly.

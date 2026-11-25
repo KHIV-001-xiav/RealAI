@@ -14,7 +14,7 @@ Updated: 25 November 2026
 
 ## Not yet implemented
 
-- Supabase project connection, authentication, or live database access.
+- Active Supabase project connection and end-to-end authentication validation. The existing `xiav-dev` project is currently inactive.
 - Persistent customer, product, inventory, and order CRUD.
 - Live AI model calls, retrieval, or worker execution.
 - Approval queue and auditable action execution.
@@ -28,4 +28,4 @@ The dashboard figures are illustrative sample data. Do not use this preview to r
 
 The SQL file is a schema draft committed for review; it has not been applied to any Supabase project. Review it, run it only in a dedicated development project, check Supabase advisors, and test cross-organisation access before using live data.
 
-Do not mark a roadmap item complete until code, tests, and verification evidence exist. The first implementation milestone after this foundation is authenticated organisation workspaces and verified tenant isolation.
+Do not mark a roadmap item complete until code, tests, and verification evidence exist. The next milestone is to activate `xiav-dev`, verify authentication and session refresh, then implement authenticated organisation workspaces and cross-tenant isolation tests.
