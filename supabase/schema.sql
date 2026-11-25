@@ -308,6 +308,18 @@ with check (
   and (actor_id is null or actor_id = (select auth.uid()))
 );
 
+-- Reset table ACLs so only the explicit grants below remain for API roles.
+revoke all on table
+  public.organisations,
+  public.organisation_members,
+  public.customers,
+  public.products,
+  public.stock_movements,
+  public.orders,
+  public.order_items,
+  public.audit_events
+from anon, authenticated, PUBLIC;
+
 -- Explicit grants: RLS controls rows; column grants reduce accidental changes
 -- to tenant IDs, ownership, actors, and creation timestamps.
 grant select, insert on public.organisations to authenticated;
