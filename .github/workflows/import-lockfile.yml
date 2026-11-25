@@ -1,0 +1,41 @@
+name: Import XiAV dependency lockfile
+
+on:
+  push:
+    branches:
+      - feat/xiav-auth-onboarding
+
+permissions:
+  actions: read
+  contents: write
+
+jobs:
+  import-lockfile:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out authentication branch
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref }}
+      - name: Download dependency lockfile from bootstrap run
+        uses: actions/download-artifact@v4
+        with:
+          name: xiav-package-lock-bootstrap
+          repository: ${{ github.repository }}
+          run-id: 45627605133
+          github-token: ${{ github.token }}
+          path: .
+      - name: Commit generated package lock
+        shell: bash
+        run: |
+          set -euo pipefail
+          if git ls-files --error-unmatch package-lock.json >/dev/null 2>&1; then
+            echo "package-lock.json already exists; nothing to import."
+            exit 0
+          fi
+          test -s package-lock.json
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add package-lock.json
+          git commit -m "Commit XiAV package lock"
+          git push origin "HEAD:${GITHUB_REF_NAME}"
