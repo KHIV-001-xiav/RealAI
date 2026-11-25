@@ -2,7 +2,9 @@
   "name": "realai",
   "version": "0.1.0",
   "private": true,
-  "engines": { "node": ">=20.9.0" },
+  "engines": {
+    "node": ">=20.9.0"
+  },
   "scripts": {
     "dev": "next dev",
     "build": "next build",
@@ -16,11 +18,11 @@
     "react-dom": "19.3.1"
   },
   "devDependencies": {
-    "@types/node": "^22.19.3",
-    "@types/react": "^19.3.1",
-    "@types/react-dom": "^19.3.0",
-    "eslint": "^9.39.1",
+    "@types/node": "22.19.3",
+    "@types/react": "19.3.1",
+    "@types/react-dom": "19.3.0",
+    "eslint": "9.39.1",
     "eslint-config-next": "16.4.6",
-    "typescript": "^5.9.3"
+    "typescript": "5.9.3"
   }
 }
