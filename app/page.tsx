@@ -17,11 +17,13 @@ export default async function DashboardPage() {
   if (!userId) redirect("/login");
   if (!workspace) redirect("/onboarding");
 
-  const monthKey = new Intl.DateTimeFormat("en-CA", {
+  const monthParts = new Intl.DateTimeFormat("en-GB", {
     timeZone: "Africa/Kampala",
     year: "numeric",
     month: "2-digit"
-  }).format(new Date());
+  }).formatToParts(new Date());
+  const monthKey = `${monthParts.find((part) => part.type === "year")?.value}-${monthParts.find((part) => part.type === "month")?.value}`;
+  const monthStart = new Date(`${monthKey}-01T00:00:00+03:00`);
 
   const [{ data: customers, error: customersError }, { data: products, error: productsError }, { data: orders, error: ordersError }, { data: movements, error: movementsError }] = await Promise.all([
     supabase.from("customers")
@@ -59,14 +61,14 @@ export default async function DashboardPage() {
       stock: stockByProduct.get(product.id) ?? 0,
       reorderAt: Number(product.reorder_level)
     }))
-    .filter((product) => product.stock <= product.reorderAt)
+    .filter((product) => product.reorderAt > 0 && product.stock <= product.reorderAt)
     .sort((a, b) => a.stock - b.stock)
     .slice(0, 5);
 
   const activeCustomers = (customers ?? []).filter((customer) => customer.is_active).length;
   const openOrders = (orders ?? []).filter((order) => ["draft", "confirmed", "processing"].includes(order.status)).length;
   const monthSales = (orders ?? [])
-    .filter((order) => order.created_at.startsWith(monthKey) && ["confirmed", "processing", "fulfilled"].includes(order.status))
+    .filter((order) => new Date(order.created_at) >= monthStart && ["confirmed", "processing", "fulfilled"].includes(order.status))
     .reduce((total, order) => total + Number(order.total_amount), 0);
 
   const recentOrders = (orders ?? []).slice(0, 5).map((order) => ({
@@ -119,7 +121,7 @@ export default async function DashboardPage() {
         <article className="panel">
           <div className="panel-heading"><div><p className="eyebrow">CORE OPERATIONS</p><h2>Recent orders</h2></div><Link className="text-link" href="/orders">Open orders <Icon name="arrow-up-right" size={14} /></Link></div>
           {recentOrders.length > 0
-            ? <DataTable rows={recentOrders} columns={orderColumns} rowKey="id" compact />
+            ? <DataTable rows={recentOrders} columns={orderColumns} rowKey="id" currency={workspace.default_currency} compact />
             : <div className="operations-empty"><strong>No orders recorded yet</strong><span>When you start recording sales, your most recent orders will appear here.</span></div>}
         </article>
         <aside className="panel insight-panel">
