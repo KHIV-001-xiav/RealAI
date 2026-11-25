@@ -8,11 +8,11 @@ export default async function ProductModuleRoute({
   params: Promise<{ module: string }>;
 }) {
   const { module: slug } = await params;
-  const module = getModuleBySlug(slug);
+  const productModule = getModuleBySlug(slug);
 
-  if (!module) {
+  if (!productModule) {
     notFound();
   }
 
-  return <ModulePage module={module} />;
+  return <ModulePage module={productModule} />;
 }
