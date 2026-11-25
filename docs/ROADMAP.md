@@ -14,7 +14,7 @@ This roadmap turns the full XiAV vision into staged, testable releases. The dest
 - [ ] Restore and connect the existing `xiav-dev` development project.
 - [ ] Configure its URL and publishable key in local and hosting environments.
 - [ ] Verify sign-up, sign-in, sign-out, and protected routes against the active project.
-- [x] Add first-organisation onboarding and atomic owner membership provisioning (runtime validation pending).
+- [ ] Validate first-organisation onboarding and atomic owner membership provisioning in an active development database.
 - [ ] Implement controlled membership invitations and acceptance.
 - [ ] Verify RLS using cross-tenant tests.
 - [ ] Replace sample data with authenticated database queries.

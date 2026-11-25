@@ -20,7 +20,7 @@ The platform is designed to grow into coordinated Sales, Marketing, Finance, Inv
 
 ## Current status
 
-Foundation stage. The first interface uses labelled sample data only. It is not connected to a live database, AI provider, WhatsApp account, mobile-money provider, or production business. Do not enter real business or customer data into this preview.
+Foundation stage. The default dashboard is a labelled sample-data preview. Supabase authentication and workspace onboarding are scaffolded, but the connected development project is currently inactive and the database schema remains unapplied. No live AI, WhatsApp, mobile-money, or production business connection is active. Do not enter real business data into the sample preview.
 
 ## Technology
 
@@ -34,7 +34,7 @@ Foundation stage. The first interface uses labelled sample data only. It is not 
 
 ## Run locally
 
-Requirements: Node.js 20.9+ and npm.
+Requirements: Node.js 22+ and npm.
 
 1. Run `npm install`.
 2. Run `npm run dev`.

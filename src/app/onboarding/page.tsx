@@ -34,7 +34,7 @@ export default async function OnboardingPage() {
             </div>
           ) : <OrganisationForm />}
         </section>
-        <Link href="/login" className="auth-back">Sign out or use another account</Link>
+        <form action="/auth/signout" method="post" className="auth-back"><button type="submit" className="onboarding-signout">Sign out or use another account</button></form>
       </div>
     </main>
   );

@@ -10,7 +10,7 @@ Updated: 25 November 2026
 - The module map covers customers, orders, inventory, procurement, finance, AI assistance, AI workers, trade coordination, and workspace settings.
 - Architecture, security, AI-worker, trade-engine, and African platform strategy documents are recorded.
 - A Supabase schema draft covers organisation membership, customers, products, stock movements, orders, order items, and audit events with initial RLS policies.
-- First-workspace onboarding is implemented in code, including an atomic organisation-and-owner creation RPC protected by RLS.
+- First-workspace onboarding code and an atomic organisation-and-owner creation RPC have been added to the schema draft; runtime validation is pending.
 - A GitHub Actions workflow runs lint, TypeScript, and production-build checks.
 
 ## Not yet implemented
