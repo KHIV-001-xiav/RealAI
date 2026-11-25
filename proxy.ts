@@ -3,6 +3,10 @@ import { NextResponse, type NextRequest } from "next/server";
 
 function copyCookies(source: NextResponse, destination: NextResponse) {
   source.cookies.getAll().forEach((cookie) => destination.cookies.set(cookie));
+  for (const header of ["Cache-Control", "Expires", "Pragma"]) {
+    const value = source.headers.get(header);
+    if (value) destination.headers.set(header, value);
+  }
   return destination;
 }
 
