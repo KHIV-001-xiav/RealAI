@@ -26,7 +26,7 @@ XiAV is an AI-powered operating system designed to help African businesses under
 
 ## Run locally
 
-Requirements: Node.js 20.9 or later (Node.js 22 is recommended).
+Requirements: Node.js 22.x (pinned in `package.json` and `.nvmrc`).
 
 ```bash
 npm install
