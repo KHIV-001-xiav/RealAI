@@ -11,7 +11,7 @@ Updated: 25 November 2026
 - Architecture, security, AI-worker, trade-engine, and African platform strategy documents are recorded.
 - A Supabase schema draft covers organisation membership, customers, products, stock movements, orders, order items, and audit events with initial RLS policies.
 - First-workspace onboarding code and an atomic organisation-and-owner creation RPC have been added to the schema draft; runtime validation is pending.
-- A GitHub Actions workflow runs lint, TypeScript, and production-build checks.
+- GitHub Actions checks dependency installation, ESLint, TypeScript, the static database-security schema guard, and the production build.
 
 ## Not yet implemented
 
@@ -19,8 +19,8 @@ Updated: 25 November 2026
 - Customer creation and listing code is present but not yet validated against an active development database.
 - Product catalogue creation and listing code is present, including currency-aware selling-price storage and manager-level write checks; runtime validation is pending.
 - Inventory movement entry, a recent movement ledger, low-stock/negative-balance indicators, and a `security_invoker` stock-balance view are scaffolded; runtime validation is pending.
-- Draft-order creation/listing code and a transaction-scoped RPC that validates workspace customer/products, snapshots catalogue prices, inserts all lines, computes totals, and appends an audit event; runtime validation is pending.
-- Controlled order status transitions with a database-enforced state machine, manager-only cancellation, status audit events, order-detail pages, fulfilment actions, and an owner/admin-only order activity timeline; runtime validation is pending.
+- Draft-order creation/listing code and a transaction-scoped RPC that validates workspace customers/products, snapshots catalogue prices, inserts all lines, and computes totals. Database policies also restrict line additions to the creator's draft and require the saved unit price and description to match the active catalogue; runtime validation is pending.
+- Controlled order status transitions with a database-enforced state machine and manager-only cancellation. Order creation and status-change history is now written by private database triggers; authenticated clients cannot insert audit events. The owner/admin order timeline reads that history. Runtime validation is pending.
 - Shipment tracking, proof of delivery, and payment recording. The current audit timeline records order creation and status changes only; it is not shipment or payment evidence.
 - Live AI model calls, retrieval, or worker execution.
 - Approval queue and auditable action execution.
@@ -32,6 +32,6 @@ Updated: 25 November 2026
 
 The dashboard figures are illustrative sample data. Do not use this preview to record real business information.
 
-The SQL file is a schema draft committed for review; it has not been applied to any Supabase project. Review it, run it only in a dedicated development project, check Supabase advisors, and test cross-organisation access before using live data.
+The SQL file is still a schema draft committed for review; it has not been applied to any Supabase project. The static checker guards the key RLS, trigger, pricing, and privilege boundaries, but it does not replace PostgreSQL execution tests or Supabase advisors. Apply it only to the intended active development project, check advisors, and test cross-organisation access before using live data.
 
-Do not mark a roadmap item complete until code, tests, and verification evidence exist. The next milestone is to activate `xiav-dev` when authorised, verify authentication and session refresh, apply the reviewed schema in development, and run cross-tenant and role-permission tests before using real business records.
+Do not mark a roadmap item complete until code, tests, and verification evidence exist. The next milestone is to restore the intended `xiav-dev` project only after confirming it is the correct project and reviewing any restore/billing implications; then verify authentication and session refresh, apply the reviewed schema in development, run cross-tenant and role-permission tests, and validate the order/inventory workflows before using real business records.
