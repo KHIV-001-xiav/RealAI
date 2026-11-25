@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
 import { AppShell } from "@/components/app-shell";
+import { getWorkspaceContext } from "@/lib/supabase/workspace";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -15,6 +16,7 @@ export const viewport: Viewport = {
   initialScale: 1
 };
 
-export default function RootLayout({ children }: Readonly<{ children: ReactNode }>) {
-  return <html lang="en"><body><AppShell>{children}</AppShell></body></html>;
+export default async function RootLayout({ children }: Readonly<{ children: ReactNode }>) {
+  const { workspace } = await getWorkspaceContext();
+  return <html lang="en"><body><AppShell workspaceName={workspace?.name ?? "Your business"}>{children}</AppShell></body></html>;
 }
