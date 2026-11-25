@@ -17,21 +17,26 @@
 - Added Settings overview for workspace, team permissions, integrations and security.
 - Expanded sidebar navigation to cover all ten dashboard areas.
 
-## Backend foundation draft
-- Added a reviewed SQL schema for profiles, organisations, memberships, customers, products, orders, order items, stock movements and audit events.
-- Enabled RLS in the schema for every public table and scoped policies through organisation memberships.
-- Added explicit authenticated grants, column-level write grants, composite same-organisation foreign keys and append-only stock movement permissions.
-- The schema is committed as a source draft only; it has not been applied to Supabase because the only project currently visible to the connected Supabase tools is inactive. Confirm and activate the intended project before applying it.
+## Backend foundation — applied to Supabase
+- Applied the nine-table XiAV schema to the confirmed, healthy Supabase project `adlgvulrhwemvzwvhpbk` in `eu-central-1`.
+- Enabled RLS on all nine public tables and installed 22 policies scoped to authenticated users and organisation membership.
+- Added composite same-organisation foreign keys, column-level grants and a private creator-to-owner trigger.
+- Added six child-side foreign-key indexes after the first performance-advisor run identified missing coverage.
+- Security and health advisors report no findings. The performance advisor no longer reports unindexed foreign keys; it reports unused indexes because the database is still empty and has no representative workload.
+- Remote migration history contains `xiav_core_schema` and `xiav_foreign_key_indexes`. CLI-generated migration files still need to be reconciled into the repository before the next database schema change.
 
 ## Current limitations
-- All visible business records and analytics are fictional sample data.
-- No authentication, database, organisation isolation or persistent writes exist yet.
+- All visible dashboard business records and analytics remain fictional sample data.
+- The Supabase schema is live, but authentication, organisation onboarding, app database integration and persistent UI writes are not connected yet.
+- Cross-tenant tests using two real test users and two organisations are still pending. Do not enter real business or customer information yet.
 - No AI provider is connected; worker cards describe future modules.
 - No messages, payments, lending decisions, supplier matching or third-party actions are executed.
-- Do not enter real business or customer information into this prototype.
 
 ## Verification
-The GitHub Actions workflow runs dependency installation, lint, TypeScript checking and production build. The dashboard expansion must pass CI before being treated as verified.
+- GitHub Actions previously passed dependency installation, ESLint, TypeScript checking, schema static checks and production build for the backend foundation branch.
+- Supabase schema inspection confirms nine public tables with RLS enabled and 22 policies.
+- Supabase security and health advisors are clean; performance advisor has no unindexed foreign keys.
+- These checks do not replace authenticated end-to-end tenant-isolation tests.
 
 ## Next engineering milestone
-Connect Supabase only after its intended project is confirmed active. Implement organisations and memberships with Row Level Security and test tenant isolation before adding real business records.
+Reconcile remote migration history with repository migration files, then implement Supabase Auth and organisation onboarding. Test two separate users across two organisations before connecting real business records or enabling AI workers to act.
