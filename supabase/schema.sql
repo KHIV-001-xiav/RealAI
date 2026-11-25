@@ -373,7 +373,9 @@ revoke all on public.product_stock_balances from anon, authenticated, public;
 grant select on public.product_stock_balances to authenticated;
 
 grant select, insert on public.orders to authenticated;
--- Order edits and status transitions remain disabled until a controlled workflow is added.
+-- Only the status field can be changed. The database trigger below enforces
+-- legal transitions, manager-only cancellation, timestamps, and status auditing.
+grant update (status) on public.orders to authenticated;
 
 grant select, insert on public.order_items to authenticated;
 -- Order-line edits remain disabled until a controlled workflow is added.
@@ -713,3 +715,87 @@ create constraint trigger order_items_keep_header_total
 after insert on public.order_items
 deferrable initially deferred
 for each row execute function private.assert_order_total_matches_items();
+
+
+-- Enforce the order lifecycle in the database, regardless of whether a caller
+-- uses the XiAV UI or calls the Data API directly. This is SECURITY INVOKER:
+-- the caller's RLS policies and audit_events insert grants still apply.
+create or replace function private.guard_order_status_transition()
+returns trigger
+language plpgsql
+security invoker
+set search_path = ''
+as $$
+declare
+  actor_id_value uuid := (select auth.uid());
+  can_manage boolean;
+  transition_allowed boolean;
+begin
+  if new.status is not distinct from old.status then
+    return new;
+  end if;
+
+  if actor_id_value is null then
+    raise exception 'Authentication is required to change an order status.'
+      using errcode = '42501';
+  end if;
+
+  if not private.has_org_role(
+    new.organisation_id,
+    array['owner', 'admin', 'manager', 'staff']
+  ) then
+    raise exception 'Your workspace role cannot change order statuses.'
+      using errcode = '42501';
+  end if;
+
+  can_manage := private.has_org_role(
+    new.organisation_id,
+    array['owner', 'admin', 'manager']
+  );
+
+  if new.status = 'cancelled' and not can_manage then
+    raise exception 'Only an owner, admin, or manager can cancel an order.'
+      using errcode = '42501';
+  end if;
+
+  transition_allowed := (
+    (old.status = 'draft' and new.status in ('pending', 'cancelled'))
+    or (old.status = 'pending' and new.status in ('confirmed', 'cancelled'))
+    or (old.status = 'confirmed' and new.status in ('processing', 'cancelled'))
+    or (old.status = 'processing' and new.status in ('ready', 'cancelled'))
+    or (old.status = 'ready' and new.status in ('dispatched', 'cancelled'))
+    or (old.status = 'dispatched' and new.status = 'delivered')
+  );
+
+  if not transition_allowed then
+    raise exception 'Order status transition from % to % is not allowed.'
+      , old.status, new.status
+      using errcode = '22023';
+  end if;
+
+  new.updated_at := now();
+
+  insert into public.audit_events (
+    organisation_id, actor_id, event_type, entity_type, entity_id, event_data
+  )
+  values (
+    new.organisation_id,
+    actor_id_value,
+    'order.status_changed',
+    'order',
+    new.id,
+    jsonb_build_object('from', old.status, 'to', new.status)
+  );
+
+  return new;
+end;
+$$;
+
+revoke all on function private.guard_order_status_transition()
+  from public, anon;
+grant execute on function private.guard_order_status_transition()
+  to authenticated;
+
+create trigger orders_status_transition_guard
+before update of status on public.orders
+for each row execute function private.guard_order_status_transition();

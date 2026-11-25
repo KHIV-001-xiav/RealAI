@@ -115,7 +115,7 @@ export default async function OrdersPage() {
                 <tbody>
                   {orders.map((order) => (
                     <tr key={order.id}>
-                      <td><strong>{order.order_number}</strong><small>{order.id.slice(0, 8).toUpperCase()}</small></td>
+                      <td><Link className="order-number-link" href={`/orders/${order.id}`}><strong>{order.order_number}</strong><small>View order details →</small></Link></td>
                       <td>{customerById.get(order.customer_id) ?? "Customer unavailable"}</td>
                       <td><span className={`order-status order-status-${order.status}`}>{statusLabels[order.status] ?? order.status}</span></td>
                       <td className="orders-total">{formatMinorCurrency(order.total_minor, order.currency)}</td>
@@ -124,7 +124,7 @@ export default async function OrdersPage() {
                   ))}
                 </tbody>
               </table>
-              <p className="product-limit-note">Only draft creation and listing are available at this stage. Status changes, fulfilment, and payment recording are not yet connected.</p>
+              <p className="product-limit-note">Open an order to review its line items and move it through the controlled fulfilment status sequence. Payment recording is not yet connected.</p>
             </div>
           ) : (
             <div className="inventory-empty">

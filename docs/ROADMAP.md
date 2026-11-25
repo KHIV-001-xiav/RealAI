@@ -17,6 +17,7 @@ This roadmap turns the full XiAV vision into staged, testable releases. The dest
 - [ ] Validate first-organisation onboarding and atomic owner membership provisioning in an active development database.
 - [ ] Implement controlled membership invitations and acceptance.
 - [ ] Verify RLS using cross-tenant tests.
+- [ ] Verify customer, product, inventory, and order flows against the active development database.
 - [ ] Replace sample data with authenticated database queries.
 - [ ] Add audit events for important changes.
 
@@ -25,7 +26,7 @@ This roadmap turns the full XiAV vision into staged, testable releases. The dest
 - [ ] Product catalogue, categories, and units.
 - [ ] Inventory movement ledger and stock-on-hand calculations.
 - [ ] Low-stock thresholds and alerts.
-- [ ] Order creation, line items, and status tracking.
+- [ ] Draft order creation, line items, detailed review, and database-enforced fulfilment status changes (runtime validation pending).
 - [ ] Search, filtering, CSV export, and import validation.
 - [ ] Mobile usability and safe handling of weak connectivity.
 

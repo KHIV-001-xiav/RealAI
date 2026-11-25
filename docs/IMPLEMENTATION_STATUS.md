@@ -20,7 +20,8 @@ Updated: 25 November 2026
 - Product catalogue creation and listing code is present, including currency-aware selling-price storage and manager-level write checks; runtime validation is pending.
 - Inventory movement entry, a recent movement ledger, low-stock/negative-balance indicators, and a `security_invoker` stock-balance view are scaffolded; runtime validation is pending.
 - Draft-order creation/listing code and a transaction-scoped RPC that validates workspace customer/products, snapshots catalogue prices, inserts all lines, computes totals, and appends an audit event; runtime validation is pending.
-- Order status transitions, fulfilment, and payment recording.
+- Controlled order status transitions with a database-enforced state machine, manager-only cancellation, status audit events, order-detail pages, and fulfilment actions; runtime validation is pending.
+- Shipment tracking, proof of delivery, and payment recording.
 - Live AI model calls, retrieval, or worker execution.
 - Approval queue and auditable action execution.
 - WhatsApp, SMS, mobile-money, banking, POS, or logistics integrations.

@@ -431,3 +431,42 @@ button:focus-visible, a:focus-visible { outline: 3px solid rgba(33, 99, 216, .35
 .order-form-help a { color: #2866c4; font-weight: 700; }
 @media (max-width: 1050px) { .orders-layout { grid-template-columns: 1fr; } }
 @media (max-width: 620px) { .orders-list-panel, .order-create-panel { padding: 15px; } .order-quantity-row { grid-template-columns: 1fr; } }
+
+
+/* Order detail and controlled fulfilment */
+.order-number-link { display: inline-grid; gap: 4px; color: inherit; text-decoration: none; }
+.order-number-link:hover strong { color: #2866c4; }
+.order-number-link small { color: #2866c4 !important; }
+.order-detail-back { margin-bottom: 15px; }
+.order-detail-back a { color: #66809f; font-size: 10px; font-weight: 700; text-decoration: none; }
+.order-detail-back a:hover { color: #2866c4; }
+.order-detail-heading { align-items: center; }
+.order-progress-panel { padding: 21px; margin-bottom: 16px; }
+.order-progress-steps { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 8px; margin-top: 19px; }
+.order-progress-step { display: grid; justify-items: center; align-content: start; gap: 8px; color: #a0adbc; font-size: 8px; font-weight: 700; line-height: 1.4; text-align: center; }
+.order-progress-dot { width: 27px; height: 27px; display: grid; place-items: center; border: 1px solid #dfe7f0; border-radius: 50%; color: #92a1b3; background: #fff; font-size: 9px; }
+.order-progress-step.is-complete { color: #4074b6; }
+.order-progress-step.is-complete .order-progress-dot { border-color: #c9ddfa; color: #fff; background: #3979d8; }
+.order-progress-step.is-current { color: #1a5dbd; }
+.order-progress-step.is-current .order-progress-dot { border: 3px solid #c7ddff; background: #1d5fba; box-shadow: 0 0 0 3px #edf4ff; }
+.order-cancelled-notice { padding: 13px 15px; border-radius: 8px; color: #9b4545; background: #fff2f2; font-size: 10px; line-height: 1.6; }
+.order-detail-grid { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(270px, .8fr); align-items: start; gap: 16px; }
+.order-detail-main, .order-detail-sidebar { display: grid; gap: 16px; min-width: 0; }
+.order-detail-panel { min-width: 0; padding: 20px; }
+.order-detail-table tfoot td { padding: 16px 10px; border-top: 1px solid #dfe8f3; border-bottom: 0; color: #304762; font-weight: 800; }
+.order-fulfilment-panel { min-height: 170px; }
+.order-status-form { display: grid; gap: 12px; margin-top: 13px; }
+.order-status-form select { width: 100%; min-height: 42px; padding: 0 11px; border: 1px solid #dce5ef; border-radius: 8px; color: #1a2f4b; background: #fff; font: inherit; }
+.order-fulfilment-note { margin: 8px 0 0; color: #8797aa; font-size: 9px; line-height: 1.7; }
+.order-customer-card { display: grid; justify-items: start; gap: 8px; padding-top: 6px; }
+.order-customer-avatar { width: 40px; height: 40px; display: grid; place-items: center; border-radius: 13px; color: #fff; background: linear-gradient(145deg, #4387e8, #174a9d); font: 800 17px "Manrope", sans-serif; }
+.order-customer-card > strong { color: #2a3e59; font: 800 13px "Manrope", sans-serif; }
+.order-customer-card > span:not(.order-customer-avatar) { color: #8292a6; font-size: 10px; }
+.order-customer-card a { margin-top: 5px; color: #2866c4; font-size: 9px; font-weight: 700; text-decoration: none; }
+.order-meta-list { display: grid; gap: 0; margin: 4px 0 0; }
+.order-meta-list > div { display: flex; justify-content: space-between; gap: 12px; padding: 11px 0; border-bottom: 1px solid #eef2f7; }
+.order-meta-list > div:last-child { border-bottom: 0; }
+.order-meta-list dt { color: #8c9aae; font-size: 9px; }
+.order-meta-list dd { margin: 0; color: #415672; font-size: 9px; font-weight: 800; text-align: right; }
+@media (max-width: 1000px) { .order-detail-grid { grid-template-columns: 1fr; } .order-detail-sidebar { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 700px) { .order-progress-steps { grid-template-columns: repeat(4, minmax(0, 1fr)); row-gap: 14px; } .order-detail-sidebar { grid-template-columns: 1fr; } .order-detail-panel, .order-progress-panel { padding: 15px; } .order-detail-heading { align-items: flex-start; } }

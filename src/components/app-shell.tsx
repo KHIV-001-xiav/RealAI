@@ -52,7 +52,7 @@ export function AppShell({ children, workspaceName = "Workspace preview", worksp
               <p className="nav-heading">{group.title}</p>
               {group.items.map((item) => (
                 <Link
-                  className={"nav-link" + (pathname === item.href ? " nav-link-active" : "")}
+                  className={"nav-link" + (pathname === item.href || (item.href !== "/" && pathname.startsWith(item.href + "/")) ? " nav-link-active" : "")}
                   href={item.href}
                   key={item.href}
                   onClick={() => setMenuOpen(false)}
