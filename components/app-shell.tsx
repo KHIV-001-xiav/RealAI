@@ -18,7 +18,7 @@ const workspaceLinks: Array<{ label: string; href: string; icon: IconName }> = [
 ];
 
 const intelligenceLinks: Array<{ label: string; href: string; icon: IconName }> = [
-  { label: "AI workers", href: "/workers", icon: "sparkles" },
+  { label: "AI workers", href: "/workers", icon: "diamond" },
   { label: "Intelligence", href: "/intelligence", icon: "brain" },
   { label: "Trade network", href: "/trade", icon: "globe" }
 ];
