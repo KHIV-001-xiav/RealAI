@@ -10,7 +10,7 @@ Start with a focused workspace for businesses selling physical goods:
 - Daily operating dashboard.
 - Customer and product records (customer create/list and product catalogue create/list code are scaffolded; database validation is pending).
 - Inventory movement history and ledger-derived stock balances (runtime validation pending).
-- Order creation and status tracking.
+- Draft order creation and line-item pricing through an atomic database function (runtime validation pending); status workflow remains open.
 - Read-only AI assistance grounded in authorised business data.
 - Human approval before consequential actions.
 
@@ -52,6 +52,7 @@ The initial UI works without environment variables because it uses sample data. 
 - `src/app/customers` — authenticated customer directory (runtime validation pending).
 - `src/app/products` — authenticated product catalogue (runtime validation pending).
 - `src/app/inventory` — authenticated stock overview, movement entry, and recent ledger (runtime validation pending).
+- `src/app/orders` — authenticated draft-order list and multi-line order creation (runtime validation pending).
 - `supabase/schema.sql` — reviewed schema draft; not yet applied to a project.
 - `docs/PRODUCT_VISION.md` — users, purpose, and first wedge.
 - `docs/ARCHITECTURE.md` — platform design and trust boundaries.

@@ -429,3 +429,210 @@ revoke all on function public.create_organisation_with_owner(text, text, text, t
   from public, anon;
 grant execute on function public.create_organisation_with_owner(text, text, text, text)
   to authenticated;
+
+
+-- Create a complete draft order and its line items in one PostgreSQL transaction.
+-- SECURITY INVOKER keeps the caller's table grants and RLS policies in force.
+create or replace function public.create_order_with_items(
+  p_customer_id uuid,
+  p_items jsonb
+)
+returns uuid
+language plpgsql
+security invoker
+set search_path = ''
+as $$
+declare
+  current_user_id uuid := (select auth.uid());
+  current_organisation_id uuid;
+  current_currency text;
+  current_customer_id uuid;
+  new_order_id uuid := gen_random_uuid();
+  new_order_number text;
+  item jsonb;
+  product_id_value uuid;
+  product_name text;
+  unit_price_value bigint;
+  quantity_value numeric;
+  line_total_value numeric;
+  order_total_value numeric := 0;
+  item_count integer;
+  line_items_to_insert jsonb := '[]'::jsonb;
+begin
+  if current_user_id is null then
+    raise exception 'Authentication is required to create an order.'
+      using errcode = '42501';
+  end if;
+
+  select membership.organisation_id, organisation.base_currency
+    into current_organisation_id, current_currency
+  from public.organisation_members as membership
+  join public.organisations as organisation
+    on organisation.id = membership.organisation_id
+  where membership.user_id = current_user_id
+    and membership.status = 'active'
+  order by membership.created_at asc
+  limit 1;
+
+  if current_organisation_id is null then
+    raise exception 'An active business workspace is required to create an order.'
+      using errcode = '42501';
+  end if;
+
+  if not private.has_org_role(
+    current_organisation_id,
+    array['owner', 'admin', 'manager', 'staff']
+  ) then
+    raise exception 'Your workspace role cannot create orders.'
+      using errcode = '42501';
+  end if;
+
+  if p_customer_id is null then
+    raise exception 'Choose a customer for this order.'
+      using errcode = '22023';
+  end if;
+
+  select customer.id
+    into current_customer_id
+  from public.customers as customer
+  where customer.id = p_customer_id
+    and customer.organisation_id = current_organisation_id;
+
+  if current_customer_id is null then
+    raise exception 'The selected customer is not available in this workspace.'
+      using errcode = '22023';
+  end if;
+
+  if p_items is null or jsonb_typeof(p_items) <> 'array' then
+    raise exception 'Order items must be supplied as a JSON array.'
+      using errcode = '22023';
+  end if;
+
+  item_count := jsonb_array_length(p_items);
+  if item_count < 1 or item_count > 50 then
+    raise exception 'An order must contain between 1 and 50 lines.'
+      using errcode = '22023';
+  end if;
+
+  new_order_number :=
+    'ORD-' ||
+    to_char(timezone('UTC', now()), 'YYYYMMDD') ||
+    '-' ||
+    upper(substr(replace(new_order_id::text, '-', ''), 1, 8));
+
+  -- Validate every line and snapshot its price before inserting any order row.
+  for item in select value from jsonb_array_elements(p_items)
+  loop
+    if jsonb_typeof(item) <> 'object'
+       or jsonb_typeof(item -> 'product_id') <> 'string'
+       or jsonb_typeof(item -> 'quantity') <> 'number' then
+      raise exception 'Each order line must contain a product_id and numeric quantity.'
+        using errcode = '22023';
+    end if;
+
+    begin
+      product_id_value := (item ->> 'product_id')::uuid;
+      quantity_value := (item ->> 'quantity')::numeric;
+    exception
+      when invalid_text_representation or numeric_value_out_of_range then
+        raise exception 'An order line contains an invalid product or quantity.'
+          using errcode = '22023';
+    end;
+
+    if quantity_value <= 0
+       or quantity_value > 99999999999.999
+       or quantity_value <> round(quantity_value, 3) then
+      raise exception 'Order quantities must be positive and have no more than 3 decimal places.'
+        using errcode = '22023';
+    end if;
+
+    select product.name, product.selling_price_minor
+      into product_name, unit_price_value
+    from public.products as product
+    where product.id = product_id_value
+      and product.organisation_id = current_organisation_id
+      and product.is_active = true;
+
+    if not found then
+      raise exception 'An order product is not active or does not belong to this workspace.'
+        using errcode = '22023';
+    end if;
+
+    if unit_price_value is null then
+      raise exception 'Set a selling price for every product before adding it to an order.'
+        using errcode = '22023';
+    end if;
+
+    line_total_value := round(quantity_value * unit_price_value, 0);
+    if line_total_value < 0 or line_total_value > 9223372036854775807 then
+      raise exception 'An order line total is outside the supported range.'
+        using errcode = '22003';
+    end if;
+
+    order_total_value := order_total_value + line_total_value;
+    if order_total_value > 9223372036854775807 then
+      raise exception 'The order total is outside the supported range.'
+        using errcode = '22003';
+    end if;
+
+    line_items_to_insert := line_items_to_insert || jsonb_build_array(
+      jsonb_build_object(
+        'product_id', product_id_value,
+        'description', product_name,
+        'quantity', quantity_value,
+        'unit_price_minor', unit_price_value,
+        'line_total_minor', line_total_value::bigint
+      )
+    );
+  end loop;
+
+  insert into public.orders (
+    id, organisation_id, customer_id, order_number, status,
+    currency, total_minor, created_by
+  )
+  values (
+    new_order_id, current_organisation_id, current_customer_id,
+    new_order_number, 'draft', current_currency,
+    order_total_value::bigint, current_user_id
+  );
+
+  -- Use the validated snapshots so line totals match the order header exactly.
+  for item in select value from jsonb_array_elements(line_items_to_insert)
+  loop
+    insert into public.order_items (
+      organisation_id, order_id, product_id, description,
+      quantity, unit_price_minor, line_total_minor
+    )
+    values (
+      current_organisation_id,
+      new_order_id,
+      (item ->> 'product_id')::uuid,
+      item ->> 'description',
+      (item ->> 'quantity')::numeric,
+      (item ->> 'unit_price_minor')::bigint,
+      (item ->> 'line_total_minor')::bigint
+    );
+  end loop;
+
+  insert into public.audit_events (
+    organisation_id, actor_id, event_type, entity_type, entity_id, event_data
+  )
+  values (
+    current_organisation_id, current_user_id, 'order.created',
+    'order', new_order_id,
+    jsonb_build_object(
+      'order_number', new_order_number,
+      'currency', current_currency,
+      'total_minor', order_total_value::bigint,
+      'line_count', item_count
+    )
+  );
+
+  return new_order_id;
+end;
+$$;
+
+revoke all on function public.create_order_with_items(uuid, jsonb)
+  from public, anon;
+grant execute on function public.create_order_with_items(uuid, jsonb)
+  to authenticated;
