@@ -36,19 +36,40 @@ for (const table of requiredTables) {
   );
 }
 
-// No client-facing grants to anonymous/public roles or the RLS-bypassing
-// service role. Service-role access belongs only in trusted server config.
-const grantStatements = [...sql.matchAll(new RegExp("\\bgrant\\b[\\s\\S]*?;", "gi"))]
-  .map(([statement]) => statement);
+// Parse each SQL statement independently. This avoids false positives caused
+// by a later table name appearing in a different grant statement.
+const statements = sql
+  .replace(/--.*$/gm, "")
+  .split(";")
+  .map((statement) => statement.trim())
+  .filter(Boolean);
+const grantStatements = statements.filter((statement) => /^grant\\b/i.test(statement));
+
 for (const statement of grantStatements) {
   assert(
     !new RegExp("\\bto\\s+(?:public|anon|service_role)\\b", "i").test(statement),
-    "Unsafe client grant detected: " + statement.replace(new RegExp("\\s+", "g"), " ").trim()
+    "Unsafe client grant detected: " + statement.replace(/\\s+/g, " ").trim()
   );
 }
 
+const stockGrants = grantStatements.filter((statement) =>
+  new RegExp("\\bon\\s+(?:table\\s+)?public\\.stock_movements\\b", "i").test(statement)
+);
+assert(
+  !stockGrants.some((statement) => new RegExp("\\b(?:all|update|delete)\\b", "i").test(statement)),
+  "Stock movements must remain append-only for client roles."
+);
+
+const auditGrants = grantStatements.filter((statement) =>
+  new RegExp("\\bon\\s+(?:table\\s+)?public\\.audit_events\\b", "i").test(statement)
+);
+assert(
+  !auditGrants.some((statement) => new RegExp("\\b(?:insert|update|delete|all)\\b", "i").test(statement)),
+  "Audit event writes must remain server-side."
+);
+
 // The only SECURITY DEFINER routine must be the private owner-bootstrap
-// trigger, with a fixed search_path and an authenticated-creator check.
+// trigger, with a fixed empty search_path and an authenticated-creator check.
 const securityDefinerCount = [...sql.matchAll(new RegExp("\\bsecurity\\s+definer\\b", "gi"))].length;
 assert(securityDefinerCount === 1, "Expected exactly one SECURITY DEFINER routine.");
 assert(
@@ -81,14 +102,6 @@ for (const constraint of [
 assert(
   new RegExp("create\\s+policy\\s+stock_movements_insert_staff[\\s\\S]*?recorded_by\\s*=\\s*\\(select\\s+auth\\.uid\\(\\)\\)", "i").test(sql),
   "Stock movement inserts must bind recorded_by to the authenticated user."
-);
-assert(
-  !new RegExp("grant\\s+(?:all|update|delete)[\\s\\S]*?on\\s+public\\.stock_movements\\b", "i").test(sql),
-  "Stock movements must remain append-only for client roles."
-);
-assert(
-  !new RegExp("grant\\s+insert[\\s\\S]*?on\\s+public\\.audit_events\\b", "i").test(sql),
-  "Audit event insertion must remain server-side."
 );
 assert(
   new RegExp("revoke\\s+all\\s+on\\s+table[\\s\\S]*?public\\.audit_events[\\s\\S]*?from\\s+public,\\s+anon,\\s+authenticated", "i").test(sql),
