@@ -1,0 +1,104 @@
+"use client";
+
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { useState, type ReactNode } from "react";
+
+const navigation = [
+  {
+    title: "Workspace",
+    items: [{ label: "Overview", href: "/", icon: "◈" }, { label: "Customers", href: "/customers", icon: "◎" }]
+  },
+  {
+    title: "Operations",
+    items: [
+      { label: "Orders", href: "/orders", icon: "▤" },
+      { label: "Inventory", href: "/inventory", icon: "▦" },
+      { label: "Procurement", href: "/procurement", icon: "⇄" },
+      { label: "Trade network", href: "/trade", icon: "⌘" }
+    ]
+  },
+  {
+    title: "Intelligence",
+    items: [
+      { label: "AI assistant", href: "/assistant", icon: "✧" },
+      { label: "AI workers", href: "/workers", icon: "✳" },
+      { label: "Finance", href: "/finance", icon: "◫" }
+    ]
+  }
+];
+
+export function AppShell({ children }: { children: ReactNode }) {
+  const pathname = usePathname();
+  const [menuOpen, setMenuOpen] = useState(false);
+
+  return (
+    <div className="app-frame">
+      <aside className={"sidebar" + (menuOpen ? " sidebar-open" : "")}>
+        <Link className="brand" href="/" onClick={() => setMenuOpen(false)} aria-label="RealAI home">
+          <span className="brand-mark">R<span>.</span></span>
+          <span className="brand-copy"><strong>RealAI</strong><small>BUSINESS OS</small></span>
+        </Link>
+
+        <div className="workspace-switcher">
+          <span className="workspace-avatar">K</span>
+          <span className="workspace-copy"><strong>Khiv&apos;s workspace</strong><small>Sample business</small></span>
+          <span className="switcher-chevron">⌄</span>
+        </div>
+
+        <nav className="primary-nav" aria-label="Main navigation">
+          {navigation.map((group) => (
+            <div className="nav-group" key={group.title}>
+              <p className="nav-heading">{group.title}</p>
+              {group.items.map((item) => (
+                <Link
+                  className={"nav-link" + (pathname === item.href ? " nav-link-active" : "")}
+                  href={item.href}
+                  key={item.href}
+                  onClick={() => setMenuOpen(false)}
+                  aria-current={pathname === item.href ? "page" : undefined}
+                >
+                  <span className="nav-icon" aria-hidden="true">{item.icon}</span>
+                  <span>{item.label}</span>
+                  {item.href === "/assistant" ? <span className="nav-new">AI</span> : null}
+                </Link>
+              ))}
+            </div>
+          ))}
+        </nav>
+
+        <div className="sidebar-bottom">
+          <Link className={"nav-link" + (pathname === "/settings" ? " nav-link-active" : "")} href="/settings" onClick={() => setMenuOpen(false)}>
+            <span className="nav-icon" aria-hidden="true">⚙</span><span>Settings</span>
+          </Link>
+          <div className="sidebar-note">
+            <span className="note-orb">✦</span>
+            <strong>Built for business growth</strong>
+            <p>One workspace. Clearer decisions. Better coordination.</p>
+          </div>
+          <div className="profile-row">
+            <span className="profile-avatar">K</span>
+            <span><strong>Workspace owner</strong><small>Preview account</small></span>
+            <span className="profile-menu">•••</span>
+          </div>
+        </div>
+      </aside>
+
+      {menuOpen ? <button className="sidebar-backdrop" aria-label="Close navigation" onClick={() => setMenuOpen(false)} /> : null}
+
+      <main className="main-area">
+        <header className="topbar">
+          <button className="mobile-menu-button" type="button" aria-label="Open navigation" aria-expanded={menuOpen} onClick={() => setMenuOpen((open) => !open)}>☰</button>
+          <div className="topbar-context"><span className="online-dot" /> Sample workspace <span className="topbar-divider">/</span> <span>East Africa</span></div>
+          <div className="topbar-actions">
+            <span className="preview-pill">PREVIEW MODE</span>
+            <span className="topbar-date">Workspace preview</span>
+            <span className="topbar-user">K</span>
+          </div>
+        </header>
+        <div className="page-content">{children}</div>
+        <footer className="app-footer"><span>RealAI</span><span>Designed for the realities of African business.</span><span>Foundation preview · Sample data only</span></footer>
+      </main>
+    </div>
+  );
+}

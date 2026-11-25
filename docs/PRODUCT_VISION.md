@@ -1,72 +1,51 @@
 # RealAI Product Vision
 
-## 1. Vision
+## Mission
+Help African businesses operate with the clarity, coordination, and intelligence that modern software can provide—without requiring them to replace every tool they already use.
 
-Give African businesses an intelligent operating system that helps them understand what is happening, decide what to do next, and carry out routine work safely.
+RealAI is more than a chatbot or dashboard. It is an operating layer connecting business information, people, workflows, and specialised AI workers.
 
-RealAI should become more than a chatbot. It should connect business information, workflows, people, and specialised AI workers through one dependable operating layer.
+## The problem
+Many businesses coordinate operations across messaging apps, notebooks, spreadsheets, mobile-money messages, calls, and disconnected applications. Information fragments, making it hard to know which orders are unpaid, what stock is low, which customers need follow-up, which supplier can fulfil a need, or where money and inventory are getting stuck.
 
-## 2. The problem
+## Initial customer and wedge
+Start with businesses that buy and sell physical goods and regularly manage customer enquiries, orders, inventory, and payments. Candidate segments include wholesalers, distributors, shops, agricultural-input sellers, and produce traders. Select the first segment through interviews and observed workflows, not assumption. Validate one repeatable workflow in one market before expanding.
 
-Many small and growing businesses coordinate operations through a mixture of WhatsApp messages, notebooks, spreadsheets, mobile-money messages, and separate applications. Important information becomes fragmented. Owners struggle to answer basic questions:
-
-- Which customers have unpaid orders?
-- What stock is running low?
-- Which products are selling fastest?
-- What should we reorder, and when?
-- Which customer needs a follow-up today?
-
-The first product should make these answers easier without forcing a business to replace every tool it already uses.
-
-## 3. Initial customer
-
-Start with a small business that sells physical products and regularly handles customer enquiries, orders, stock, and payments. Examples include wholesalers, distributors, shops, and agricultural input or produce traders.
-
-We should interview real operators before locking the first industry or workflow.
-
-## 4. First MVP: Business Command Centre
-
-The MVP will provide one workspace with:
-
-- **Overview:** daily sales, open orders, low-stock alerts, and recent activity.
+## First MVP: Business Command Centre
+- **Overview:** daily activity, open orders, low-stock warnings, and recent changes.
 - **Customers:** searchable customer records and contact history.
-- **Products and inventory:** product catalogue, quantities, and stock movements.
-- **Orders:** create and track orders through clear statuses.
-- **AI assistant:** answer questions using authorised workspace data and suggest next actions.
-- **Approvals:** require a person to approve consequential actions before execution.
+- **Products:** catalogue, units, prices, and reorder thresholds.
+- **Inventory:** traceable stock-movement ledger and low-stock visibility.
+- **Orders:** order creation, line items, statuses, and outstanding work.
+- **AI assistant:** read-only answers based on records the current user may access.
+- **Approvals:** queue for proposed actions that require a person.
 
-The first AI capability should be read-only business intelligence: for example, “Which products are running low?” or “Show me orders that need attention.” Later, carefully permissioned actions can be added.
+The first AI capability is business intelligence, not autonomous operation. Answers should be grounded in records and explain their sources.
 
-## 5. What we will not build first
+## Full product direction
+1. Business system of record for customers, products, inventory, orders, and activity.
+2. Specialised AI workforce: Sales, Marketing, Finance, Inventory, Procurement, Customer Support, Analytics, and Executive workers.
+3. Workflow orchestration through approved business services, not unrestricted agents.
+4. Trade network for structured buyer demand, supplier offers, fulfilment, verification, and settlement preparation.
+5. Local-language experiences and efficient models for affordable devices and connectivity.
+6. Integrations with messaging, mobile money, banks, POS, logistics, and other providers when field evidence justifies them.
 
-- A full accounting or banking system.
-- Autonomous payments or lending decisions.
-- A marketplace for every African industry.
-- A collection of disconnected AI chatbots.
+## Trade-engine ambition
+A later trade engine can structure a buyer's request for maize, cassava, grain, or building materials; identify suppliers; compare offers; prepare negotiation options; coordinate delivery; record verification; and prepare settlement information. This requires verified parties, clear specifications, contracts, fraud controls, delivery evidence, dispute handling, and appropriate payment processes. AI must not independently bind a customer, release funds, or make lending decisions.
+
+## Not in the first release
+- A full accounting, banking, or lending institution.
+- Autonomous payments or credit decisions.
+- A marketplace for every industry.
+- Disconnected chatbots.
 - Complex integrations before the core workflow is useful.
+- Premature microservices.
 
-## 6. Product principles
+## Principles
+Useful before impressive; human control; tenant isolation and least privilege; accessible mobile and desktop experiences; local validation; explainable recommendations; modular growth.
 
-- **Useful before impressive:** solve a frequent, measurable problem.
-- **Human control:** AI recommends; authorised people approve important actions.
-- **Trust by design:** tenant isolation, least privilege, audit trails, and secure secrets.
-- **Accessible:** responsive on mobile and desktop, lightweight, and clear.
-- **Locally grounded:** learn from actual business practices and support regional needs over time.
+## Measures
+Time to record/find an order; stock-record accuracy; time to identify delayed orders and low-stock items; missed follow-ups; weekly active businesses and retention; reliability under weak connectivity; willingness to pay. Later, measure trade fulfilment time, supplier reliability, disputes, reconciliation accuracy, and value created.
 
-## 7. How we will measure progress
-
-Early measures should include:
-- Time needed to record and find an order.
-- Accuracy of stock records.
-- Time needed to identify overdue or at-risk orders.
-- Weekly active businesses and repeat usage.
-- Whether users would pay to keep using the product.
-
-## 8. Open product questions
-
-Before expanding scope, validate:
-1. Which business segment has the most urgent problem?
-2. What workflow currently causes the greatest loss of time or money?
-3. What records do businesses already keep, and in what format?
-4. Which communication and payment channels are essential in the first market?
-5. What price would be affordable and sustainable?
+## Questions to validate
+Which segment has the most urgent problem? Which workflow loses most time or money? What records already exist? Which channels matter in the first market? What price is sustainable? Which language and offline requirements are essential?
