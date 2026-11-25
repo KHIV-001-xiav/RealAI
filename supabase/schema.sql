@@ -119,6 +119,8 @@ create table public.order_items (
   unit_price_minor bigint not null check (unit_price_minor >= 0),
   line_total_minor bigint not null check (line_total_minor >= 0),
   created_at timestamptz not null default now(),
+  constraint order_items_line_total_matches_quantity
+    check (line_total_minor::numeric = round(quantity * unit_price_minor, 0)),
   constraint order_items_order_org_fk
     foreign key (order_id, organisation_id)
     references public.orders (id, organisation_id) on delete cascade,
