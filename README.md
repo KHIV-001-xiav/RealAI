@@ -21,12 +21,17 @@ XiAV is an AI-powered operating system designed to help African businesses under
 
 - Next.js App Router and TypeScript.
 - React and responsive CSS.
-- Supabase Postgres as the planned system of record, with tenant-scoped Row Level Security.
-- GitHub Actions for lint, type-check and production build.
+- Supabase Auth for email/password accounts, cookie-based SSR sessions and Postgres.
+- Tenant-scoped Row Level Security for business records.
+- GitHub Actions for lint, type-check, schema checks and production build.
 
 ## Run locally
 
 Requirements: Node.js 22.x (pinned in `package.json` and `.nvmrc`).
+
+1. Copy `.env.example` to `.env.local`.
+2. Set `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` from the XiAV Supabase project.
+3. Install packages and start the app:
 
 ```bash
 npm install
@@ -37,8 +42,21 @@ Open http://localhost:3000.
 
 Before deployment, run `npm run lint`, `npm run typecheck` and `npm run build`.
 
+## Authentication status
+
+The authentication foundation is implemented on the `feat/xiav-auth-onboarding` branch:
+- Email/password sign-up and sign-in.
+- Supabase cookie-based SSR clients and JWT claim verification in Next.js Proxy.
+- Email confirmation callback handling.
+- Business workspace onboarding with the creator made first owner by the database trigger.
+- Local sign-out.
+
+The Vercel preview requires the two public Supabase environment variables. Supabase Auth's URL Configuration must allow the exact preview callback URL and the local callback URL for local testing.
+
 ## Important status
 
-The dashboard is a front-end prototype. Every visible business record and chart is demonstration data. Authentication, a live database connection, multi-tenant storage, live AI, WhatsApp, payment and trade integrations are not connected. A reviewed core database schema is staged in `supabase/schema.sql`, but it has not been applied to a hosted database. Do not enter real customer or business information until authentication, tenant isolation and access-control tests are implemented and verified.
+The dashboard's visible business records and charts are still fictional sample data. The application does not yet persist real customers, products or orders. Authentication and workspace creation must pass runtime checks and two-user/two-organisation RLS isolation tests before real business information is entered.
 
-See `docs/PRODUCT_VISION.md`, `docs/ARCHITECTURE.md`, `docs/ROADMAP.md` and `docs/BUILD_NOTES.md` for the product direction and delivery sequence.
+No live AI workers, WhatsApp, payment, lending or external trade actions are connected.
+
+See `docs/PRODUCT_VISION.md`, `docs/ARCHITECTURE.md`, `docs/ROADMAP.md`, `docs/BUILD_NOTES.md` and `docs/AUTHENTICATION.md` for the product direction and delivery sequence.
