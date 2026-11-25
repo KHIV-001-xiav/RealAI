@@ -32,7 +32,7 @@ export function ProductForm({ currency, fractionDigits }: { currency: string; fr
         Selling price ({currency})
         <input name="selling_price" type="number" min="0" step={priceStep} inputMode="decimal" placeholder="Optional" />
       </label>
-      <p className="product-form-help">Enter the normal amount in {currency}. XiAV stores it in the currency's smallest unit.</p>
+      <p className="product-form-help">Enter the normal amount in {currency}. XiAV stores it in the currency&apos;s smallest unit.</p>
       <label className="auth-field">
         Reorder alert threshold (in this product&apos;s unit)
         <input name="reorder_level" type="number" min="0" max="99999999999.999" step="0.001" defaultValue="0" />
