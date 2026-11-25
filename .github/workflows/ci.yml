@@ -25,6 +25,8 @@ jobs:
         run: npm run lint
       - name: Type-check
         run: npm run typecheck
+      - name: Check database security schema
+        run: npm run schema:check
       - name: Build
         run: npm run build
         env:
