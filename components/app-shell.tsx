@@ -22,7 +22,7 @@ const intelligenceLinks: Array<{ label: string; href: string; icon: IconName }> 
   { label: "Trade network", href: "/trade", icon: "globe" }
 ];
 
-export function AppShell({ children }: { children: ReactNode }) {
+export function AppShell({ children, workspaceName = "Your business" }: { children: ReactNode; workspaceName?: string }) {
   const pathname = usePathname();
   const [mobileOpen, setMobileOpen] = useState(false);
   const allLinks = [...workspaceLinks, ...intelligenceLinks, { label: "Settings", href: "/settings", icon: "shield-check" as const }];
@@ -39,7 +39,6 @@ export function AppShell({ children }: { children: ReactNode }) {
       <Link key={item.href} href={item.href} onClick={closeMenu} className={`nav-link ${active ? "nav-link--active" : ""}`} aria-current={active ? "page" : undefined}>
         <Icon name={item.icon} size={18} />
         <span>{item.label}</span>
-        {item.href === "/orders" && <span className="nav-count">6</span>}
       </Link>
     );
   };
@@ -55,7 +54,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
         <div className="workspace-switcher">
           <span className="workspace-avatar">X</span>
-          <span className="workspace-copy"><strong>Your business</strong><small>Secure workspace</small></span>
+          <span className="workspace-copy"><strong>{workspaceName}</strong><small>Secure workspace</small></span>
           <Icon name="chevrons-up-down" size={15} />
         </div>
 
@@ -85,11 +84,11 @@ export function AppShell({ children }: { children: ReactNode }) {
             <div className="breadcrumb"><span>WORKSPACE</span><Icon name="chevron-right" size={13} /><strong>{current?.label ?? "Overview"}</strong></div>
           </div>
           <div className="topbar-right">
-            <span className="environment-pill"><span /> SAMPLE DATA</span>
+            <span className="environment-pill"><span /> CONNECTED</span>
             <SignOutButton />
             <button className="icon-button" aria-label="Notifications are not available in preview"><Icon name="bell" size={18} /><i /></button>
             <span className="topbar-divider" />
-            <span className="topbar-avatar" aria-label="Workspace owner">X</span>
+            <span className="topbar-avatar" aria-label="Workspace owner">{workspaceName.slice(0, 1).toUpperCase() || "X"}</span>
           </div>
         </header>
         <main className="main-content">{children}</main>
