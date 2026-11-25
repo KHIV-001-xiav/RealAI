@@ -125,7 +125,7 @@ export default async function InventoryPage({ searchParams }: InventoryPageProps
       <section className="panel">
         <div className="panel-heading"><div><p className="eyebrow">LIVE PRODUCT RECORDS</p><h2>Stock overview</h2></div><span className="panel-kicker">DATABASE CONNECTED</span></div>
         {rows.length > 0
-          ? <DataTable rows={rows} columns={productColumns} rowKey="id" searchPlaceholder="Search product, SKU or category..." />
+          ? <DataTable rows={rows} columns={productColumns} rowKey="id" currency={workspace.default_currency} searchPlaceholder="Search product, SKU or category..." />
           : <div className="operations-empty"><strong>No products yet</strong><span>Add your first product above. Then record its opening stock to begin tracking available quantities.</span></div>}
       </section>
     </div>
