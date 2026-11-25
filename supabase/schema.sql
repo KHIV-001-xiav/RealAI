@@ -331,7 +331,7 @@ create policy "members can read order items"
 on public.order_items for select to authenticated
 using (private.is_org_member(organisation_id));
 
-create policy "staff can add lines to draft orders"
+create policy "staff can add verified-price lines to draft orders"
 on public.order_items for insert to authenticated
 with check (
   private.has_org_role(organisation_id, array['owner', 'admin', 'manager', 'staff'])
@@ -341,6 +341,16 @@ with check (
     where order_row.id = order_items.order_id
       and order_row.organisation_id = order_items.organisation_id
       and order_row.status = 'draft'
+      and order_row.created_by = (select auth.uid())
+  )
+  and exists (
+    select 1
+    from public.products as product
+    where product.id = order_items.product_id
+      and product.organisation_id = order_items.organisation_id
+      and product.is_active = true
+      and product.name = order_items.description
+      and product.selling_price_minor = order_items.unit_price_minor
   )
 );
 
