@@ -289,3 +289,21 @@ button:focus-visible, a:focus-visible { outline: 3px solid rgba(33, 99, 216, .35
 .signout-button { padding: 7px 10px; border: 1px solid #e1e9f3; border-radius: 7px; color: #6e7e93; background: #fff; cursor: pointer; font-size: 10px; font-weight: 700; }
 .signout-button:hover { color: #1c58be; border-color: #c9daf2; background: #f7faff; }
 @media (max-width: 520px) { .auth-card { padding: 25px 21px; } .auth-card h1 { font-size: 23px; } }
+
+
+/* First authenticated workspace setup */
+.auth-field select { width: 100%; min-height: 43px; padding: 0 10px; border: 1px solid #dce5ef; border-radius: 8px; color: #1a2f4b; background: #fff; font: inherit; }
+.auth-field select:focus { border-color: #4786e6; outline: 3px solid rgba(52, 120, 229, .12); }
+.onboarding-fields { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.workspace-welcome { display: flex; align-items: center; gap: 22px; padding: 27px; border: 1px solid #dce9f9; border-radius: 15px; background: linear-gradient(120deg, #f5f9ff, #f1fbfb); }
+.workspace-welcome-icon { width: 58px; height: 58px; flex: 0 0 auto; display: grid; place-items: center; border-radius: 18px; color: white; background: linear-gradient(145deg, #3580f4, #1543a0); box-shadow: 0 8px 22px rgba(33, 99, 216, .2); font: 800 27px "Manrope", sans-serif; }
+.workspace-welcome h2 { margin: 0; color: #1c3554; font: 800 19px "Manrope", sans-serif; }
+.workspace-welcome p:not(.eyebrow) { max-width: 650px; margin: 8px 0 0; color: #71839b; font-size: 12px; line-height: 1.7; }
+.workspace-setup-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 13px; margin-top: 20px; }
+.workspace-setup-card { min-height: 160px; padding: 18px; border: 1px solid var(--line); border-radius: 12px; background: #fff; box-shadow: var(--shadow); }
+.workspace-setup-card > span { color: #2b6bd0; font: 800 11px "Manrope", sans-serif; }
+.workspace-setup-card h3 { margin: 17px 0 6px; color: #273c58; font: 800 14px "Manrope", sans-serif; }
+.workspace-setup-card p { margin: 0 0 13px; color: #7b8ca1; font-size: 10px; line-height: 1.5; }
+.workspace-setup-card small { color: #9aa8b8; font-size: 9px; font-weight: 700; }
+@media (max-width: 980px) { .workspace-setup-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 520px) { .onboarding-fields { grid-template-columns: 1fr; } .workspace-welcome { align-items: flex-start; flex-direction: column; } .workspace-setup-grid { grid-template-columns: 1fr; } }

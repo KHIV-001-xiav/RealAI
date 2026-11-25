@@ -347,3 +347,64 @@ grant update (description, quantity, unit_price_minor, line_total_minor)
   on public.order_items to authenticated;
 
 grant select, insert on public.audit_events to authenticated;
+
+
+-- Provision an organisation and its first active owner membership atomically.
+-- SECURITY INVOKER keeps the normal table grants and RLS policies in force.
+create or replace function public.create_organisation_with_owner(
+  p_name text,
+  p_currency text default 'UGX',
+  p_country_code text default 'UG',
+  p_timezone text default 'Africa/Kampala'
+)
+returns uuid
+language plpgsql
+security invoker
+set search_path = ''
+as $$
+declare
+  created_organisation_id uuid;
+begin
+  if (select auth.uid()) is null then
+    raise exception 'Authentication is required to create a workspace.'
+      using errcode = '42501';
+  end if;
+
+  if p_name is null or char_length(btrim(p_name)) not between 2 and 120 then
+    raise exception 'Workspace name must contain between 2 and 120 characters.'
+      using errcode = '22023';
+  end if;
+
+  if p_currency is null or p_currency !~ '^[A-Z]{3}$' then
+    raise exception 'Currency must be a three-letter uppercase code.'
+      using errcode = '22023';
+  end if;
+
+  if p_country_code is null or p_country_code !~ '^[A-Z]{2}$' then
+    raise exception 'Country must be a two-letter uppercase code.'
+      using errcode = '22023';
+  end if;
+
+  if p_timezone is null or not exists (
+    select 1 from pg_catalog.pg_timezone_names as zones
+    where zones.name = p_timezone
+  ) then
+    raise exception 'A recognised timezone is required.'
+      using errcode = '22023';
+  end if;
+
+  insert into public.organisations (name, owner_id, base_currency, country_code, timezone)
+  values (btrim(p_name), (select auth.uid()), p_currency, p_country_code, p_timezone)
+  returning id into created_organisation_id;
+
+  insert into public.organisation_members (organisation_id, user_id, role, status)
+  values (created_organisation_id, (select auth.uid()), 'owner', 'active');
+
+  return created_organisation_id;
+end;
+$$;
+
+revoke all on function public.create_organisation_with_owner(text, text, text, text)
+  from public, anon;
+grant execute on function public.create_organisation_with_owner(text, text, text, text)
+  to authenticated;

@@ -27,6 +27,7 @@ Foundation stage. The first interface uses labelled sample data only. It is not 
 - Next.js App Router, React, and TypeScript.
 - Modular monolith first; split services only when justified.
 - Supabase Auth and PostgreSQL, with cookie-based server-side sessions.
+- First-organisation onboarding with an atomic owner-membership function (requires applying the reviewed schema draft).
 - PostgreSQL Row Level Security for organisation-level data isolation.
 - Server-side AI provider adapter with allowlisted tools.
 - Responsive, lightweight web application with a path to an installable PWA.

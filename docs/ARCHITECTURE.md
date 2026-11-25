@@ -62,3 +62,8 @@ Keep screens light, avoid unnecessary model calls, make network status visible, 
 
 ## Secrets and deployment
 Keep secrets in server-side environment variables or a managed secret store. Never put service-role keys or AI credentials in browser bundles or source control. Use separate development, test, and production environments. Do not connect live business records until RLS, authorisation, audit, backup, and restore procedures are verified.
+
+
+## Workspace provisioning
+
+A new business workspace is provisioned through the single `create_organisation_with_owner` database function. It runs as SECURITY INVOKER, uses the authenticated JWT subject, and inserts the organisation and initial active owner membership in one transaction. The function is executable only by the authenticated role; underlying RLS policies remain in force. Do not replace it with a service-role client or accept an owner ID from a browser form.

@@ -10,11 +10,12 @@ Updated: 25 November 2026
 - The module map covers customers, orders, inventory, procurement, finance, AI assistance, AI workers, trade coordination, and workspace settings.
 - Architecture, security, AI-worker, trade-engine, and African platform strategy documents are recorded.
 - A Supabase schema draft covers organisation membership, customers, products, stock movements, orders, order items, and audit events with initial RLS policies.
+- First-workspace onboarding is implemented in code, including an atomic organisation-and-owner creation RPC protected by RLS.
 - A GitHub Actions workflow runs lint, TypeScript, and production-build checks.
 
 ## Not yet implemented
 
-- Active Supabase project connection and end-to-end authentication validation. The existing `xiav-dev` project is currently inactive.
+- Active Supabase project connection and end-to-end authentication/workspace validation. The existing `xiav-dev` project is currently inactive.
 - Persistent customer, product, inventory, and order CRUD.
 - Live AI model calls, retrieval, or worker execution.
 - Approval queue and auditable action execution.

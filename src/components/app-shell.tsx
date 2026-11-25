@@ -28,7 +28,7 @@ const navigation = [
   }
 ];
 
-export function AppShell({ children }: { children: ReactNode }) {
+export function AppShell({ children, workspaceName = "Workspace preview", workspaceSubtitle = "Sample business", isPreview = true }: { children: ReactNode; workspaceName?: string; workspaceSubtitle?: string; isPreview?: boolean }) {
   const pathname = usePathname();
   const [menuOpen, setMenuOpen] = useState(false);
 
@@ -42,7 +42,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
         <div className="workspace-switcher">
           <span className="workspace-avatar">K</span>
-          <span className="workspace-copy"><strong>Khiv&apos;s workspace</strong><small>Sample business</small></span>
+          <span className="workspace-copy"><strong>{workspaceName}</strong><small>{workspaceSubtitle}</small></span>
           <span className="switcher-chevron">⌄</span>
         </div>
 
@@ -78,7 +78,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           </div>
           <div className="profile-row">
             <span className="profile-avatar">K</span>
-            <span><strong>Workspace owner</strong><small>Preview account</small></span>
+            <span><strong>{isPreview ? "Workspace preview" : "Signed-in member"}</strong><small>{isPreview ? "Sample account" : workspaceSubtitle}</small></span>
             <span className="profile-menu">•••</span>
           </div>
         </div>
@@ -89,16 +89,16 @@ export function AppShell({ children }: { children: ReactNode }) {
       <main className="main-area">
         <header className="topbar">
           <button className="mobile-menu-button" type="button" aria-label="Open navigation" aria-expanded={menuOpen} onClick={() => setMenuOpen((open) => !open)}>☰</button>
-          <div className="topbar-context"><span className="online-dot" /> Sample workspace <span className="topbar-divider">/</span> <span>East Africa</span></div>
+          <div className="topbar-context"><span className="online-dot" /> {workspaceName} <span className="topbar-divider">/</span> <span>{isPreview ? "Preview" : "Live workspace"}</span></div>
           <div className="topbar-actions">
-            <span className="preview-pill">PREVIEW MODE</span>
+            {isPreview ? <span className="preview-pill">PREVIEW MODE</span> : null}
             <span className="topbar-date">Workspace preview</span>
             {process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ? <form action="/auth/signout" method="post"><button className="signout-button" type="submit">Sign out</button></form> : null}
             <span className="topbar-user">K</span>
           </div>
         </header>
         <div className="page-content">{children}</div>
-        <footer className="app-footer"><span>XiAV</span><span>Designed for the realities of African business.</span><span>Foundation preview · Sample data only</span></footer>
+        <footer className="app-footer"><span>XiAV</span><span>Designed for the realities of African business.</span><span>{isPreview ? "Foundation preview · Sample data only" : "Secure workspace"}</span></footer>
       </main>
     </div>
   );

@@ -1,9 +1,12 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
+import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { AppShell } from "@/components/app-shell";
 import { demoActivity, demoMetrics, demoOrders, demoSales, demoStock, demoWorkers } from "@/lib/demo-data";
 import { productModules } from "@/lib/product-modules";
 
 export default function DashboardPage() {
+  if (isSupabaseConfigured()) redirect("/workspace");
   return (
     <AppShell>
       <div className="page-heading dashboard-heading">
