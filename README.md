@@ -48,7 +48,8 @@ The initial UI works without environment variables because it uses sample data. 
 
 - `src/app` — routes and global styles.
 - `src/components` — shared interface components.
-- `src/lib` — product module definitions and sample data.
+- `src/lib` — product module definitions, sample data, and organisation-scoped workspace lookup.
+- `src/app/customers` — authenticated customer directory (runtime validation pending).
 - `supabase/schema.sql` — reviewed schema draft; not yet applied to a project.
 - `docs/PRODUCT_VISION.md` — users, purpose, and first wedge.
 - `docs/ARCHITECTURE.md` — platform design and trust boundaries.

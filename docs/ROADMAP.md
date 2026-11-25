@@ -21,7 +21,7 @@ This roadmap turns the full XiAV vision into staged, testable releases. The dest
 - [ ] Add audit events for important changes.
 
 ## Phase 2 — Core operations
-- [ ] Customer management.
+- [ ] Verify customer creation and listing against active development data and role permissions.
 - [ ] Product catalogue, categories, and units.
 - [ ] Inventory movement ledger and stock-on-hand calculations.
 - [ ] Low-stock thresholds and alerts.

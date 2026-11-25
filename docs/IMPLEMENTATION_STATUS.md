@@ -16,7 +16,8 @@ Updated: 25 November 2026
 ## Not yet implemented
 
 - Active Supabase project connection and end-to-end authentication/workspace validation. The existing `xiav-dev` project is currently inactive.
-- Persistent customer, product, inventory, and order CRUD.
+- Customer creation and listing code is present but not yet validated against an active development database.
+- Product, inventory, and order CRUD.
 - Live AI model calls, retrieval, or worker execution.
 - Approval queue and auditable action execution.
 - WhatsApp, SMS, mobile-money, banking, POS, or logistics integrations.
