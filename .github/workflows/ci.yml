@@ -4,7 +4,7 @@ on:
   push:
     branches: [main, "feat/**"]
   pull_request:
-    branches: [main]
+    branches: [main, "feat/xiav-workspace-foundation"]
 
 permissions:
   contents: read
@@ -25,6 +25,8 @@ jobs:
         run: npm run lint
       - name: Type-check
         run: npm run typecheck
+      - name: Check database security schema
+        run: npm run schema:check
       - name: Build
         run: npm run build
         env:

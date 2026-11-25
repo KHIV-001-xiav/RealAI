@@ -8,7 +8,8 @@ Begin with a modular monolith: one deployable application with clearly separated
 - UI: React and a responsive design system in CSS.
 - Runtime: Node.js 22 recommended.
 - Quality checks: ESLint, TypeScript and a GitHub Actions workflow.
-- Current data: explicitly fictional in-memory sample records only.
+- Current UI data: explicitly fictional in-memory sample records only.
+- Backend schema draft: `supabase/schema.sql`; not yet applied to a hosted database.
 
 ## Planned data and service stack
 - Database and authentication: Supabase (PostgreSQL and Supabase Auth).
@@ -20,8 +21,13 @@ Begin with a modular monolith: one deployable application with clearly separated
 ## Logical modules
 identity (users, sessions, organisation membership and roles); workspaces (business profiles and tenant boundaries); customers; catalog; inventory; orders; assistant; approvals; audit; and later trade orchestration.
 
+## Initial core data model
+The staged schema defines profiles, organisations and memberships, customers, products, orders and order items, append-only stock movements, and tenant-readable audit events. Each business-owned row carries `organization_id`. Composite foreign keys prevent an order item or stock movement from referring to another organisation's product or order. The organisation creator is inserted as the first owner by a private, restricted trigger function. Membership invitation and role-management workflows are deliberately not exposed yet.
+
 ## Data isolation and security
 - Every business-owned record must be associated with an organisation/workspace.
+- Keep RLS enabled on every table in the exposed `public` schema; grant only the table and column operations the application needs.
+- Do not grant anonymous access to private business records.
 - Enforce organisation membership on the server and with PostgreSQL Row Level Security (RLS).
 - Never trust an organisation ID supplied by the browser without checking membership.
 - Keep Supabase service-role keys and AI provider keys on the server only.

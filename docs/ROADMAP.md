@@ -11,7 +11,9 @@
 - [x] Responsive application shell and navigation.
 - [x] Dashboard with clearly labelled sample-data states.
 - [x] Initial customer, order and inventory read-only views.
-- [ ] Workspace profile and membership model.
+- [x] Draft tenant-scoped core schema and initial RLS policy set in `supabase/schema.sql`.
+- [ ] Apply the reviewed schema to the confirmed active Supabase project and verify with database advisors.
+- [ ] Workspace profile and membership model, including secure invitation and role-management flows.
 - [ ] Authentication and protected routes.
 
 ## Phase 2 — Core operations
