@@ -4,33 +4,24 @@
 
 XiAV is an AI-powered operating system designed to help African businesses understand, coordinate and improve their operations from one workspace.
 
-The long-term direction is a modular system of specialised AI workers for sales, customer support, inventory, finance, procurement and business intelligence. The first release focuses on a practical business command centre rather than attempting to automate an entire company at once.
+## Dashboard modules
 
-## First product: Business Command Centre
-
-- **Overview:** a clear view of business activity.
-- **Customers:** searchable customer records and relationship history.
-- **Orders:** order records, status and follow-up visibility.
-- **Inventory:** product catalogue and low-stock awareness.
-- **AI workers:** specialised capabilities introduced gradually.
-- **Human approvals:** people remain in control of consequential actions.
-
-The current web interface is a front-end prototype. It uses fictional sample data. Authentication, persistent database storage, live AI, payment connections and messaging integrations are not connected.
-
-## Development principles
-
-1. Solve one painful workflow well before expanding.
-2. Keep business data private and isolated between organisations.
-3. Require human approval for payments, external messages and other consequential actions.
-4. Never expose API keys or secrets in browser code or source control.
-5. Build modularly, test important behaviour and document decisions.
-6. Design for unreliable connectivity, affordable devices and practical African business workflows.
+- **Overview:** operational summary, orders, low-stock items and activity.
+- **Sales:** sample opportunity pipeline and follow-up priorities.
+- **Orders:** order register and status tracking.
+- **Customers:** customer directory.
+- **Inventory:** product catalogue and low-stock visibility.
+- **Finance:** transaction visibility and reconciliation review.
+- **AI workers:** map of specialised worker capabilities.
+- **Intelligence:** sample business signals and revenue trend.
+- **Trade network:** concept view for buyer requests and trade coordination.
+- **Settings:** planned workspace, team, integration and security configuration.
 
 ## Technology
 
 - Next.js App Router and TypeScript.
-- React for the interface.
-- GitHub Actions for lint, type-check and build verification.
+- React and responsive CSS.
+- GitHub Actions for lint, type-check and production build.
 
 ## Run locally
 
@@ -45,16 +36,8 @@ Open http://localhost:3000.
 
 Before deployment, run `npm run lint`, `npm run typecheck` and `npm run build`.
 
-## Repository map
+## Important status
 
-- `app/` — application routes and global styles.
-- `components/` — shared workspace shell, icons and searchable table.
-- `lib/` — sample records and formatting helpers.
-- `docs/PRODUCT_VISION.md` — product scope and target user.
-- `docs/ARCHITECTURE.md` — technical structure and security boundaries.
-- `docs/ROADMAP.md` — phased delivery plan.
-- `docs/BUILD_NOTES.md` — implementation status and verification boundaries.
+The dashboard is a front-end prototype. Every visible business record and chart is demonstration data. Authentication, Supabase storage, multi-tenant isolation, live AI, WhatsApp, payment and trade integrations are not connected. Do not enter real customer or business information until those security controls are implemented and tested.
 
-## Current status
-
-The initial XiAV workspace interface has been scaffolded. It is not production-ready and must not be used to store real customer or business information until authentication, tenant isolation, database policies and tests are implemented and verified.
+See `docs/PRODUCT_VISION.md`, `docs/ARCHITECTURE.md`, `docs/ROADMAP.md` and `docs/BUILD_NOTES.md` for the product direction and delivery sequence.

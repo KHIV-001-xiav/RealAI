@@ -6,19 +6,38 @@ import { usePathname } from "next/navigation";
 import { useState, type ReactNode } from "react";
 import { Icon, type IconName } from "@/components/icon";
 
-const navigation: Array<{ label: string; href: string; icon: IconName }> = [
+const workspaceLinks: Array<{ label: string; href: string; icon: IconName }> = [
   { label: "Overview", href: "/", icon: "grid" },
+  { label: "Sales", href: "/sales", icon: "chart" },
   { label: "Orders", href: "/orders", icon: "shopping-bag" },
   { label: "Customers", href: "/customers", icon: "users" },
   { label: "Inventory", href: "/inventory", icon: "layers" },
-  { label: "AI workers", href: "/workers", icon: "sparkles" }
+  { label: "Finance", href: "/finance", icon: "wallet" }
+];
+
+const intelligenceLinks: Array<{ label: string; href: string; icon: IconName }> = [
+  { label: "AI workers", href: "/workers", icon: "sparkles" },
+  { label: "Intelligence", href: "/intelligence", icon: "brain" },
+  { label: "Trade network", href: "/trade", icon: "globe" }
 ];
 
 export function AppShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const [mobileOpen, setMobileOpen] = useState(false);
-  const current = navigation.find((item) => item.href === pathname);
+  const allLinks = [...workspaceLinks, ...intelligenceLinks, { label: "Settings", href: "/settings", icon: "shield-check" as const }];
+  const current = allLinks.find((item) => item.href === pathname);
   const closeMenu = () => setMobileOpen(false);
+
+  const renderLink = (item: (typeof allLinks)[number]) => {
+    const active = pathname === item.href;
+    return (
+      <Link key={item.href} href={item.href} onClick={closeMenu} className={`nav-link ${active ? "nav-link--active" : ""}`} aria-current={active ? "page" : undefined}>
+        <Icon name={item.icon} size={18} />
+        <span>{item.label}</span>
+        {item.href === "/orders" && <span className="nav-count">6</span>}
+      </Link>
+    );
+  };
 
   return (
     <div className="app-frame">
@@ -37,24 +56,11 @@ export function AppShell({ children }: { children: ReactNode }) {
 
         <nav className="sidebar-navigation" aria-label="Main navigation">
           <p className="nav-section-label">WORKSPACE</p>
-          {navigation.slice(0, 4).map((item) => {
-            const active = pathname === item.href;
-            return (
-              <Link key={item.href} href={item.href} onClick={closeMenu} className={`nav-link ${active ? "nav-link--active" : ""}`} aria-current={active ? "page" : undefined}>
-                <Icon name={item.icon} size={18} /><span>{item.label}</span>
-                {item.href === "/orders" && <span className="nav-count">6</span>}
-              </Link>
-            );
-          })}
+          {workspaceLinks.map(renderLink)}
           <p className="nav-section-label nav-section-label--spaced">INTELLIGENCE</p>
-          {navigation.slice(4).map((item) => {
-            const active = pathname === item.href;
-            return (
-              <Link key={item.href} href={item.href} onClick={closeMenu} className={`nav-link ${active ? "nav-link--active" : ""}`} aria-current={active ? "page" : undefined}>
-                <Icon name={item.icon} size={18} /><span>{item.label}</span><span className="nav-soon">BUILDING</span>
-              </Link>
-            );
-          })}
+          {intelligenceLinks.map(renderLink)}
+          <p className="nav-section-label nav-section-label--spaced">PREFERENCES</p>
+          {renderLink({ label: "Settings", href: "/settings", icon: "shield-check" })}
         </nav>
 
         <div className="sidebar-bottom">
@@ -62,7 +68,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           <div><strong>Building XiAV</strong><span>One useful workflow at a time.</span></div>
           <Icon name="arrow-up-right" size={14} />
         </div>
-        <div className="sidebar-version">XIAV PREVIEW <span>•</span> v0.1.0</div>
+        <div className="sidebar-version">XIAV PREVIEW <span>•</span> v0.2.0</div>
       </aside>
 
       <div className="main-column">

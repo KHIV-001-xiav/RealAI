@@ -1,24 +1,31 @@
 # XiAV Build Notes
 
-## Added in the workspace foundation
+## Workspace foundation
 - Next.js App Router and TypeScript scaffold.
 - Responsive XiAV navigation and workspace shell.
-- Overview page with sample operational indicators.
-- Searchable, read-only customer, order and inventory views.
-- AI worker capability map with planned status labels.
-- Shared icons, currency formatter and demo records.
-- Basic browser security headers.
-- GitHub Actions workflow for linting, type-checking and production build.
+- Overview dashboard with sample operational indicators.
+- Read-only Orders, Customers and Inventory views.
+- AI worker capability map.
+- Shared icons, currency formatter and searchable data table.
+- Basic browser security headers and GitHub Actions quality workflow.
+
+## Dashboard expansion
+- Added Sales opportunity pipeline and follow-up priorities.
+- Added Finance transaction preview and reconciliation status.
+- Added Business Intelligence sample revenue chart and operating signals.
+- Added Trade Network concept view for buyer requests and trade workflow stages.
+- Added Settings overview for workspace, team permissions, integrations and security.
+- Expanded sidebar navigation to cover all ten dashboard areas.
 
 ## Current limitations
-- All visible business records are fictional sample data.
+- All visible business records and analytics are fictional sample data.
 - No authentication, database, organisation isolation or persistent writes exist yet.
 - No AI provider is connected; worker cards describe future modules.
-- No messages, payments, lending decisions or third-party actions are executed.
+- No messages, payments, lending decisions, supplier matching or third-party actions are executed.
 - Do not enter real business or customer information into this prototype.
 
 ## Verification
-The scaffold is committed to a feature branch. The CI workflow must pass before this work is treated as verified. This editing environment did not run npm installation or execute a local build.
+The GitHub Actions workflow runs dependency installation, lint, TypeScript checking and production build. The dashboard expansion must pass CI before being treated as verified.
 
-## Next step
-Introduce Supabase in a separate change: define organisations and memberships, enable Row Level Security, and test tenant isolation before adding real business records.
+## Next engineering milestone
+Connect Supabase only after its intended project is confirmed active. Implement organisations and memberships with Row Level Security and test tenant isolation before adding real business records.
