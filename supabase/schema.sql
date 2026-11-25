@@ -74,7 +74,18 @@ create table public.stock_movements (
   created_at timestamptz not null default now(),
   constraint stock_movements_product_org_fk
     foreign key (product_id, organisation_id)
-    references public.products (id, organisation_id) on delete restrict
+    references public.products (id, organisation_id) on delete restrict,
+  constraint stock_movement_sign_matches_type check (
+    (
+      movement_type in ('opening', 'purchase', 'return', 'transfer_in')
+      and quantity_delta > 0
+    )
+    or (
+      movement_type in ('sale', 'transfer_out')
+      and quantity_delta < 0
+    )
+    or movement_type = 'correction'
+  )
 );
 
 create table public.orders (
@@ -360,12 +371,10 @@ revoke all on public.product_stock_balances from anon, authenticated, public;
 grant select on public.product_stock_balances to authenticated;
 
 grant select, insert on public.orders to authenticated;
-grant update (status, currency, total_minor, notes, updated_at)
-  on public.orders to authenticated;
+-- Order edits and status transitions remain disabled until a controlled workflow is added.
 
 grant select, insert on public.order_items to authenticated;
-grant update (description, quantity, unit_price_minor, line_total_minor)
-  on public.order_items to authenticated;
+-- Order-line edits remain disabled until a controlled workflow is added.
 
 grant select, insert on public.audit_events to authenticated;
 
