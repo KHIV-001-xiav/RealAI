@@ -251,7 +251,7 @@ export async function POST(request: NextRequest) {
     const { supabase, userId, role, workspace } = await getWorkspaceContext();
     if (!userId || !workspace) return NextResponse.json({ error: "Please sign in and open your business workspace." }, { status: 401 });
 
-    const token = process.env.AI_GATEWAY_API_KEY || process.env.VERCEL_OIDC_TOKEN;
+    const token = process.env.AI_GATEWAY_API_KEY || request.headers.get("x-vercel-oidc-token") || process.env.VERCEL_OIDC_TOKEN;
     if (!token) return NextResponse.json({ error: "The XiAV AI connection is not enabled on this deployment yet. Enable Vercel AI Gateway for this project or configure a server-side AI_GATEWAY_API_KEY." }, { status: 503 });
 
     const rawBody = await request.text();
