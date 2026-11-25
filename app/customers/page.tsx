@@ -85,7 +85,7 @@ export default async function CustomersPage({ searchParams }: CustomersPageProps
         </div>
         {customers.length > 0
           ? <DataTable rows={customers} columns={columns} rowKey="id" searchPlaceholder="Search customers..." />
-          : <div className="operations-empty"><strong>No customers yet</strong><span>Add your first customer above. The record will be saved in {workspace.name}'s private workspace.</span></div>}
+          : <div className="operations-empty"><strong>No customers yet</strong><span>Add your first customer above. The record will be saved in {workspace.name}&apos;s private workspace.</span></div>}
       </section>
     </div>
   );
