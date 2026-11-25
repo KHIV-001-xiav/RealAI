@@ -12,7 +12,6 @@ const orderColumns = [
   { key: "total", label: "Amount", display: "currency" },
   { key: "status", label: "Status", display: "status" }
 ] as const;
-
 const stockWatch = inventory.filter((item) => item.stock <= item.reorderAt);
 
 export default function DashboardPage() {
@@ -32,13 +31,11 @@ export default function DashboardPage() {
       <section className="dashboard-grid">
         <article className="panel">
           <div className="panel-heading"><div><p className="eyebrow">CORE OPERATIONS</p><h2>Recent orders</h2></div><Link className="text-link" href="/orders">All orders <Icon name="arrow-up-right" size={14} /></Link></div>
-          <DataTable rows={recentOrders} columns={orderColumns} rowKey={(row) => row.reference} compact />
+          <DataTable rows={recentOrders} columns={orderColumns} rowKey="reference" compact />
         </article>
         <aside className="panel insight-panel">
-          <div className="insight-orb"><Icon name="sparkles" size={21} /></div>
-          <p className="eyebrow">XIAV INTELLIGENCE</p><h2>See the signal.<br /><span>Act with confidence.</span></h2>
-          <p className="insight-copy">The assistant will turn authorised business records into clear answers and recommended next steps.</p>
-          <div className="insight-divider" />
+          <div className="insight-orb"><Icon name="sparkles" size={21} /></div><p className="eyebrow">XIAV INTELLIGENCE</p><h2>See the signal.<br /><span>Act with confidence.</span></h2>
+          <p className="insight-copy">The assistant will turn authorised business records into clear answers and recommended next steps.</p><div className="insight-divider" />
           <div className="insight-row"><span className="insight-check"><Icon name="check" size={13} /></span><span>Read-only business insights come first.</span></div>
           <div className="insight-row"><span className="insight-check"><Icon name="check" size={13} /></span><span>People approve important actions.</span></div>
           <div className="insight-row"><span className="insight-check"><Icon name="check" size={13} /></span><span>Approved changes remain traceable.</span></div>

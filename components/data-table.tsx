@@ -15,7 +15,7 @@ type Column<T extends object> = {
 type DataTableProps<T extends object> = {
   rows: T[];
   columns: readonly Column<T>[];
-  rowKey: (row: T) => string;
+  rowKey: keyof T;
   searchPlaceholder?: string;
   compact?: boolean;
 };
@@ -101,7 +101,7 @@ export function DataTable<T extends object>({
           </thead>
           <tbody>
             {filteredRows.map((row) => (
-              <tr key={rowKey(row)}>
+              <tr key={String(row[rowKey])}>
                 {columns.map((column) => (
                   <td className={column.className} key={`${String(column.key)}-${column.display ?? "text"}`}>
                     {renderCell(row, column)}

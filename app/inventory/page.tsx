@@ -3,28 +3,22 @@ import { DataTable } from "@/components/data-table";
 import { inventory } from "@/lib/demo-data";
 
 export const metadata: Metadata = { title: "Inventory" };
-
 const columns = [
-  { key: "name", label: "Product", display: "product" },
-  { key: "category", label: "Category" },
-  { key: "stock", label: "Available" },
-  { key: "reorderAt", label: "Reorder point" },
-  { key: "unitPrice", label: "Unit price", display: "currency" },
-  { key: "stock", label: "Stock health", display: "stock-health" }
+  { key: "name", label: "Product", display: "product" }, { key: "category", label: "Category" },
+  { key: "stock", label: "Available" }, { key: "reorderAt", label: "Reorder point" },
+  { key: "unitPrice", label: "Unit price", display: "currency" }, { key: "stock", label: "Stock health", display: "stock-health" }
 ] as const;
 
 export default function InventoryPage() {
   const lowStock = inventory.filter((item) => item.stock <= item.reorderAt).length;
-  return (
-    <div className="page-stack">
-      <section className="page-heading-row"><div><p className="eyebrow">STOCK VISIBILITY</p><h1>Inventory</h1><p className="page-lede">Know what is available, what is moving and what may need reordering.</p></div><span className="count-chip">{inventory.length} sample products</span></section>
-      <div className="inventory-summary">
-        <div className="inventory-summary-card"><span className="summary-label">Products tracked</span><strong>{inventory.length}</strong></div>
-        <div className="inventory-summary-card"><span className="summary-label">Need reorder review</span><strong className="summary-warning">{lowStock}</strong></div>
-        <div className="inventory-summary-card"><span className="summary-label">Stock movement ledger</span><strong className="summary-muted">Planned</strong></div>
-      </div>
-      <div className="demo-notice"><span className="demo-dot" /><span>Preview only — this catalogue uses fictional records. Stock movements will be immutable and audited in the data layer.</span></div>
-      <section className="panel"><div className="panel-heading"><div><p className="eyebrow">PRODUCT CATALOGUE</p><h2>Stock overview</h2></div><span className="panel-kicker">SAMPLE DATA</span></div><DataTable rows={inventory} columns={columns} rowKey={(row) => row.sku} searchPlaceholder="Search product or category..." /></section>
+  return <div className="page-stack">
+    <section className="page-heading-row"><div><p className="eyebrow">STOCK VISIBILITY</p><h1>Inventory</h1><p className="page-lede">Know what is available, what is moving and what may need reordering.</p></div><span className="count-chip">{inventory.length} sample products</span></section>
+    <div className="inventory-summary">
+      <div className="inventory-summary-card"><span className="summary-label">Products tracked</span><strong>{inventory.length}</strong></div>
+      <div className="inventory-summary-card"><span className="summary-label">Need reorder review</span><strong className="summary-warning">{lowStock}</strong></div>
+      <div className="inventory-summary-card"><span className="summary-label">Stock movement ledger</span><strong className="summary-muted">Planned</strong></div>
     </div>
-  );
+    <div className="demo-notice"><span className="demo-dot" /><span>Preview only — this catalogue uses fictional records. Stock movements will be immutable and audited in the data layer.</span></div>
+    <section className="panel"><div className="panel-heading"><div><p className="eyebrow">PRODUCT CATALOGUE</p><h2>Stock overview</h2></div><span className="panel-kicker">SAMPLE DATA</span></div><DataTable rows={inventory} columns={columns} rowKey="sku" searchPlaceholder="Search product or category..." /></section>
+  </div>;
 }
