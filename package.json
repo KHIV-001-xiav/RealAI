@@ -10,7 +10,9 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint .",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "schema:check": "node scripts/check-schema.mjs",
+    "prebuild": "npm run schema:check"
   },
   "dependencies": {
     "@supabase/ssr": "0.12.7",
