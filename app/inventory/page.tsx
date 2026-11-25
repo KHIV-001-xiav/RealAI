@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { DataTable } from "@/components/data-table";
 import { createProduct, recordStockReceipt } from "@/app/inventory/actions";
-import { formatCurrency } from "@/lib/format";
 import { getWorkspaceContext } from "@/lib/supabase/workspace";
 
 export const metadata: Metadata = { title: "Inventory" };
