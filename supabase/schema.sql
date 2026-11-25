@@ -301,7 +301,7 @@ create policy "staff can record stock movements"
 on public.stock_movements for insert to authenticated
 with check (
   private.has_org_role(organisation_id, array['owner', 'admin', 'manager', 'staff'])
-  and (actor_id is null or actor_id = (select auth.uid()))
+  and actor_id = (select auth.uid())
 );
 
 create policy "members can read orders"
@@ -312,7 +312,14 @@ create policy "staff can create orders"
 on public.orders for insert to authenticated
 with check (
   private.has_org_role(organisation_id, array['owner', 'admin', 'manager', 'staff'])
-  and (created_by is null or created_by = (select auth.uid()))
+  and created_by = (select auth.uid())
+  and status = 'draft'
+  and exists (
+    select 1
+    from public.organisations as organisation
+    where organisation.id = orders.organisation_id
+      and organisation.base_currency = orders.currency
+  )
 );
 
 create policy "staff can update orders"
@@ -324,9 +331,18 @@ create policy "members can read order items"
 on public.order_items for select to authenticated
 using (private.is_org_member(organisation_id));
 
-create policy "staff can create order items"
+create policy "staff can add lines to draft orders"
 on public.order_items for insert to authenticated
-with check (private.has_org_role(organisation_id, array['owner', 'admin', 'manager', 'staff']));
+with check (
+  private.has_org_role(organisation_id, array['owner', 'admin', 'manager', 'staff'])
+  and exists (
+    select 1
+    from public.orders as order_row
+    where order_row.id = order_items.order_id
+      and order_row.organisation_id = order_items.organisation_id
+      and order_row.status = 'draft'
+  )
+);
 
 create policy "staff can update order items"
 on public.order_items for update to authenticated
@@ -337,12 +353,8 @@ create policy "admins can read audit events"
 on public.audit_events for select to authenticated
 using (private.has_org_role(organisation_id, array['owner', 'admin']));
 
-create policy "members can append audit events"
-on public.audit_events for insert to authenticated
-with check (
-  private.is_org_member(organisation_id)
-  and (actor_id is null or actor_id = (select auth.uid()))
-);
+-- Audit events are intentionally not writable through the client Data API.
+-- Trusted database triggers append order events after validating the actor.
 
 -- Reset table ACLs so only the explicit grants below remain for API roles.
 revoke all on table
@@ -384,7 +396,7 @@ grant update (status) on public.orders to authenticated;
 grant select, insert on public.order_items to authenticated;
 -- Order-line edits remain disabled until a controlled workflow is added.
 
-grant select, insert on public.audit_events to authenticated;
+grant select on public.audit_events to authenticated;
 
 
 -- Provision an organisation and its first active owner membership atomically.
@@ -631,20 +643,8 @@ begin
     );
   end loop;
 
-  insert into public.audit_events (
-    organisation_id, actor_id, event_type, entity_type, entity_id, event_data
-  )
-  values (
-    current_organisation_id, current_user_id, 'order.created',
-    'order', new_order_id,
-    jsonb_build_object(
-      'order_number', new_order_number,
-      'currency', current_currency,
-      'total_minor', order_total_value::bigint,
-      'line_count', item_count
-    )
-  );
-
+  -- The deferred order-created trigger records the audit event only after
+  -- all order lines have been inserted and the transaction is ready to commit.
   return new_order_id;
 end;
 $$;
@@ -653,6 +653,73 @@ revoke all on function public.create_order_with_items(uuid, jsonb)
   from public, anon;
 grant execute on function public.create_order_with_items(uuid, jsonb)
   to authenticated;
+
+
+-- The order-created event is written by a private trigger, not the client API.
+-- It runs after the transaction has inserted all order lines.
+create or replace function private.log_order_created()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $
+declare
+  actor_id_value uuid := (select auth.uid());
+  item_count integer;
+begin
+  if actor_id_value is null or new.created_by is distinct from actor_id_value then
+    raise exception 'A signed-in order creator is required for the audit record.'
+      using errcode = '42501';
+  end if;
+
+  if new.status <> 'draft'
+     or not private.has_org_role(
+       new.organisation_id,
+       array['owner', 'admin', 'manager', 'staff']
+     ) then
+    raise exception 'The order creator is not authorised in this workspace.'
+      using errcode = '42501';
+  end if;
+
+  select count(*)
+    into item_count
+  from public.order_items as order_item
+  where order_item.organisation_id = new.organisation_id
+    and order_item.order_id = new.id;
+
+  if item_count < 1 then
+    raise exception 'An order must contain at least one line before it can be committed.'
+      using errcode = '23514';
+  end if;
+
+  insert into public.audit_events (
+    organisation_id, actor_id, event_type, entity_type, entity_id, event_data
+  )
+  values (
+    new.organisation_id,
+    actor_id_value,
+    'order.created',
+    'order',
+    new.id,
+    jsonb_build_object(
+      'order_number', new.order_number,
+      'currency', new.currency,
+      'total_minor', new.total_minor,
+      'line_count', item_count
+    )
+  );
+
+  return null;
+end;
+$;
+
+revoke all on function private.log_order_created()
+  from public, anon, authenticated;
+
+create constraint trigger orders_log_creation
+after insert on public.orders
+deferrable initially deferred
+for each row execute function private.log_order_created();
 
 
 -- Enforce that every inserted order has at least one line and its header total
@@ -706,9 +773,7 @@ end;
 $$;
 
 revoke all on function private.assert_order_total_matches_items()
-  from public, anon;
-grant execute on function private.assert_order_total_matches_items()
-  to authenticated;
+  from public, anon, authenticated;
 
 create constraint trigger orders_require_matching_lines
 after insert on public.orders
@@ -778,6 +843,37 @@ begin
   end if;
 
   new.updated_at := now();
+  return new;
+end;
+$;
+
+revoke all on function private.guard_order_status_transition()
+  from public, anon, authenticated;
+
+create trigger orders_status_transition_guard
+before update of status on public.orders
+for each row execute function private.guard_order_status_transition();
+
+
+-- Append status history from a private trigger. Client roles cannot write
+-- directly to audit_events or execute this trigger function as an RPC.
+create or replace function private.log_order_status_changed()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $
+declare
+  actor_id_value uuid := (select auth.uid());
+begin
+  if actor_id_value is null
+     or not private.has_org_role(
+       new.organisation_id,
+       array['owner', 'admin', 'manager', 'staff']
+     ) then
+    raise exception 'An authorised workspace member is required to record this change.'
+      using errcode = '42501';
+  end if;
 
   insert into public.audit_events (
     organisation_id, actor_id, event_type, entity_type, entity_id, event_data
@@ -791,15 +887,15 @@ begin
     jsonb_build_object('from', old.status, 'to', new.status)
   );
 
-  return new;
+  return null;
 end;
-$$;
+$;
 
-revoke all on function private.guard_order_status_transition()
-  from public, anon;
-grant execute on function private.guard_order_status_transition()
-  to authenticated;
+revoke all on function private.log_order_status_changed()
+  from public, anon, authenticated;
 
-create trigger orders_status_transition_guard
-before update of status on public.orders
-for each row execute function private.guard_order_status_transition();
+create trigger orders_status_audit
+after update of status on public.orders
+for each row
+when (old.status is distinct from new.status)
+execute function private.log_order_status_changed();
