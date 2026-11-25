@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useActionState } from "react";
 import { createInventoryMovementAction, type CreateMovementState } from "@/app/actions/inventory";
 
@@ -22,7 +23,7 @@ export function InventoryMovementForm({ products }: { products: ProductOption[] 
   if (products.length === 0) {
     return (
       <div className="inventory-empty">
-        Add an active product before recording stock. <a className="inventory-link" href="/products">Open the product catalogue →</a>
+        Add an active product before recording stock. <Link className="inventory-link" href="/products">Open the product catalogue →</Link>
       </div>
     );
   }
