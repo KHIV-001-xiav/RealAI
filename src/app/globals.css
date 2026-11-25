@@ -470,3 +470,20 @@ button:focus-visible, a:focus-visible { outline: 3px solid rgba(33, 99, 216, .35
 .order-meta-list dd { margin: 0; color: #415672; font-size: 9px; font-weight: 800; text-align: right; }
 @media (max-width: 1000px) { .order-detail-grid { grid-template-columns: 1fr; } .order-detail-sidebar { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 700px) { .order-progress-steps { grid-template-columns: repeat(4, minmax(0, 1fr)); row-gap: 14px; } .order-detail-sidebar { grid-template-columns: 1fr; } .order-detail-panel, .order-progress-panel { padding: 15px; } .order-detail-heading { align-items: flex-start; } }
+
+
+/* Owner/admin order audit timeline */
+.order-activity-panel { padding: 20px; }
+.order-activity-list { display: grid; gap: 0; margin: 15px 0 0; padding: 0; list-style: none; }
+.order-activity-item { position: relative; display: grid; grid-template-columns: 15px minmax(0, 1fr); gap: 12px; padding: 0 0 18px; }
+.order-activity-item:last-child { padding-bottom: 0; }
+.order-activity-rail { position: relative; display: flex; justify-content: center; }
+.order-activity-rail::after { position: absolute; top: 13px; bottom: -5px; width: 1px; background: #e3ebf5; content: ""; }
+.order-activity-item:last-child .order-activity-rail::after { display: none; }
+.order-activity-dot { position: relative; z-index: 1; width: 9px; height: 9px; margin-top: 3px; border: 2px solid #c8dcf8; border-radius: 50%; background: #3979d8; }
+.order-activity-copy { display: grid; gap: 5px; min-width: 0; }
+.order-activity-copy strong { color: #314967; font-size: 10px; }
+.order-activity-copy p { margin: 0; color: #71839a; font-size: 10px; line-height: 1.6; }
+.order-activity-copy small { color: #9aa8b8; font-size: 9px; }
+.order-activity-empty { margin: 14px 0 0; padding: 15px; border-radius: 8px; color: #8797aa; background: #f7f9fc; font-size: 10px; line-height: 1.6; }
+@media (max-width: 700px) { .order-activity-panel { padding: 15px; } }

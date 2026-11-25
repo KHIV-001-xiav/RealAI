@@ -149,6 +149,10 @@ create index orders_org_status_created_idx
   on public.orders (organisation_id, status, created_at desc);
 create index order_items_org_order_idx on public.order_items (organisation_id, order_id);
 create index audit_events_org_created_idx on public.audit_events (organisation_id, created_at desc);
+-- Supports the owner/admin order activity timeline without scanning unrelated events.
+create index audit_events_order_timeline_idx
+  on public.audit_events (organisation_id, entity_id, created_at desc)
+  where entity_type = 'order';
 
 -- Ledger-derived stock balances. SECURITY INVOKER makes the querying role's
 -- base-table grants and Row Level Security policies apply to this view.

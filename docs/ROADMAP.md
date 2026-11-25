@@ -27,6 +27,7 @@ This roadmap turns the full XiAV vision into staged, testable releases. The dest
 - [ ] Inventory movement ledger and stock-on-hand calculations.
 - [ ] Low-stock thresholds and alerts.
 - [ ] Draft order creation, line items, detailed review, and database-enforced fulfilment status changes (runtime validation pending).
+- [ ] Verify the owner/admin-only order activity timeline and audit-event RLS against an active development database.
 - [ ] Search, filtering, CSV export, and import validation.
 - [ ] Mobile usability and safe handling of weak connectivity.
 

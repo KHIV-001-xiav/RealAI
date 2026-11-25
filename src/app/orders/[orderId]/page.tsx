@@ -6,6 +6,7 @@ import { createClient } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { getActiveWorkspace } from "@/lib/supabase/workspaces";
 import { formatMinorCurrency } from "@/lib/currency";
+import { OrderActivityTimeline } from "@/components/order-activity-timeline";
 
 export const dynamic = "force-dynamic";
 export const metadata = {
@@ -101,6 +102,24 @@ export default async function OrderDetailPage({
 
   const customer = customerResult.data as unknown as CustomerRow | null;
   const items = (itemsResult.data ?? []) as unknown as OrderItemRow[];
+  const canViewActivity = ["owner", "admin"].includes(membership.workspace.role);
+  const activityResult = canViewActivity
+    ? await supabase
+        .from("audit_events")
+        .select("id, event_type, event_data, actor_id, created_at")
+        .eq("organisation_id", membership.workspace.id)
+        .eq("entity_type", "order")
+        .eq("entity_id", order.id)
+        .order("created_at", { ascending: false })
+        .limit(30)
+    : null;
+  const activityEvents = (activityResult?.data ?? []) as unknown as {
+    id: string;
+    event_type: string;
+    event_data: Record<string, unknown> | null;
+    actor_id: string | null;
+    created_at: string;
+  }[];
   const canOperate = operatorRoles.includes(membership.workspace.role);
   const canCancel = managerRoles.includes(membership.workspace.role);
   const allowedStatuses = canOperate
@@ -187,6 +206,13 @@ export default async function OrderDetailPage({
               </p>
             )}
           </section>
+
+          {canViewActivity ? (
+            <OrderActivityTimeline
+              events={activityEvents}
+              loadError={Boolean(activityResult?.error)}
+            />
+          ) : null}
         </div>
 
         <aside className="order-detail-sidebar">
