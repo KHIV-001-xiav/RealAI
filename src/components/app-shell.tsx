@@ -7,7 +7,7 @@ import { useState, type ReactNode } from "react";
 const navigation = [
   {
     title: "Workspace",
-    items: [{ label: "Overview", href: "/", icon: "◈" }, { label: "Customers", href: "/customers", icon: "◎" }]
+    items: [{ label: "Overview", href: "/", icon: "◈" }, { label: "Customers", href: "/customers", icon: "◎" }, { label: "Products", href: "/products", icon: "▧" }]
   },
   {
     title: "Operations",

@@ -332,3 +332,30 @@ button:focus-visible, a:focus-visible { outline: 3px solid rgba(33, 99, 216, .35
 .customer-success { padding: 10px 12px; border: 1px solid #d4eee2; border-radius: 8px; color: #24734f; background: #f1faf5; font-size: 11px; }
 @media (max-width: 1050px) { .customer-layout { grid-template-columns: 1fr; } }
 @media (max-width: 520px) { .customer-form-row { grid-template-columns: 1fr; } .customer-list-panel, .customer-create-panel { padding: 15px; } }
+
+
+/* Product catalogue */
+.product-layout { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(300px, .85fr); align-items: start; gap: 16px; }
+.product-list-panel, .product-create-panel { min-width: 0; padding: 20px; }
+.product-table-wrap { overflow-x: auto; margin-top: 14px; }
+.product-table { width: 100%; border-collapse: collapse; text-align: left; white-space: nowrap; }
+.product-table th { padding: 11px 10px; border-bottom: 1px solid #edf1f6; color: #99a7b7; font-size: 8px; font-weight: 800; letter-spacing: 1px; }
+.product-table td { padding: 13px 10px; border-bottom: 1px solid #f0f3f7; color: #66788f; font-size: 10px; }
+.product-table td strong { display: block; color: #2a3e59; font-size: 11px; }
+.product-table td small { display: block; max-width: 240px; overflow: hidden; margin-top: 4px; color: #91a0b2; font-size: 9px; text-overflow: ellipsis; }
+.product-unit { color: #8797aa; }
+.product-state { display: inline-flex; align-items: center; padding: 5px 8px; border-radius: 6px; color: #167c63; background: #e7f7f1; font-size: 8px; font-weight: 800; }
+.product-price { color: #2b4d77 !important; font-weight: 800; }
+.product-empty { display: grid; justify-items: start; padding: 38px 22px; }
+.product-empty-icon { width: 44px; height: 44px; display: grid; place-items: center; border-radius: 13px; color: #2d6bc9; background: #edf4ff; font-size: 23px; }
+.product-empty h3 { margin: 17px 0 6px; color: #283e59; font: 800 15px "Manrope", sans-serif; }
+.product-empty p { max-width: 440px; margin: 0; color: #8493a6; font-size: 11px; line-height: 1.7; }
+.product-form { display: grid; gap: 13px; margin-top: 14px; }
+.product-form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 11px; }
+.product-form input, .product-form select, .product-form textarea { width: 100%; min-height: 43px; padding: 0 12px; border: 1px solid #dce5ef; border-radius: 8px; color: #1a2f4b; background: #fff; font: inherit; }
+.product-form textarea { padding: 10px 12px; resize: vertical; }
+.product-form input:focus, .product-form select:focus, .product-form textarea:focus { border-color: #4786e6; outline: 3px solid rgba(52, 120, 229, .12); }
+.product-form-help { margin: -4px 0 0; color: #94a2b3; font-size: 9px; line-height: 1.6; }
+.product-limit-note { margin: 13px 0 0; color: #9aa7b7; font-size: 9px; line-height: 1.6; }
+@media (max-width: 1050px) { .product-layout { grid-template-columns: 1fr; } }
+@media (max-width: 520px) { .product-form-row { grid-template-columns: 1fr; } .product-list-panel, .product-create-panel { padding: 15px; } }

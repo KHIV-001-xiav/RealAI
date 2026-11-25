@@ -17,7 +17,8 @@ Updated: 25 November 2026
 
 - Active Supabase project connection and end-to-end authentication/workspace validation. The existing `xiav-dev` project is currently inactive.
 - Customer creation and listing code is present but not yet validated against an active development database.
-- Product, inventory, and order CRUD.
+- Product catalogue creation and listing code is present, including currency-aware selling-price storage and manager-level write checks; runtime validation is pending.
+- Inventory movement recording and stock-on-hand calculations; order creation and line-item workflows.
 - Live AI model calls, retrieval, or worker execution.
 - Approval queue and auditable action execution.
 - WhatsApp, SMS, mobile-money, banking, POS, or logistics integrations.
@@ -30,4 +31,4 @@ The dashboard figures are illustrative sample data. Do not use this preview to r
 
 The SQL file is a schema draft committed for review; it has not been applied to any Supabase project. Review it, run it only in a dedicated development project, check Supabase advisors, and test cross-organisation access before using live data.
 
-Do not mark a roadmap item complete until code, tests, and verification evidence exist. The next milestone is to activate `xiav-dev`, verify authentication and session refresh, then implement authenticated organisation workspaces and cross-tenant isolation tests.
+Do not mark a roadmap item complete until code, tests, and verification evidence exist. The next milestone is to activate `xiav-dev` when authorised, verify authentication and session refresh, apply the reviewed schema in development, and run cross-tenant and role-permission tests before using real business records.
