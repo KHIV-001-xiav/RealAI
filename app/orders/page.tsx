@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import { DataTable } from "@/components/data-table";
 import { orders } from "@/lib/demo-data";
-import { formatCurrency } from "@/lib/format";
 
 export const metadata: Metadata = { title: "Orders" };
 
@@ -10,8 +9,8 @@ const columns = [
   { key: "customer", label: "Customer" },
   { key: "date", label: "Date received" },
   { key: "channel", label: "Channel" },
-  { key: "total", label: "Total", render: (row: (typeof orders)[number]) => <span className="table-amount">{formatCurrency(row.total)}</span> },
-  { key: "status", label: "Status", render: (row: (typeof orders)[number]) => <span className={`status-badge status-badge--${row.statusTone}`}><span className="status-dot" />{row.status}</span> }
+  { key: "total", label: "Total", display: "currency" },
+  { key: "status", label: "Status", display: "status" }
 ] as const;
 
 export default function OrdersPage() {
