@@ -21,6 +21,7 @@ XiAV is an AI-powered operating system designed to help African businesses under
 
 - Next.js App Router and TypeScript.
 - React and responsive CSS.
+- Supabase Postgres as the planned system of record, with tenant-scoped Row Level Security.
 - GitHub Actions for lint, type-check and production build.
 
 ## Run locally
@@ -38,6 +39,6 @@ Before deployment, run `npm run lint`, `npm run typecheck` and `npm run build`.
 
 ## Important status
 
-The dashboard is a front-end prototype. Every visible business record and chart is demonstration data. Authentication, Supabase storage, multi-tenant isolation, live AI, WhatsApp, payment and trade integrations are not connected. Do not enter real customer or business information until those security controls are implemented and tested.
+The dashboard is a front-end prototype. Every visible business record and chart is demonstration data. Authentication, a live database connection, multi-tenant storage, live AI, WhatsApp, payment and trade integrations are not connected. A reviewed core database schema is staged in `supabase/schema.sql`, but it has not been applied to a hosted database. Do not enter real customer or business information until authentication, tenant isolation and access-control tests are implemented and verified.
 
 See `docs/PRODUCT_VISION.md`, `docs/ARCHITECTURE.md`, `docs/ROADMAP.md` and `docs/BUILD_NOTES.md` for the product direction and delivery sequence.
