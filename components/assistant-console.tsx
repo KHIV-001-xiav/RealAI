@@ -130,7 +130,7 @@ export function AssistantConsole({ currency }: { currency: string }) {
   return (
     <section className="assistant-workspace" aria-label="XiAV conversational assistant">
       <header className="assistant-toolbar">
-        <div className="assistant-avatar"><Icon name="sparkles" size={20} /></div>
+        <div className="assistant-avatar"><Icon name="diamond" size={20} /></div>
         <div className="assistant-toolbar-copy"><strong>XiAV Assistant</strong><span>Connected to your {currency} business workspace</span></div>
         <button type="button" className={`assistant-voice-toggle ${voiceReplies ? "is-enabled" : ""}`} onClick={() => setVoiceReplies((value) => !value)} aria-pressed={voiceReplies}>
           {voiceReplies ? "Voice replies on" : "Voice replies off"}
@@ -141,14 +141,14 @@ export function AssistantConsole({ currency }: { currency: string }) {
         <div className="assistant-date-label">YOUR BUSINESS CONVERSATION</div>
         {messages.map((message, index) => (
           <div className={`assistant-message-row assistant-message-row--${message.role}`} key={`${message.role}-${index}`}>
-            {message.role === "assistant" && <div className="assistant-message-avatar"><Icon name="sparkles" size={14} /></div>}
+            {message.role === "assistant" && <div className="assistant-message-avatar"><Icon name="diamond" size={14} /></div>}
             <div className={`assistant-message assistant-message--${message.role}`}>
               <span className="assistant-message-author">{message.role === "user" ? "YOU" : "XIAV"}</span>
               <p>{message.content}</p>
             </div>
           </div>
         ))}
-        {busy && <div className="assistant-message-row assistant-message-row--assistant"><div className="assistant-message-avatar"><Icon name="sparkles" size={14} /></div><div className="assistant-message assistant-message--assistant"><span className="assistant-message-author">XIAV</span><p className="assistant-thinking">Reviewing your instruction<span>.</span><span>.</span><span>.</span></p></div></div>}
+        {busy && <div className="assistant-message-row assistant-message-row--assistant"><div className="assistant-message-avatar"><Icon name="diamond" size={14} /></div><div className="assistant-message assistant-message--assistant"><span className="assistant-message-author">XIAV</span><p className="assistant-thinking">Reviewing your instruction<span>.</span><span>.</span><span>.</span></p></div></div>}
       </div>
 
       {actions.length > 0 && <div className="assistant-action-strip">{actions.map((action, index) => <span key={`${action.name}-${index}`} className={action.ok ? "assistant-action assistant-action--success" : "assistant-action assistant-action--error"}><Icon name={action.ok ? "check" : "info"} size={13} />{action.ok ? "Action completed" : "Action needs attention"}</span>)}</div>}
