@@ -1,4 +1,4 @@
-name: RealAI quality checks
+name: XiAV quality checks
 
 on:
   push:

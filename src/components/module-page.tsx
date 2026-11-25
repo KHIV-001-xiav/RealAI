@@ -13,7 +13,7 @@ export function ModulePage({ module }: { module: ProductModule }) {
     <AppShell>
       <div className="page-heading">
         <div>
-          <p className="eyebrow">REALAI MODULE / {module.group.toUpperCase()}</p>
+          <p className="eyebrow">XIAV MODULE / {module.group.toUpperCase()}</p>
           <div className="module-title-row">
             <span className="module-title-icon">{module.icon}</span>
             <h1>{module.label}</h1>
@@ -26,9 +26,9 @@ export function ModulePage({ module }: { module: ProductModule }) {
       <section className="module-intro-card">
         <div className="module-intro-orb">{module.icon}</div>
         <div>
-          <p className="eyebrow">THE REALAI OPERATING SYSTEM</p>
+          <p className="eyebrow">THE XIAV OPERATING SYSTEM</p>
           <h2>This module is part of the platform plan.</h2>
-          <p>RealAI is being built in stages. This page makes the intended role of this module visible while the underlying business records, permissions, and workflows are implemented and tested.</p>
+          <p>XiAV is being built in stages. This page makes the intended role of this module visible while the underlying business records, permissions, and workflows are implemented and tested.</p>
         </div>
       </section>
 

@@ -1,6 +1,8 @@
-# RealAI — The operating system for African business
+# XiAV — The operating system for African business
 
-RealAI carries forward the full XiAV vision under the active product and repository name. It is an intelligent operating system that connects business information, people, workflows, and specialised AI workers in one practical workspace.
+XiAV is the product and platform being built. This codebase lives in the GitHub repository named **RealAI**; the repository name is intentionally unchanged.
+
+XiAV is an intelligent operating system that connects business information, people, workflows, and specialised AI workers in one practical workspace.
 
 ## First product: Business Command Centre
 

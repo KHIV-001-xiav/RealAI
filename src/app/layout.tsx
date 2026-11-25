@@ -4,11 +4,11 @@ import "./globals.css";
 
 export const metadata: Metadata = {
   title: {
-    default: "RealAI — Business operating system",
-    template: "%s | RealAI"
+    default: "XiAV — African business operating system",
+    template: "%s | XiAV"
   },
   description: "One intelligent workspace for African business operations, AI workers, and trade coordination.",
-  applicationName: "RealAI"
+  applicationName: "XiAV"
 };
 
 export default function RootLayout({ children }: Readonly<{ children: ReactNode }>) {

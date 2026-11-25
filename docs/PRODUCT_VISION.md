@@ -1,9 +1,9 @@
-# RealAI Product Vision
+# XiAV Product Vision
 
 ## Mission
 Help African businesses operate with the clarity, coordination, and intelligence that modern software can provide—without requiring them to replace every tool they already use.
 
-RealAI is more than a chatbot or dashboard. It is an operating layer connecting business information, people, workflows, and specialised AI workers.
+XiAV is more than a chatbot or dashboard. It is an operating layer connecting business information, people, workflows, and specialised AI workers.
 
 ## The problem
 Many businesses coordinate operations across messaging apps, notebooks, spreadsheets, mobile-money messages, calls, and disconnected applications. Information fragments, making it hard to know which orders are unpaid, what stock is low, which customers need follow-up, which supplier can fulfil a need, or where money and inventory are getting stuck.

@@ -1,4 +1,4 @@
-# RealAI AI Workforce
+# XiAV AI Workforce
 
 ## Purpose
 Specialised AI workers help a business complete repeatable work. They share verified business context but do not share unrestricted authority. Begin with recommendations and drafts; execution requires explicit tools, role checks, approvals, and audit records.

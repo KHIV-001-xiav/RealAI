@@ -19,14 +19,14 @@ export default function DashboardPage() {
       </div>
       <section className="welcome-banner">
         <div className="welcome-copy">
-          <p className="eyebrow eyebrow-light">THE REALAI COMMAND CENTRE</p>
+          <p className="eyebrow eyebrow-light">THE XIAV COMMAND CENTRE</p>
           <h2>Run the business.<br /><span>See the bigger picture.</span></h2>
           <p>Bring customers, orders, stock, and intelligent assistance into one connected workspace.</p>
           <Link href="/workers" className="banner-link">Explore the AI workforce <span aria-hidden="true">→</span></Link>
         </div>
         <div className="banner-visual" aria-hidden="true">
           <div className="orbit orbit-one" /><div className="orbit orbit-two" /><div className="orbit orbit-three" />
-          <div className="orbit-core"><span>R</span><small>REALAI</small></div>
+          <div className="orbit-core"><span>X</span><small>XIAV</small></div>
           <span className="orbit-node node-sales">S</span><span className="orbit-node node-stock">I</span><span className="orbit-node node-finance">F</span><span className="orbit-node node-trade">T</span>
         </div>
         <div className="banner-glow" />

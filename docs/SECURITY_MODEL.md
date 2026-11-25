@@ -1,7 +1,7 @@
-# RealAI Security Model
+# XiAV Security Model
 
 ## Baseline
-RealAI handles business records and may eventually coordinate commercial transactions. Security, privacy, and auditability are product requirements from the beginning.
+XiAV handles business records and may eventually coordinate commercial transactions. Security, privacy, and auditability are product requirements from the beginning.
 
 ## Identity and organisation boundaries
 - Authenticate every user before private workspace access.

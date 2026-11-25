@@ -1,4 +1,4 @@
-# RealAI African Platform Strategy
+# XiAV African Platform Strategy
 
 ## Ambition
 Build digital operating infrastructure that helps African businesses coordinate work, trade, information, and services. Address fragmentation, costly coordination, unreliable connectivity, uneven access to technical skills, and disconnected supply chains through practical software.
@@ -23,7 +23,7 @@ Add integrations one at a time. Each requires consent, secure credential storage
 Combine structured business data, local-language text and voice, business-specific retrieval, efficient model options, explainable demand and stock forecasts, and human review. Model outputs remain subordinate to application permissions and business rules.
 
 ## Skills and ecosystem
-Make RealAI understandable to business owners and useful to operators. Product education, practical digital-skills pathways, and partner tools may eventually help more people participate in the digital economy. These are later initiatives and must not distract from proving a product businesses use and pay for.
+Make XiAV understandable to business owners and useful to operators. Product education, practical digital-skills pathways, and partner tools may eventually help more people participate in the digital economy. These are later initiatives and must not distract from proving a product businesses use and pay for.
 
 ## Expansion discipline
 Do not launch across every country or sector at once. Validate one segment and workflow, measure value, understand regulatory and operational requirements, then expand to adjacent users and markets.

@@ -35,9 +35,9 @@ export function AppShell({ children }: { children: ReactNode }) {
   return (
     <div className="app-frame">
       <aside className={"sidebar" + (menuOpen ? " sidebar-open" : "")}>
-        <Link className="brand" href="/" onClick={() => setMenuOpen(false)} aria-label="RealAI home">
-          <span className="brand-mark">R<span>.</span></span>
-          <span className="brand-copy"><strong>RealAI</strong><small>BUSINESS OS</small></span>
+        <Link className="brand" href="/" onClick={() => setMenuOpen(false)} aria-label="XiAV home">
+          <span className="brand-mark">X</span>
+          <span className="brand-copy"><strong>XiAV</strong><small>AFRICAN BUSINESS OS</small></span>
         </Link>
 
         <div className="workspace-switcher">
@@ -97,7 +97,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           </div>
         </header>
         <div className="page-content">{children}</div>
-        <footer className="app-footer"><span>RealAI</span><span>Designed for the realities of African business.</span><span>Foundation preview · Sample data only</span></footer>
+        <footer className="app-footer"><span>XiAV</span><span>Designed for the realities of African business.</span><span>Foundation preview · Sample data only</span></footer>
       </main>
     </div>
   );

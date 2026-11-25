@@ -1,4 +1,4 @@
-# RealAI Platform Architecture
+# XiAV Platform Architecture
 
 ## Approach
 Start as a modular monolith: one deployable application with separated business domains. This is easier to build, test, and operate at the beginning. Extract services only when workload, reliability, or team boundaries justify it.

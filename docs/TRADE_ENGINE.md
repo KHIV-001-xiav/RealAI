@@ -1,10 +1,10 @@
-# RealAI Trade Engine — Long-Term Design
+# XiAV Trade Engine — Long-Term Design
 
 ## Purpose
 Coordinate a trade from a buyer's need to verified fulfilment. Turn fragmented conversations and supplier information into a structured, traceable workflow. This is a later product layer built on reliable business records, not part of the first MVP.
 
 ## Example
-A buyer requests a specified quantity of grain. RealAI structures the request, asks for missing quality and delivery details, discovers eligible suppliers, compares offers, prepares negotiation options, coordinates delivery, records verification evidence, and prepares settlement information.
+A buyer requests a specified quantity of grain. XiAV structures the request, asks for missing quality and delivery details, discovers eligible suppliers, compares offers, prepares negotiation options, coordinates delivery, records verification evidence, and prepares settlement information.
 
 The same pattern may later support agricultural produce, building materials, and other physical goods where fragmented supply and demand create measurable costs.
 
@@ -30,4 +30,4 @@ Quantity and capacity; grade and tolerances; availability and date; distance and
 No autonomous acceptance of binding offers or movement of funds. No hidden changes to quantity, grade, price, or delivery terms. Verify identities and authority. Preserve offer history and agreed terms. Provide delivery evidence and dispute paths. Review country-specific legal, tax, customs, and payment requirements before cross-border launch. Do not use unconsented personal data for lending decisions.
 
 ## Rollout
-First make one business's own orders, inventory, and procurement reliable. Then test supplier-quote comparison in one market. Only after repeated evidence should RealAI coordinate multi-party or cross-border trades.
+First make one business's own orders, inventory, and procurement reliable. Then test supplier-quote comparison in one market. Only after repeated evidence should XiAV coordinate multi-party or cross-border trades.

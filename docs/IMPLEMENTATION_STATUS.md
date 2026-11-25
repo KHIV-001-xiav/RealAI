@@ -1,10 +1,10 @@
-# RealAI Implementation Status
+# XiAV Implementation Status
 
 Updated: 25 November 2026
 
 ## Foundation delivered in this change
 
-- The XiAV product direction has been carried into the RealAI product vision and staged roadmap.
+- The XiAV product vision and staged roadmap establish the product direction and staged delivery plan.
 - A Next.js, React, and TypeScript application scaffold has been added.
 - A responsive Business Command Centre preview and module information pages are in place.
 - The module map covers customers, orders, inventory, procurement, finance, AI assistance, AI workers, trade coordination, and workspace settings.

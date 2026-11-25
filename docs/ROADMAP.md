@@ -1,6 +1,6 @@
-# RealAI Implementation Roadmap
+# XiAV Implementation Roadmap
 
-This roadmap carries the full XiAV direction into RealAI. The destination is broad; each release must solve a small problem that can be tested with real businesses.
+This roadmap turns the full XiAV vision into staged, testable releases. The destination is broad; each release must solve a small problem that can be tested with real businesses.
 
 ## Phase 0 — Foundation
 - [ ] Create the Next.js and TypeScript scaffold.
