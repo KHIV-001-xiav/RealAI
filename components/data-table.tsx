@@ -18,14 +18,15 @@ type DataTableProps<T extends object> = {
   rowKey: keyof T;
   searchPlaceholder?: string;
   compact?: boolean;
+  currency?: string;
 };
 
-function renderCell<T extends object>(row: T, column: Column<T>): ReactNode {
+function renderCell<T extends object>(row: T, column: Column<T>, currency: string): ReactNode {
   const record = row as unknown as Record<string, unknown>;
   const value = record[String(column.key)];
 
   if (column.display === "currency") {
-    return <span className="table-amount">{formatCurrency(Number(value ?? 0))}</span>;
+    return <span className="table-amount">{formatCurrency(Number(value ?? 0), currency)}</span>;
   }
 
   if (column.display === "status") {
@@ -55,8 +56,12 @@ function renderCell<T extends object>(row: T, column: Column<T>): ReactNode {
   }
 
   if (column.display === "stock-health") {
-    const isLow = Number(record.stock ?? 0) <= Number(record.reorderAt ?? 0);
-    return <span className={`status-badge status-badge--${isLow ? "warning" : "success"}`}><span className="status-dot" />{isLow ? "Low stock" : "Healthy"}</span>;
+    const reorderAt = Number(record.reorderAt ?? 0);
+    const hasThreshold = reorderAt > 0;
+    const isLow = hasThreshold && Number(record.stock ?? 0) <= reorderAt;
+    const tone = !hasThreshold ? "neutral" : isLow ? "warning" : "success";
+    const label = !hasThreshold ? "Set reorder point" : isLow ? "Low stock" : "Healthy";
+    return <span className={`status-badge status-badge--${tone}`}><span className="status-dot" />{label}</span>;
   }
 
   return String(value ?? "—");
@@ -67,7 +72,8 @@ export function DataTable<T extends object>({
   columns,
   rowKey,
   searchPlaceholder = "Search records...",
-  compact = false
+  compact = false,
+  currency = "UGX"
 }: DataTableProps<T>) {
   const [query, setQuery] = useState("");
 
@@ -104,7 +110,7 @@ export function DataTable<T extends object>({
               <tr key={String(row[rowKey])}>
                 {columns.map((column) => (
                   <td className={column.className} key={`${String(column.key)}-${column.display ?? "text"}`}>
-                    {renderCell(row, column)}
+                    {renderCell(row, column, currency)}
                   </td>
                 ))}
               </tr>
