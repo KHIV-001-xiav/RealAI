@@ -1,33 +1,48 @@
 # Supabase setup status
 
-## Schema source
+## Connected project
 
-- `schema.sql` is the reviewed source draft for XiAV's first tenant-scoped data model.
-- It defines profiles, organisations, memberships, customers, products, orders, order items, stock movements and audit events.
-- RLS is enabled on every public table. Public/anonymous table access is not granted. Authenticated writes are limited by both RLS and column-level privileges.
-- Stock movements are append-only. Audit events are readable by organisation members but reserved for trusted server-side writes.
-- The organisation creator is added as the first owner by a private trigger function with a fixed search path and no direct execute grant.
+- Project: `khisaivanug-crypto's Project`
+- Project reference: `adlgvulrhwemvzwvhpbk`
+- Region: `eu-central-1`
+- PostgreSQL: 17.12
+- Status at verification: `ACTIVE_HEALTHY`
 
-## Important: not applied yet
+## Applied database foundation
 
-The schema is committed to GitHub as source code only. It has **not** been applied to any hosted database.
+The initial XiAV schema is now applied to the confirmed project. Supabase migration history reports:
 
-The Supabase connection currently exposes a project named `xiav-dev`, but its status is `INACTIVE`. Do not apply the schema to that project until its identity and active status are confirmed. Restoring a paused project may have billing implications.
+- `20261125133255` — `xiav_core_schema`
+- `20261125133327` — `xiav_foreign_key_indexes`
 
-## Safe application sequence
+The public schema contains all nine expected tables: profiles, organizations, organization_members, customers, products, orders, order_items, stock_movements and audit_events.
 
-1. Confirm the intended XiAV Supabase project and ensure it is `ACTIVE_HEALTHY`.
-2. Use the current Supabase CLI documentation and `supabase --help` to check the installed CLI version and migration workflow.
-3. Create the migration with `supabase migration new xiav_core_schema`; copy the reviewed contents of `schema.sql` into the CLI-generated migration file rather than inventing a migration filename.
-4. Apply the migration to the confirmed project.
-5. Inspect the created tables and columns, then run Supabase security and performance advisors.
-6. Test with at least two separate users and two organisations: each user must be unable to read or mutate the other organisation's customers, products, orders, items, stock movements or audit events.
-7. Only after these checks should the application receive real business data.
+All nine tables have Row Level Security enabled and 22 tenant/user-scoped policies are installed. The database is currently empty; every table reports zero rows.
+
+## Verification completed
+
+- Security advisor: no findings.
+- Health advisor: no findings.
+- Performance advisor: no unindexed foreign keys remain after adding six child-side FK indexes.
+- The performance advisor still reports newly created indexes as unused. This is expected on an empty database with no workload; reassess after representative queries rather than removing them now.
+- Creator-to-owner trigger is installed. Its function is in the non-exposed `private` schema, uses a fixed empty search path, verifies `auth.uid()`, and has no direct EXECUTE grant to anon or authenticated.
+- Column-level grants were inspected: authenticated users can write only specified columns; audit-event inserts and stock-movement updates are not granted.
+
+## Important remaining boundary
+
+The live schema is installed, but two-user/two-organisation integration tests have **not** yet been run. Authentication, profile lifecycle, organisation onboarding, membership invitations, and application database persistence are not connected to the XiAV UI yet.
+
+Do not enter real customer or business records until the application is connected and cross-tenant tests prove that one organisation cannot read or modify another organisation's records.
+
+## Migration source-of-truth note
+
+The SQL snapshot in `schema.sql` has been updated to include the full schema and the FK performance indexes. The two migrations were applied through the Supabase management connection and are present in remote migration history. The repository does not yet contain CLI-generated migration files for those two remote migration versions. Reconcile the remote history into the repository with the current Supabase CLI workflow before the next database schema change; do not blindly reapply the full snapshot as a new migration.
 
 ## Security notes
 
 - Use a Supabase publishable key in browser code with the signed-in user's session.
 - Never expose a Supabase secret or service-role key in `NEXT_PUBLIC_*` variables or client components.
 - Do not rely on frontend organisation filters as a security boundary; Postgres RLS is the enforcement layer.
-- Membership invitations and role changes are not implemented. The current schema only bootstraps the creating user as the initial owner.
-- No live Supabase client, login flow or business-record persistence is connected to the XiAV UI yet.
+- The current schema bootstraps only the creating user as the initial owner. Membership invitations and role changes are not implemented.
+- Audit-event writes are reserved for trusted server-side code.
+- AI workers must remain read-only and approval-gated until explicit authority, audit logging and rollback behavior are designed.
