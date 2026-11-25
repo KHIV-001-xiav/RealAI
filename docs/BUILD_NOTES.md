@@ -25,18 +25,27 @@
 - Security and health advisors report no findings. The performance advisor no longer reports unindexed foreign keys; it reports unused indexes because the database is still empty and has no representative workload.
 - Remote migration history contains `xiav_core_schema` and `xiav_foreign_key_indexes`. CLI-generated migration files still need to be reconciled into the repository before the next database schema change.
 
+## Authentication foundation — implementation in progress
+- Added pinned `@supabase/ssr` and `@supabase/supabase-js` dependencies.
+- Added browser/server Supabase clients using the publishable key only.
+- Added Next.js Proxy session refresh and JWT claim verification.
+- Added email/password sign-up and sign-in screens, the email confirmation callback and local sign-out.
+- Added workspace onboarding. The authenticated creator is assigned owner by the database trigger.
+- Runtime checks still require the Vercel preview environment variables and Supabase Auth redirect allow-list configuration.
+
 ## Current limitations
 - All visible dashboard business records and analytics remain fictional sample data.
-- The Supabase schema is live, but authentication, organisation onboarding, app database integration and persistent UI writes are not connected yet.
-- Cross-tenant tests using two real test users and two organisations are still pending. Do not enter real business or customer information yet.
+- Authentication code is under review; end-to-end browser verification is still pending.
+- The application does not yet persist customer, product or order records.
+- Two-user/two-organisation isolation tests are still pending. Do not enter real business or customer information.
 - No AI provider is connected; worker cards describe future modules.
 - No messages, payments, lending decisions, supplier matching or third-party actions are executed.
 
 ## Verification
-- GitHub Actions previously passed dependency installation, ESLint, TypeScript checking, schema static checks and production build for the backend foundation branch.
-- Supabase schema inspection confirms nine public tables with RLS enabled and 22 policies.
-- Supabase security and health advisors are clean; performance advisor has no unindexed foreign keys.
+- The backend foundation previously passed GitHub Actions dependency installation, ESLint, TypeScript, static schema checks and Next.js build.
+- Supabase confirms nine public tables with RLS enabled and 22 policies. Security and health advisors are clean.
+- Authentication changes must pass the branch CI workflow and Vercel preview build before runtime testing.
 - These checks do not replace authenticated end-to-end tenant-isolation tests.
 
 ## Next engineering milestone
-Reconcile remote migration history with repository migration files, then implement Supabase Auth and organisation onboarding. Test two separate users across two organisations before connecting real business records or enabling AI workers to act.
+Finish CI/build validation, configure the Supabase Auth redirect allow-list for the preview, then test sign-up, email confirmation, sign-in, workspace creation and sign-out. Afterward run two-user/two-organisation RLS tests before connecting real business records.
