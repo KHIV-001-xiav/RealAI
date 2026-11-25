@@ -9,6 +9,7 @@ import { SignOutButton } from "@/components/sign-out-button";
 
 const workspaceLinks: Array<{ label: string; href: string; icon: IconName }> = [
   { label: "Overview", href: "/", icon: "grid" },
+  { label: "Talk to XiAV", href: "/assistant", icon: "messages" },
   { label: "Sales", href: "/sales", icon: "chart" },
   { label: "Orders", href: "/orders", icon: "shopping-bag" },
   { label: "Customers", href: "/customers", icon: "users" },
