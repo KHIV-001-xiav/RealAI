@@ -1,0 +1,75 @@
+# RealAI Initial Architecture
+
+## 1. Architecture approach
+
+Begin with a modular monolith: one deployable application with clearly separated domain modules. This is easier to build, test, and operate at the beginning than a network of microservices. Modules can be separated later if real scale or team boundaries justify it.
+
+## 2. Proposed stack
+
+- **Web application:** Next.js with TypeScript and the App Router.
+- **UI:** React and Tailwind CSS; accessible, responsive components.
+- **Database and authentication:** Supabase (PostgreSQL and Supabase Auth).
+- **AI layer:** server-side provider adapter so model providers can be changed without rewriting business logic.
+- **Validation:** schema validation at all external input boundaries.
+- **Testing:** unit tests for domain logic and integration tests for data access and permissions.
+- **Hosting:** choose deployment platform after the application skeleton is verified.
+
+Exact dependency versions and deployment choices will be confirmed when the app scaffold is created.
+
+## 3. Logical modules
+
+- `identity`: users, sessions, organisation membership, roles.
+- `workspaces`: business profiles and tenant boundaries.
+- `customers`: customer records and contact details.
+- `catalog`: products and units.
+- `inventory`: stock levels and immutable stock movements.
+- `orders`: order lifecycle and line items.
+- `assistant`: AI conversations, context retrieval, tool permissions.
+- `approvals`: human review of proposed consequential actions.
+- `audit`: security-sensitive and business-critical activity history.
+
+## 4. Data isolation and security
+
+- Every business-owned record must be associated with an organisation/workspace.
+- Enforce organisation membership on the server and, where applicable, with PostgreSQL Row Level Security (RLS).
+- Never trust an organisation ID supplied by the browser without checking membership.
+- Keep Supabase service-role keys and AI provider keys on the server only.
+- Validate and authorise every write operation.
+- Use least-privilege roles and deny access by default.
+- Record important changes in an audit trail.
+- Do not log passwords, access tokens, or unnecessary personal data.
+- Do not allow the AI model to execute arbitrary SQL or unrestricted code.
+
+## 5. AI execution model
+
+The assistant should follow a controlled flow:
+
+1. Authenticate the user.
+2. Resolve the active workspace from verified membership.
+3. Retrieve only data that user is allowed to access.
+4. Send the minimum necessary context to the configured AI provider.
+5. Validate any proposed tool call against a server-side allowlist and role permissions.
+6. Require explicit human approval for consequential actions.
+7. Execute the approved action through normal domain services.
+8. Record the result in the audit log.
+
+The model is not the authority for permissions. The application is.
+
+## 6. Initial database concepts
+
+The first schema is expected to include:
+- `profiles`
+- `organisations`
+- `organisation_members`
+- `customers`
+- `products`
+- `stock_movements`
+- `orders`
+- `order_items`
+- `audit_events`
+
+Schema changes must include appropriate foreign keys, indexes, constraints, and RLS policies. Financial amounts should use integer minor units or an exact decimal representation, never floating-point arithmetic.
+
+## 7. Delivery sequence
+
+Build and verify the application shell first, then authentication and tenant isolation, then the core business records, and only then AI retrieval and controlled actions. Do not connect real customer data until access controls have been tested.
