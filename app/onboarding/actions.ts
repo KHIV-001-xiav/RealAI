@@ -68,7 +68,7 @@ export async function createOrganization(formData: FormData) {
     redirect("/onboarding?error=profile");
   }
 
-  const slug = `${slugify(name)}-${userId.slice(0, 8)}`;
+  const slug = `${slugify(name)}-${userId.slice(0, 12)}`;
   const { error: organizationError } = await supabase.from("organizations").insert({
     name,
     slug,
