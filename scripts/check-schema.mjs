@@ -81,18 +81,18 @@ forbidMatch(/grant\s+[^;]*\b(?:update|delete|all)\b[^;]*\bon public\.stock_movem
   "Stock movement ledger must remain append-only for authenticated clients.");
 
 const publicFunctionDefinitions = [
-  ...sql.matchAll(/create\\s+or\\s+replace\\s+function\\s+public\\.[a-z_][a-z0-9_]*\\s*\\([\\s\\S]*?\\$\\$;/gi)
+  ...sql.matchAll(/create\s+or\s+replace\s+function\s+public\.[a-z_][a-z0-9_]*\s*\([\s\S]*?\$\$;/gi)
 ].map(([definition]) => definition);
-if (publicFunctionDefinitions.some((definition) => /security\\s+definer/i.test(definition))) {
+if (publicFunctionDefinitions.some((definition) => /security\s+definer/i.test(definition))) {
   failures.push("SECURITY DEFINER functions must not be created in the exposed public schema.");
 }
 
 const definerFunctionDefinitions = [
-  ...sql.matchAll(/create\\s+or\\s+replace\\s+function\\s+[a-z_][a-z0-9_]*\\.[a-z_][a-z0-9_]*\\s*\\([\\s\\S]*?\\$\\$;/gi)
+  ...sql.matchAll(/create\s+or\s+replace\s+function\s+[a-z_][a-z0-9_]*\.[a-z_][a-z0-9_]*\s*\([\s\S]*?\$\$;/gi)
 ].map(([definition]) => definition)
-  .filter((definition) => /security\\s+definer/i.test(definition));
+  .filter((definition) => /security\s+definer/i.test(definition));
 for (const definition of definerFunctionDefinitions) {
-  if (!/set\\s+search_path\\s*=\\s*''/i.test(definition)) {
+  if (!/set\s+search_path\s*=\s*''/i.test(definition)) {
     failures.push("Every SECURITY DEFINER function must use an empty search_path.");
     break;
   }
