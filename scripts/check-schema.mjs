@@ -61,8 +61,8 @@ requireMatch(/create trigger orders_status_audit[\s\S]*?when \(old\.status is di
 
 requireMatch(/create policy "staff can create orders"[\s\S]*?status = 'draft'[\s\S]*?organisation\.base_currency = orders\.currency/i,
   "Direct order creation must be restricted to authenticated creators, draft status, and workspace currency.");
-requireMatch(/create policy "staff can add lines to draft orders"[\s\S]*?order_row\.status = 'draft'/i,
-  "Order lines may only be added while an order is a draft.");
+requireMatch(/create policy "staff can add verified-price lines to draft orders"[\s\S]*?order_row\.status = 'draft'[\s\S]*?order_row\.created_by = \(select auth\.uid\(\)\)[\s\S]*?product\.selling_price_minor = order_items\.unit_price_minor/i,
+  "Order lines must belong to the authenticated creator's draft and match the active catalogue price.");
 requireMatch(/create policy "staff can record stock movements"[\s\S]*?actor_id = \(select auth\.uid\(\)\)/i,
   "Stock movement records must bind actor_id to the signed-in user.");
 
