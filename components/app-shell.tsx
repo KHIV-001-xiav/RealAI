@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 import { useState, type ReactNode } from "react";
 import { Icon, type IconName } from "@/components/icon";
 import { SignOutButton } from "@/components/sign-out-button";
+import { QuickCommand } from "@/components/quick-command";
 
 const workspaceLinks: Array<{ label: string; href: string; icon: IconName }> = [
   { label: "Overview", href: "/", icon: "grid" },
@@ -99,6 +100,7 @@ export function AppShell({ children, workspaceName = "Your business" }: { childr
           <span className="footer-status"><i /> Preview environment</span>
         </footer>
       </div>
+      <QuickCommand />
     </div>
   );
 }
