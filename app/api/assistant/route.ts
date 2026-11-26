@@ -294,11 +294,27 @@ export async function POST(request: NextRequest) {
       if (!response.ok) {
         const status = response.status;
         const detail = await response.text().catch(() => "");
-        console.error("XiAV AI Gateway request failed:", status, detail.slice(0, 500));
-        return NextResponse.json({ error: status === 401 || status === 403
-          ? "The AI connection is not authorised for this deployment. Check its Vercel AI Gateway connection."
-          : status === 429 ? "XiAV AI is temporarily rate-limited. Please try again shortly."
-          : "XiAV could not reach its AI model. Please try again." }, { status: status === 429 ? 429 : 502 });
+        let gatewayErrorType = "";
+        try {
+          const parsed = JSON.parse(detail) as { error?: { type?: unknown } };
+          gatewayErrorType = typeof parsed.error?.type === "string" ? parsed.error.type : "";
+        } catch {
+          // Keep the provider response private; only use a recognised error type.
+        }
+        console.error("XiAV AI Gateway request failed:", status, gatewayErrorType, detail.slice(0, 500));
+
+        const message = gatewayErrorType === "customer_verification_required"
+          ? "Vercel requires a valid payment method on your account before AI Gateway can serve requests, including free credits. Add a payment method in Vercel's AI Gateway settings. XiAV will not purchase credits or enable automatic top-ups."
+          : gatewayErrorType === "insufficient_funds"
+            ? "Your Vercel AI Gateway credit balance is empty. Check the balance before deciding whether to add credits."
+            : gatewayErrorType === "quota_for_entity_exceeded"
+              ? "A Vercel AI Gateway spending limit has been reached. Review the applicable budget in Vercel."
+              : status === 401 || status === 403
+                ? "The AI connection is not authorised for this deployment. Check its Vercel AI Gateway connection."
+                : status === 429
+                  ? "XiAV AI is temporarily rate-limited. Please try again shortly."
+                  : "XiAV could not reach its AI model. Please try again.";
+        return NextResponse.json({ error: message }, { status: status === 429 ? 429 : status === 401 || status === 403 ? status : 502 });
       }
       const payload = await response.json() as {
         choices?: Array<{ message?: { content?: string | null; tool_calls?: ToolCall[] } }>;
