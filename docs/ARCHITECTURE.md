@@ -4,19 +4,21 @@
 Begin with a modular monolith: one deployable application with clearly separated domain modules. This is easier to build, test and operate at the beginning than a network of microservices. Modules can be separated later if scale or team boundaries justify it.
 
 ## Current application foundation
-- Web application: Next.js App Router with TypeScript.
-- UI: React and a responsive design system in CSS.
-- Runtime: Node.js 22 recommended.
-- Quality checks: ESLint, TypeScript and a GitHub Actions workflow.
-- Current UI data: explicitly fictional in-memory sample records only.
-- Backend schema draft: `supabase/schema.sql`; not yet applied to a hosted database.
+- Web application: Next.js App Router with TypeScript and React.
+- Runtime: Node.js 22.
+- Authentication and workspace sessions: Supabase Auth with server-side membership resolution.
+- Core operations: tenant-scoped customer, product, inventory movement and draft-order flows.
+- AI entry point: voice-first assistant UI backed by a server-side model endpoint.
+- Quality checks: ESLint, TypeScript, schema checks and a GitHub Actions workflow.
+- Some Sales, Finance, Intelligence and Trade views still contain sample or conceptual data; those figures are not live business records.
+- Database schema and additive migrations are versioned under `supabase/`; hosted database state and policies must still be verified before production use.
 
-## Planned data and service stack
-- Database and authentication: Supabase (PostgreSQL and Supabase Auth).
-- AI layer: server-side provider adapter so model providers can be changed without rewriting business logic.
-- Validation: schema validation at all external input boundaries.
-- Testing: unit tests for domain logic and integration tests for data access and permissions.
-- Hosting: decide after the application skeleton is verified.
+## Current and planned service stack
+- Database: Supabase PostgreSQL with Row Level Security.
+- AI layer: server-side model integration through Groq or Vercel AI Gateway; keep provider details behind server code.
+- Agent tools: restricted, typed-by-contract business operations with workspace scoping and validation.
+- Hosting: Vercel previews, with production promotion kept separate from feature work.
+- Testing: unit tests for pure domain logic and integration tests for data access, permissions and cross-tenant isolation are still needed.
 
 ## Logical modules
 identity (users, sessions, organisation membership and roles); workspaces (business profiles and tenant boundaries); customers; catalog; inventory; orders; assistant; approvals; audit; and later trade orchestration.
@@ -37,15 +39,22 @@ The staged schema defines profiles, organisations and memberships, customers, pr
 - Do not log passwords, access tokens or unnecessary personal data.
 - Do not allow the model to execute arbitrary SQL or unrestricted code.
 
-## AI execution model
-1. Authenticate the user.
-2. Resolve the active workspace from verified membership.
-3. Retrieve only data that user is allowed to access.
-4. Send the minimum necessary context to the configured AI provider.
-5. Validate proposed tool calls against a server-side allowlist and role permissions.
-6. Require explicit human approval for consequential actions.
-7. Execute approved actions through normal domain services.
-8. Record the result in the audit log.
+## AI and agent execution model
+1. Authenticate the user and resolve the active workspace from verified membership.
+2. Retrieve only data that the user is allowed to access.
+3. Send the minimum necessary context to the configured server-side model.
+4. The Executive Agent interprets the owner's objective and selects from an allowlist of business tools.
+5. For inventory and replenishment questions, it delegates to the read-only Inventory Agent.
+6. Validate every proposed write against server-side workspace and role checks.
+7. Keep payments, purchases, supplier commitments, stock reservations and external messages unavailable until a dedicated approval workflow exists.
+
+### Executive Agent
+The Executive Agent is the top-level, on-demand orchestrator. It coordinates business tools and specialist agents, then reports verified results. It is not a background scheduler and does not yet have durable run state or persistent agent memory.
+
+### Inventory Agent
+The Inventory Agent reads active products, the append-only stock movement ledger, confirmed/processing orders and their line items. It sums stock movements, estimates unfulfilled order demand, identifies out-of-stock and below-reorder products, and reports the minimum quantity needed to restore a configured reorder level. Draft orders are excluded. Sale movements already linked to an order are accounted for so fulfilled quantities are not subtracted from projected availability twice.
+
+The Inventory Agent never modifies records, reserves stock or places purchases. It returns scan-limit warnings whenever product, movement or order scans may be incomplete. A report with warnings must be treated as an estimate, not a complete stock audit.
 
 The model is not the authority for permissions. The application is.
 
