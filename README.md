@@ -15,7 +15,7 @@ Business owners should be able to open XiAV and give an instruction immediately 
 - **Customers:** create and view real customer records inside the signed-in workspace.
 - **Inventory:** create products, receive stock and calculate stock-on-hand from an append-only movement ledger.
 - **Dashboard:** live customer, product, order and stock metrics.
-- **Voice-only entry point:** a persistent Talk to XiAV control starts microphone listening from one tap. Speech is submitted automatically after the user pauses; XiAV speaks the answer aloud and resumes listening for the next instruction. The Talk to XiAV page no longer asks users to type or press Send.
+- **Voice-only entry point:** a persistent Talk to XiAV control starts microphone listening from one tap. Speech is submitted automatically after the user pauses; XiAV speaks the answer aloud and resumes listening for the next instruction. The Talk to XiAV page no longer asks users to type or press Send. The security header explicitly permits microphone access on XiAV's own origin while keeping camera and geolocation disabled. A build-time regression check protects this setting.
 - **Conversational assistant:** server-side AI Gateway integration with a small set of scoped business tools. The AI model call still needs Vercel AI Gateway account verification before it can serve requests.
 - **Orders:** create real draft orders with multiple items. A Postgres function calculates prices from the active product catalogue and writes the order and its line items in one transaction. Request keys prevent accidental duplicate submissions.
 
@@ -58,7 +58,7 @@ npm run dev
 
 Open http://localhost:3000.
 
-Before deployment, run `npm run lint`, `npm run typecheck` and `npm run build`.
+Before deployment, run `npm run lint`, `npm run typecheck`, `npm run permissions:check` and `npm run build`.
 
 ## Development safety
 
