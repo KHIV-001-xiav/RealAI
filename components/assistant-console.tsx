@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Icon } from "@/components/icon";
 
 type Message = { role: "user" | "assistant"; content: string };
-type ActionStatus = { name: string; ok: boolean; summary: string };
+type ActionStatus = { name: string; agent?: string; ok: boolean; summary: string };
 type SpeechRecognitionResultLike = { 0: { transcript: string }; isFinal: boolean };
 type SpeechRecognitionEventLike = { resultIndex: number; results: ArrayLike<SpeechRecognitionResultLike> };
 type SpeechRecognitionLike = {
@@ -128,10 +128,10 @@ export function AssistantConsole({ currency }: { currency: string }) {
   }
 
   return (
-    <section className="assistant-workspace" aria-label="XiAV conversational assistant">
+    <section className="assistant-workspace" aria-label="XiAV business agent">
       <header className="assistant-toolbar">
         <div className="assistant-avatar"><Icon name="diamond" size={20} /></div>
-        <div className="assistant-toolbar-copy"><strong>XiAV Assistant</strong><span>Connected to your {currency} business workspace</span></div>
+        <div className="assistant-toolbar-copy"><strong>XiAV Executive Agent</strong><span>Connected to your {currency} business workspace</span></div>
         <button type="button" className={`assistant-voice-toggle ${voiceReplies ? "is-enabled" : ""}`} onClick={() => setVoiceReplies((value) => !value)} aria-pressed={voiceReplies}>
           {voiceReplies ? "Voice replies on" : "Voice replies off"}
         </button>
@@ -143,7 +143,7 @@ export function AssistantConsole({ currency }: { currency: string }) {
           <div className={`assistant-message-row assistant-message-row--${message.role}`} key={`${message.role}-${index}`}>
             {message.role === "assistant" && <div className="assistant-message-avatar"><Icon name="diamond" size={14} /></div>}
             <div className={`assistant-message assistant-message--${message.role}`}>
-              <span className="assistant-message-author">{message.role === "user" ? "YOU" : "XIAV"}</span>
+              <span className="assistant-message-author">{message.role === "user" ? "YOU" : "XIAV EXECUTIVE AGENT"}</span>
               <p>{message.content}</p>
             </div>
           </div>
@@ -151,7 +151,7 @@ export function AssistantConsole({ currency }: { currency: string }) {
         {busy && <div className="assistant-message-row assistant-message-row--assistant"><div className="assistant-message-avatar"><Icon name="diamond" size={14} /></div><div className="assistant-message assistant-message--assistant"><span className="assistant-message-author">XIAV</span><p className="assistant-thinking">Reviewing your instruction<span>.</span><span>.</span><span>.</span></p></div></div>}
       </div>
 
-      {actions.length > 0 && <div className="assistant-action-strip">{actions.map((action, index) => <span key={`${action.name}-${index}`} className={action.ok ? "assistant-action assistant-action--success" : "assistant-action assistant-action--error"}><Icon name={action.ok ? "check" : "info"} size={13} />{action.ok ? "Action completed" : "Action needs attention"}</span>)}</div>}
+      {actions.length > 0 && <div className="assistant-action-strip">{actions.map((action, index) => <span key={`${action.name}-${index}`} className={action.ok ? "assistant-action assistant-action--success" : "assistant-action assistant-action--error"}><Icon name={action.ok ? "check" : "info"} size={13} />{action.agent ? `${action.agent} · ` : ""}{action.ok ? "completed" : "needs attention"}</span>)}</div>}
 
       <div className="assistant-compose-area">
         {messages.length <= 1 && <div className="assistant-suggestions">{suggestions.map((suggestion) => <button type="button" key={suggestion} disabled={busy} onClick={() => void sendMessage(undefined, suggestion)}>{suggestion}</button>)}</div>}
@@ -168,7 +168,7 @@ export function AssistantConsole({ currency }: { currency: string }) {
         </form>
         <div className="assistant-compose-footer"><span>Speak naturally · English voice input · UGX-aware workspace</span><span>Enter to send · Shift + Enter for a new line</span></div>
       </div>
-      <p className="assistant-safety-note">XiAV currently reads business records, creates customer records and records incoming stock. Payments, purchases and external messages are not automated.</p>
+      <p className="assistant-safety-note">XiAV Executive Agent can delegate read-only inventory reviews to the Inventory Agent. Customer creation and recording already-received stock are limited actions; purchasing, payments, stock reservation and external messages are not automated.</p>
     </section>
   );
 }
