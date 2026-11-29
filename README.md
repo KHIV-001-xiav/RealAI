@@ -6,7 +6,7 @@ XiAV is an AI-powered operating system for African businesses. It brings busines
 
 ## Product direction
 
-Business owners should be able to open XiAV and give an instruction immediately, by voice or text, rather than navigate several menus. The system will coordinate sales, customers, inventory, finance and trade workflows while keeping sensitive actions permissioned and traceable.
+Business owners should be able to open XiAV and give an instruction immediately by voice, rather than navigate several menus or type. The system will coordinate sales, customers, inventory, finance and trade workflows while keeping sensitive actions permissioned and traceable.
 
 ## Implemented foundations
 
@@ -15,7 +15,7 @@ Business owners should be able to open XiAV and give an instruction immediately,
 - **Customers:** create and view real customer records inside the signed-in workspace.
 - **Inventory:** create products, receive stock and calculate stock-on-hand from an append-only movement ledger.
 - **Dashboard:** live customer, product, order and stock metrics.
-- **Voice-first entry point:** a persistent Speak to XiAV control opens a voice-and-text instruction panel throughout the workspace.
+- **Voice-only entry point:** a persistent Talk to XiAV control starts microphone listening from one tap. Speech is submitted automatically after the user pauses; XiAV speaks the answer aloud and resumes listening for the next instruction. The Talk to XiAV page no longer asks users to type or press Send.
 - **Conversational assistant:** server-side AI Gateway integration with a small set of scoped business tools. The AI model call still needs Vercel AI Gateway account verification before it can serve requests.
 - **Orders:** create real draft orders with multiple items. A Postgres function calculates prices from the active product catalogue and writes the order and its line items in one transaction. Request keys prevent accidental duplicate submissions.
 
