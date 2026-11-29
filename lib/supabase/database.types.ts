@@ -423,7 +423,7 @@ export type Database = {
         Args: {
           p_customer_id: string | null
           p_lines: Json
-          p_notes: string
+          p_notes: string | null
           p_organization_id: string
           p_request_key: string
         }
