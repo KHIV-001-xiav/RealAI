@@ -6,9 +6,11 @@ import { usePathname } from "next/navigation";
 import { useState, type ReactNode } from "react";
 import { Icon, type IconName } from "@/components/icon";
 import { SignOutButton } from "@/components/sign-out-button";
+import { QuickCommand } from "@/components/quick-command";
 
 const workspaceLinks: Array<{ label: string; href: string; icon: IconName }> = [
   { label: "Overview", href: "/", icon: "grid" },
+  { label: "Talk to XiAV", href: "/assistant", icon: "messages" },
   { label: "Sales", href: "/sales", icon: "chart" },
   { label: "Orders", href: "/orders", icon: "shopping-bag" },
   { label: "Customers", href: "/customers", icon: "users" },
@@ -17,7 +19,7 @@ const workspaceLinks: Array<{ label: string; href: string; icon: IconName }> = [
 ];
 
 const intelligenceLinks: Array<{ label: string; href: string; icon: IconName }> = [
-  { label: "AI workers", href: "/workers", icon: "sparkles" },
+  { label: "AI workers", href: "/workers", icon: "diamond" },
   { label: "Intelligence", href: "/intelligence", icon: "brain" },
   { label: "Trade network", href: "/trade", icon: "globe" }
 ];
@@ -98,6 +100,7 @@ export function AppShell({ children, workspaceName = "Your business" }: { childr
           <span className="footer-status"><i /> Preview environment</span>
         </footer>
       </div>
+      <QuickCommand />
     </div>
   );
 }

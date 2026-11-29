@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 
 export type IconName =
-  | "grid" | "shopping-bag" | "users" | "layers" | "sparkles" | "search"
+  | "grid" | "shopping-bag" | "users" | "layers" | "diamond" | "search"
   | "bell" | "chevron-right" | "chevrons-up-down" | "arrow-up-right"
   | "arrow-right" | "plus" | "chart" | "package" | "trend-up" | "info"
   | "check" | "user-plus" | "messages" | "brain" | "wallet" | "globe"
@@ -12,7 +12,7 @@ const paths: Record<IconName, ReactNode> = {
   "shopping-bag": <><path d="M5 8h14l1 13H4L5 8Z" /><path d="M9 9V6a3 3 0 0 1 6 0v3" /></>,
   users: <><path d="M16 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" /><circle cx="10" cy="7" r="4" /><path d="M20 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75" /></>,
   layers: <><path d="m12 3 9 5-9 5-9-5 9-5Z" /><path d="m3 12 9 5 9-5M3 16l9 5 9-5" /></>,
-  sparkles: <><path d="m12 3 1.9 5.8L20 11l-6.1 2.2L12 19l-1.9-5.8L4 11l6.1-2.2L12 3Z" /><path d="m19 14 1.1 2.4L22.5 17l-2.4 1.1L19 20.5l-1.1-2.4-2.4-1.1 2.4-.6L19 14Z" /></>,
+  diamond: <><path d="M5.5 3h13L22 9 12 22 2 9l3.5-6Z" /><path d="M2 9h20M5.5 3 9 9l3 13 3-13 3.5-6" /></>,
   search: <><circle cx="10.8" cy="10.8" r="6.8" /><path d="m16 16 5 5" /></>,
   bell: <><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9" /><path d="M10 21h4" /></>,
   "chevron-right": <path d="m9 18 6-6-6-6" />,

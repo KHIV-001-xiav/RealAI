@@ -85,6 +85,22 @@ assert(
   "SECURITY DEFINER functions must not be created in the exposed public schema."
 );
 
+// Atomic order creation stays inside the caller's transaction and under RLS.
+assert(
+  new RegExp("create\\s+or\\s+replace\\s+function\\s+public\\.create_order[\\s\\S]*?security\\s+invoker[\\s\\S]*?set\\s+search_path\\s*=\\s*''[\\s\\S]*?auth\\.uid\\(\\)", "i").test(sql),
+  "create_order must be SECURITY INVOKER, use an empty search_path, and verify auth.uid()."
+);
+assert(
+  new RegExp("create\\s+unique\\s+index\\s+if\\s+not\\s+exists\\s+orders_org_request_key_uidx[\\s\\S]*?where\\s+request_key\\s+is\\s+not\\s+null", "i").test(sql),
+  "Order request keys must be unique per organization for retry safety."
+);
+assert(
+  new RegExp("revoke\\s+all\\s+on\\s+function\\s+public\\.create_order\\(uuid,\\s*uuid,\\s*uuid,\\s*jsonb,\\s*text\\)\\s+from\\s+public,\\s*anon,\\s*authenticated", "i").test(sql)
+  && new RegExp("grant\\s+execute\\s+on\\s+function\\s+public\\.create_order\\(uuid,\\s*uuid,\\s*uuid,\\s*jsonb,\\s*text\\)\\s+to\\s+authenticated", "i").test(sql),
+  "create_order must revoke default execution and explicitly grant only authenticated users."
+);
+
+
 // Same-tenant composite foreign keys protect cross-organisation references.
 for (const constraint of [
   "orders_customer_same_organization",

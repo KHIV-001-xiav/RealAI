@@ -12,7 +12,9 @@
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
     "schema:check": "node scripts/check-schema.mjs",
-    "prebuild": "npm run schema:check"
+    "prebuild": "npm run schema:check && npm run permissions:check && npm run ai-provider:check",
+    "permissions:check": "node scripts/check-browser-permissions.mjs",
+    "ai-provider:check": "node scripts/check-ai-provider.mjs"
   },
   "dependencies": {
     "@supabase/ssr": "0.12.7",

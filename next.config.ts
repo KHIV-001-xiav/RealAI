@@ -9,7 +9,9 @@ const nextConfig: NextConfig = {
         { key: "X-Content-Type-Options", value: "nosniff" },
         { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
         { key: "X-Frame-Options", value: "DENY" },
-        { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" }
+        // XiAV's own origin needs microphone access for its voice assistant.
+        // Keep camera and location denied; do not block microphone on this origin.
+        { key: "Permissions-Policy", value: "camera=(), microphone=(self), geolocation=()" }
       ]
     }];
   }
