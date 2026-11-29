@@ -13,9 +13,9 @@ export default async function AssistantPage() {
           <p className="eyebrow">XIAV EXECUTIVE AGENT</p>
           <h1>Talk to your <span>business.</span></h1>
           <p className="page-lede">
-            Speak to XiAV naturally. Ask about your {workspace.default_currency} business,
-            customers, products and orders. XiAV will answer aloud and keep listening
-            for your next instruction.
+            Speak to XiAV's Executive Agent naturally. It can inspect your {workspace.default_currency} business,
+            delegate inventory analysis to the Inventory Agent, and explain verified findings.
+            Voice is the interface; specialist agents perform the operational analysis.
           </p>
         </div>
         <div className="assistant-live-badge"><span /> WORKSPACE CONNECTED</div>
@@ -28,9 +28,9 @@ export default async function AssistantPage() {
         </div>
         <p className="page-lede">
           Tap the blue <strong>Talk to XiAV</strong> button at the bottom of the screen once.
-          Allow microphone access when your browser asks, then simply speak. You do not need
-          to type an instruction or press Send. XiAV will speak back and listen for your next
-          request until you end the conversation.
+          Allow microphone access when your browser asks, then speak naturally. The Executive
+          Agent will select the available business tools, delegate inventory reviews when
+          needed, and report what it found. It will not place purchases or move money.
         </p>
         <div className="xiav-voice-examples">
           <span>“How much stock do I have?”</span>
