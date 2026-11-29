@@ -131,7 +131,7 @@ function formatInventoryReport(report: Awaited<ReturnType<typeof runInventoryAge
           ? "not calculated"
           : `${product.additional_quantity_to_reach_reorder_level} ${product.unit}`;
         return `• ${product.name} (${product.sku}): ${status}. Stock on hand: ${product.stock_on_hand} ${product.unit}; committed order demand: ${product.confirmed_order_demand} ${product.unit}; estimated available after confirmed orders: ${product.estimated_available_after_confirmed_orders} ${product.unit}; reorder level: ${product.reorder_level} ${product.unit}; additional quantity to reach reorder level: ${suggested}.`;
-      }).join("\\n")
+      }).join("\n")
     : "No active products were found at or below their configured reorder levels.";
 
   const noReorderText = report.products_without_reorder_levels.length
@@ -150,7 +150,7 @@ function formatInventoryReport(report: Awaited<ReturnType<typeof runInventoryAge
     noReorderText,
     warnings,
     "This is an analysis only. XiAV has not reserved stock, changed inventory, or placed a purchase."
-  ].filter(Boolean).join("\\n\\n");
+  ].filter(Boolean).join("\n\n");
 }
 
 function parseToolArguments(raw: string): Record<string, unknown> {
@@ -330,7 +330,7 @@ export async function POST(request: NextRequest) {
     // Run it directly before checking any external model provider so an AI
     // Gateway payment-verification gate cannot block access to business stock.
     const latestInstruction = messages[messages.length - 1].content.toLocaleLowerCase();
-    const inventoryIntent = /\\b(inventory|stock|reorder|reorder level|restock|low[- ]stock|running low|stock on hand|stock levels)\\b/i.test(latestInstruction);
+    const inventoryIntent = /\b(inventory|stock|reorder|reorder level|restock|low[- ]stock|running low|stock on hand|stock levels)\b/i.test(latestInstruction);
     if (inventoryIntent) {
       try {
         const report = await runInventoryAgent(supabase, workspace.id);
