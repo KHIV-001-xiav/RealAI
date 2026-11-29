@@ -170,6 +170,7 @@ export type Database = {
           order_number: string
           organization_id: string
           payment_status: string
+          request_key: string | null
           status: string
           total_amount: number
           updated_at: string
@@ -183,6 +184,7 @@ export type Database = {
           order_number: string
           organization_id: string
           payment_status?: string
+          request_key?: string | null
           status?: string
           total_amount?: number
           updated_at?: string
@@ -196,6 +198,7 @@ export type Database = {
           order_number?: string
           organization_id?: string
           payment_status?: string
+          request_key?: string | null
           status?: string
           total_amount?: number
           updated_at?: string
@@ -416,7 +419,16 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      create_order: {
+        Args: {
+          p_customer_id: string | null
+          p_lines: Json
+          p_notes: string
+          p_organization_id: string
+          p_request_key: string
+        }
+        Returns: Json
+      }
     }
     Enums: {
       [_ in never]: never
