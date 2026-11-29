@@ -55,7 +55,8 @@ export function QuickCommand() {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
         activeRef.current = false;
-        clearTimer();
+        if (timerRef.current !== null) window.clearTimeout(timerRef.current);
+        timerRef.current = null;
         recognitionRef.current?.stop();
         recognitionRef.current = null;
         window.speechSynthesis?.cancel();
