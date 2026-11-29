@@ -16,7 +16,9 @@ Business owners should be able to open XiAV and give an instruction immediately 
 - **Inventory:** create products, receive stock and calculate stock-on-hand from an append-only movement ledger.
 - **Dashboard:** live customer, product, order and stock metrics.
 - **Voice-only entry point:** a persistent Talk to XiAV control starts microphone listening from one tap. Speech is submitted automatically after the user pauses; XiAV speaks the answer aloud and resumes listening for the next instruction. The Talk to XiAV page no longer asks users to type or press Send. The security header explicitly permits microphone access on XiAV's own origin while keeping camera and geolocation disabled. A build-time regression check protects this setting.
-- **Executive Agent:** a server-side model orchestrator that interprets owner objectives and calls workspace-scoped business tools. It can delegate inventory analysis to the specialist Inventory Agent, then explain verified findings to the owner. This is on-demand tool orchestration, not continuous background autonomy.\n- **Inventory Agent:** read-only analysis of active products, the append-only stock movement ledger and confirmed/processing order demand. It identifies products at risk, estimates stock after committed demand and calculates the additional quantity needed to reach a configured reorder level. Draft orders are excluded. It never reserves stock or creates purchases. Scan limits and incomplete-coverage warnings are returned with the analysis.\n- **AI provider connection:** when `GROQ_API_KEY` is configured, XiAV uses Groq directly (`openai/gpt-oss-20b`) and bypasses Vercel AI Gateway billing verification; Vercel AI Gateway remains an optional fallback. The route refuses to send business data to Groq until Global Zero Data Retention is confirmed by the deployment configuration.
+- **Executive Agent:** a server-side model orchestrator that interprets owner objectives and calls workspace-scoped business tools. It can delegate inventory analysis to the specialist Inventory Agent, then explain verified findings to the owner. This is on-demand tool orchestration, not continuous background autonomy.
+- **Inventory Agent:** read-only analysis of active products, the append-only stock movement ledger and confirmed/processing order demand. It identifies products at risk, estimates stock after committed demand and calculates the additional quantity needed to reach a configured reorder level. Draft orders are excluded. It never reserves stock or creates purchases. Scan limits and incomplete-coverage warnings are returned with the analysis.
+- **AI provider connection:** when `GROQ_API_KEY` is configured, XiAV uses Groq directly (`openai/gpt-oss-20b`) and bypasses Vercel AI Gateway billing verification; Vercel AI Gateway remains an optional fallback. The route refuses to send business data to Groq until Global Zero Data Retention is confirmed by the deployment configuration.
 - **Orders:** create real draft orders with multiple items. A Postgres function calculates prices from the active product catalogue and writes the order and its line items in one transaction. Request keys prevent accidental duplicate submissions.
 
 ## Important order behaviour
@@ -29,7 +31,8 @@ Creating a draft order does **not** deduct or reserve stock. It does not collect
 - Payment recording, mobile-money reconciliation and refunds.
 - A live sales-lead CRM and outbound customer communication.
 - Finance reconciliation and reporting.
-- Durable background agent runs, scheduled monitoring and multi-agent memory.\n- Approval-enabled workflows for purchases, payments, stock reservations and external messages.
+- Durable background agent runs, scheduled monitoring and multi-agent memory.
+- Approval-enabled workflows for purchases, payments, stock reservations and external messages.
 - Trade-network matching, procurement and transport coordination.
 - Local-language speech and low-bandwidth/offline operation.
 
