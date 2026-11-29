@@ -35,7 +35,7 @@ export default async function AssistantPage() {
         <div className="xiav-voice-examples">
           <span>“How much stock do I have?”</span>
           <span>“Add a new customer.”</span>
-          <span>“Show me today's orders.”</span>
+          <span>“Show me today&apos;s orders.”</span>
           <span>“Record 20 bags of maize received.”</span>
         </div>
       </section>
