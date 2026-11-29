@@ -119,6 +119,9 @@ create table if not exists public.orders (
     on delete restrict
 );
 
+alter table public.orders
+  add column if not exists request_key uuid;
+
 create table if not exists public.order_items (
   id uuid primary key default gen_random_uuid(),
   organization_id uuid not null references public.organizations (id) on delete cascade,
@@ -565,10 +568,10 @@ begin
   if not found or v_role not in ('owner', 'admin', 'manager', 'staff') then
     raise exception 'You do not have permission to create orders in this workspace.' using errcode = '42501';
   end if;
-  if p_lines is null
-     or jsonb_typeof(p_lines) is distinct from 'array'
-     or jsonb_array_length(p_lines) < 1
-     or jsonb_array_length(p_lines) > 50 then
+  if p_lines is null or jsonb_typeof(p_lines) is distinct from 'array' then
+    raise exception 'Order lines must be a JSON array.' using errcode = '22023';
+  end if;
+  if jsonb_array_length(p_lines) < 1 or jsonb_array_length(p_lines) > 50 then
     raise exception 'An order must contain between 1 and 50 product lines.' using errcode = '22023';
   end if;
   if p_customer_id is not null and not exists (
