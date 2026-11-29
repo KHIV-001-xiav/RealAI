@@ -10,9 +10,9 @@ type ProductRow = {
   reorder_level: number | string;
 };
 
-type MovementRow = { product_id: string; quantity_delta: number | string };
+type MovementRow = { product_id: string; order_id: string | null; movement_type: string; quantity_delta: number | string };
 type OrderRow = { id: string; status: string };
-type OrderItemRow = { product_id: string | null; quantity: number | string };
+type OrderItemRow = { order_id: string; product_id: string | null; quantity: number | string };
 
 const PAGE_SIZE = 1000;
 const MAX_MOVEMENT_ROWS = 10_000;
@@ -60,7 +60,7 @@ export async function runInventoryAgent(
   for (let offset = 0; offset < MAX_MOVEMENT_ROWS; offset += PAGE_SIZE) {
     const { data, error } = await supabase
       .from("stock_movements")
-      .select("product_id,quantity_delta")
+      .select("product_id,order_id,movement_type,quantity_delta")
       .eq("organization_id", organizationId)
       .order("created_at", { ascending: true })
       .order("id", { ascending: true })
@@ -103,7 +103,7 @@ export async function runInventoryAgent(
       const pageLimit = Math.min(PAGE_SIZE, MAX_ORDER_ITEM_ROWS - orderItems.length);
       const { data, error } = await supabase
         .from("order_items")
-        .select("product_id,quantity")
+        .select("order_id,product_id,quantity")
         .eq("organization_id", organizationId)
         .in("order_id", orderIdBatch)
         .order("id", { ascending: true })
@@ -126,11 +126,23 @@ export async function runInventoryAgent(
   if (orderItems.length >= MAX_ORDER_ITEM_ROWS) orderItemsComplete = false;
 
   const stockByProduct = new Map<string, number>();
+  const fulfilledDemandByOrderProduct = new Map<string, number>();
   for (const movement of movements) {
+    const movementQuantity = quantity(movement.quantity_delta);
     stockByProduct.set(
       movement.product_id,
-      (stockByProduct.get(movement.product_id) ?? 0) + quantity(movement.quantity_delta)
+      (stockByProduct.get(movement.product_id) ?? 0) + movementQuantity
     );
+
+    // If a sale movement is already linked to an order, that quantity has
+    // already reduced stock and must not be counted again as open demand.
+    if (movement.movement_type === "sale" && movement.order_id && movementQuantity < 0) {
+      const key = `${movement.order_id}:${movement.product_id}`;
+      fulfilledDemandByOrderProduct.set(
+        key,
+        (fulfilledDemandByOrderProduct.get(key) ?? 0) + Math.abs(movementQuantity)
+      );
+    }
   }
 
   const committedDemandByProduct = new Map<string, number>();
@@ -140,9 +152,12 @@ export async function runInventoryAgent(
       orderLinesWithoutProduct += 1;
       continue;
     }
+    const orderProductKey = `${item.order_id}:${item.product_id}`;
+    const fulfilledQuantity = fulfilledDemandByOrderProduct.get(orderProductKey) ?? 0;
+    const remainingQuantity = Math.max(0, quantity(item.quantity) - fulfilledQuantity);
     committedDemandByProduct.set(
       item.product_id,
-      (committedDemandByProduct.get(item.product_id) ?? 0) + quantity(item.quantity)
+      (committedDemandByProduct.get(item.product_id) ?? 0) + remainingQuantity
     );
   }
 
@@ -216,7 +231,7 @@ export async function runInventoryAgent(
     },
     interpretation: [
       "Stock on hand is calculated by summing this workspace's append-only stock movements.",
-      "Only confirmed and processing orders are counted as committed demand; draft orders are excluded.",
+      "Only unfulfilled quantities on confirmed and processing orders are counted as committed demand; draft orders are excluded. Linked sale movements are not subtracted twice.",
       "Estimated available stock subtracts committed order demand for planning only. It does not reserve or deduct stock.",
       "Suggested additional quantity only restores projected stock to the configured reorder level; it is not a supplier order or a purchase recommendation."
     ]
