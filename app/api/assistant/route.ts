@@ -12,8 +12,8 @@ type ToolCall = {
   function: { name: string; arguments: string };
 };
 
-const model = process.env.AI_GATEWAY_MODEL || "google/gemini-3.1-flash-lite";
 const gatewayUrl = "https://ai-gateway.vercel.sh/v1/chat/completions";
+const groqUrl = "https://api.groq.com/openai/v1/chat/completions";
 const writableRoles = ["owner", "admin", "manager", "staff"];
 const inboundMovementTypes = ["opening_balance", "purchase", "return", "transfer_in"] as const;
 
@@ -251,8 +251,23 @@ export async function POST(request: NextRequest) {
     const { supabase, userId, role, workspace } = await getWorkspaceContext();
     if (!userId || !workspace) return NextResponse.json({ error: "Please sign in and open your business workspace." }, { status: 401 });
 
-    const token = process.env.AI_GATEWAY_API_KEY || request.headers.get("x-vercel-oidc-token") || process.env.VERCEL_OIDC_TOKEN;
-    if (!token) return NextResponse.json({ error: "The XiAV AI connection is not enabled on this deployment yet. Enable Vercel AI Gateway for this project or configure a server-side AI_GATEWAY_API_KEY." }, { status: 503 });
+    // Prefer Groq when configured so the assistant does not depend on Vercel
+    // AI Gateway account billing verification. The API key remains server-only.
+    const groqApiKey = process.env.GROQ_API_KEY?.trim();
+    const useGroq = Boolean(groqApiKey);
+    const token = useGroq
+      ? groqApiKey
+      : process.env.AI_GATEWAY_API_KEY || request.headers.get("x-vercel-oidc-token") || process.env.VERCEL_OIDC_TOKEN;
+    const providerUrl = useGroq ? groqUrl : gatewayUrl;
+    const model = useGroq
+      ? process.env.GROQ_MODEL || "openai/gpt-oss-20b"
+      : process.env.AI_GATEWAY_MODEL || "google/gemini-3.1-flash-lite";
+
+    if (!token) {
+      return NextResponse.json({
+        error: "XiAV can hear you, but its AI brain is not connected yet. Add a server-side GROQ_API_KEY to this Vercel preview, or activate Vercel AI Gateway."
+      }, { status: 503 });
+    }
 
     const rawBody = await request.text();
     if (rawBody.length > 24000) return NextResponse.json({ error: "This message is too long. Please shorten it and try again." }, { status: 413 });
@@ -282,38 +297,63 @@ export async function POST(request: NextRequest) {
     const actions: Array<{ name: string; ok: boolean; result: unknown }> = [];
 
     for (let round = 0; round < 4; round += 1) {
-      const response = await fetch(gatewayUrl, {
+      const requestBody: Record<string, unknown> = {
+        model,
+        messages: gatewayMessages,
+        tools,
+        tool_choice: "auto",
+        parallel_tool_calls: false
+      };
+
+      if (useGroq) {
+        // GPT-OSS uses max_completion_tokens; suppress its private reasoning field.
+        requestBody.max_completion_tokens = 900;
+        requestBody.include_reasoning = false;
+      } else {
+        requestBody.temperature = 0.2;
+        requestBody.max_tokens = 700;
+      }
+
+      const response = await fetch(providerUrl, {
         method: "POST",
         headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
-        body: JSON.stringify({
-          model, messages: gatewayMessages, tools, tool_choice: "auto",
-          parallel_tool_calls: false, temperature: 0.2, max_tokens: 700
-        }),
+        body: JSON.stringify(requestBody),
         signal: AbortSignal.timeout(25000)
       });
       if (!response.ok) {
         const status = response.status;
         const detail = await response.text().catch(() => "");
-        let gatewayErrorType = "";
+        let providerErrorCode = "";
+        let providerErrorType = "";
         try {
-          const parsed = JSON.parse(detail) as { error?: { type?: unknown } };
-          gatewayErrorType = typeof parsed.error?.type === "string" ? parsed.error.type : "";
+          const parsed = JSON.parse(detail) as {
+            error?: { type?: unknown; code?: unknown };
+          };
+          providerErrorType = typeof parsed.error?.type === "string" ? parsed.error.type : "";
+          providerErrorCode = typeof parsed.error?.code === "string" ? parsed.error.code : "";
         } catch {
-          // Keep the provider response private; only use a recognised error type.
+          // Do not log provider response bodies; they can contain request details.
         }
-        console.error("XiAV AI Gateway request failed:", status, gatewayErrorType, detail.slice(0, 500));
+        const providerName = useGroq ? "Groq" : "Vercel AI Gateway";
+        console.error("XiAV AI provider request failed:", providerName, status, providerErrorType || providerErrorCode || "unknown");
 
-        const message = gatewayErrorType === "customer_verification_required"
-          ? "Vercel requires a valid payment method on your account before AI Gateway can serve requests, including free credits. Add a payment method in Vercel's AI Gateway settings. XiAV will not purchase credits or enable automatic top-ups."
-          : gatewayErrorType === "insufficient_funds"
-            ? "Your Vercel AI Gateway credit balance is empty. Check the balance before deciding whether to add credits."
-            : gatewayErrorType === "quota_for_entity_exceeded"
-              ? "A Vercel AI Gateway spending limit has been reached. Review the applicable budget in Vercel."
-              : status === 401 || status === 403
-                ? "The AI connection is not authorised for this deployment. Check its Vercel AI Gateway connection."
-                : status === 429
-                  ? "XiAV AI is temporarily rate-limited. Please try again shortly."
-                  : "XiAV could not reach its AI model. Please try again.";
+        const message = useGroq
+          ? status === 401 || status === 403
+            ? "XiAV's Groq connection rejected its API key. Check the GROQ_API_KEY saved in Vercel for this preview."
+            : status === 429
+              ? "XiAV has reached the Groq free-plan rate limit. Please wait a little and try again; no paid upgrade is enabled."
+              : "Groq could not process this request. Check the selected model and try again."
+          : providerErrorType === "customer_verification_required"
+            ? "Vercel requires a valid payment method on your account before AI Gateway can serve requests, including free credits. XiAV can use its separate Groq connection instead."
+            : providerErrorType === "insufficient_funds"
+              ? "Your Vercel AI Gateway credit balance is empty. Check the balance before deciding whether to add credits."
+              : providerErrorType === "quota_for_entity_exceeded"
+                ? "A Vercel AI Gateway spending limit has been reached. Review the applicable budget in Vercel."
+                : status === 401 || status === 403
+                  ? "The AI connection is not authorised for this deployment. Check its Vercel AI Gateway connection."
+                  : status === 429
+                    ? "XiAV AI is temporarily rate-limited. Please try again shortly."
+                    : "XiAV could not reach its AI model. Please try again.";
         return NextResponse.json({ error: message }, { status: status === 429 ? 429 : status === 401 || status === 403 ? status : 502 });
       }
       const payload = await response.json() as {
