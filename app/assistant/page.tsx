@@ -13,7 +13,7 @@ export default async function AssistantPage() {
           <p className="eyebrow">XIAV EXECUTIVE AGENT</p>
           <h1>Talk to your <span>business.</span></h1>
           <p className="page-lede">
-            Speak to XiAV's Executive Agent naturally. It can inspect your {workspace.default_currency} business,
+            Speak to XiAV&apos;s Executive Agent naturally. It can inspect your {workspace.default_currency} business,
             delegate inventory analysis to the Inventory Agent, and explain verified findings.
             Voice is the interface; specialist agents perform the operational analysis.
           </p>
