@@ -143,7 +143,8 @@ export function QuickCommand() {
     setReply("");
     setLastAction("");
 
-    const messages: ConversationMessage[] = [...historyRef.current, { role: "user", content }].slice(-11);
+    const userMessage: ConversationMessage = { role: "user", content };
+    const messages: ConversationMessage[] = [...historyRef.current, userMessage].slice(-11);
     historyRef.current = messages;
 
     try {
@@ -160,7 +161,9 @@ export function QuickCommand() {
       if (!response.ok) throw new Error(payload.error || "XiAV could not process that instruction.");
 
       const answer = payload.message?.trim() || "I couldn't produce a response. Please try again.";
-      historyRef.current = [...messages, { role: "assistant", content: answer }].slice(-12);
+      const assistantMessage: ConversationMessage = { role: "assistant", content: answer };
+      const updatedHistory: ConversationMessage[] = [...messages, assistantMessage].slice(-12);
+      historyRef.current = updatedHistory;
       setReply(answer);
       const successfulActions = (payload.actions ?? []).filter((action) => action.ok);
       if (successfulActions.length) {
