@@ -298,10 +298,21 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Send a new message to XiAV." }, { status: 400 });
     }
 
-    const gatewayMessages: Array<Record<string, unknown>> = [
-      { role: "system", content: systemPrompt(workspace.name, workspace.default_currency) },
-      ...messages
-    ];
+    const instructions = systemPrompt(workspace.name, workspace.default_currency);
+    const gatewayMessages: Array<Record<string, unknown>> = useGroq
+      ? messages.map((message, index) => ({
+          role: message.role,
+          // Groq's GPT-OSS guidance recommends placing instructions in the
+          // user message rather than a system role. Repeat them with the latest
+          // request so short rolling conversations keep their safety contract.
+          content: index === messages.length - 1
+            ? `${instructions}\\n\\nBusiness owner instruction:\\n${message.content}`
+            : message.content
+        }))
+      : [
+          { role: "system", content: instructions },
+          ...messages
+        ];
     let finalText = "";
     const actions: Array<{ name: string; ok: boolean; result: unknown }> = [];
 
@@ -316,7 +327,9 @@ export async function POST(request: NextRequest) {
 
       if (useGroq) {
         // GPT-OSS uses max_completion_tokens; suppress its private reasoning field.
-        requestBody.max_completion_tokens = 900;
+        requestBody.max_completion_tokens = 1400;
+        requestBody.temperature = 0.6;
+        requestBody.reasoning_effort = "low";
         requestBody.include_reasoning = false;
       } else {
         requestBody.temperature = 0.2;
