@@ -131,7 +131,6 @@ export default async function OrdersPage({ searchParams }: OrdersPageProps) {
     };
   });
 
-  const draftCount = (orders ?? []).filter((order) => order.status === "draft").length;
   const openCount = (orders ?? []).filter((order) => ["draft", "confirmed", "processing"].includes(order.status)).length;
   const totalRecorded = (orders ?? []).reduce((sum, order) => sum + Number(order.total_amount), 0);
   const canCreateOrders = writableRoles.includes(role ?? "");
