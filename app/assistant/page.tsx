@@ -10,7 +10,7 @@ export default async function AssistantPage() {
     <div className="page-stack assistant-page">
       <section className="welcome-row assistant-welcome">
         <div>
-          <p className="eyebrow">XIAV CONVERSATIONAL OPERATING SYSTEM</p>
+          <p className="eyebrow">XIAV EXECUTIVE AGENT</p>
           <h1>Talk to your <span>business.</span></h1>
           <p className="page-lede">
             Speak to XiAV naturally. Ask about your {workspace.default_currency} business,
@@ -23,7 +23,7 @@ export default async function AssistantPage() {
 
       <section className="panel xiav-voice-start-panel">
         <div className="panel-heading">
-          <div><p className="eyebrow">HANDS-FREE BUSINESS ASSISTANT</p><h2>Your voice is the interface.</h2></div>
+          <div><p className="eyebrow">VOICE-FIRST BUSINESS OPERATIONS</p><h2>Your voice directs the workforce.</h2></div>
           <span className="panel-kicker">VOICE FIRST</span>
         </div>
         <p className="page-lede">
