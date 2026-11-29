@@ -59,7 +59,7 @@ npm run dev
 
 Open http://localhost:3000.
 
-Before deployment, run `npm run lint`, `npm run typecheck`, `npm run permissions:check` and `npm run build`.
+Before deployment, run `npm run lint`, `npm run typecheck`, `npm run permissions:check`, `npm run ai-provider:check` and `npm run build`.
 
 ## Development safety
 
