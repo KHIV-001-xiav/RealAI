@@ -143,7 +143,7 @@ export function QuickCommand() {
     setReply("");
     setLastAction("");
 
-    const messages = [...historyRef.current, { role: "user" as const, content }].slice(-11);
+    const messages: ConversationMessage[] = [...historyRef.current, { role: "user", content }].slice(-11);
     historyRef.current = messages;
 
     try {
