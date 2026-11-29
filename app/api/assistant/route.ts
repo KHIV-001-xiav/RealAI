@@ -122,6 +122,37 @@ Operating rules:
 - Distinguish clearly between an analysis, a recommendation, a draft, and an action actually completed.
 `.trim();
 
+function formatInventoryReport(report: Awaited<ReturnType<typeof runInventoryAgent>>): string {
+  const attention = report.products_needing_attention;
+  const attentionText = attention.length
+    ? attention.map((product) => {
+        const status = product.status === "out_of_stock" ? "OUT OF STOCK" : "BELOW REORDER LEVEL";
+        const suggested = product.additional_quantity_to_reach_reorder_level === null
+          ? "not calculated"
+          : `${product.additional_quantity_to_reach_reorder_level} ${product.unit}`;
+        return `• ${product.name} (${product.sku}): ${status}. Stock on hand: ${product.stock_on_hand} ${product.unit}; committed order demand: ${product.confirmed_order_demand} ${product.unit}; estimated available after confirmed orders: ${product.estimated_available_after_confirmed_orders} ${product.unit}; reorder level: ${product.reorder_level} ${product.unit}; additional quantity to reach reorder level: ${suggested}.`;
+      }).join("\\n")
+    : "No active products were found at or below their configured reorder levels.";
+
+  const noReorderText = report.products_without_reorder_levels.length
+    ? `Products without a reorder level: ${report.products_without_reorder_levels.map((product) => product.name).join(", ")}.`
+    : "";
+  const warnings = report.coverage.warnings.length
+    ? `Coverage warnings: ${report.coverage.warnings.join(" ")}`
+    : "The configured inventory scans completed without reaching their scan limits.";
+
+  return [
+    "Inventory review completed by XiAV's read-only Inventory Agent.",
+    `Active products reviewed: ${report.summary.active_products_reviewed}.`,
+    `Out of stock: ${report.summary.out_of_stock}. Below reorder level: ${report.summary.below_reorder_level}. Healthy: ${report.summary.healthy}.`,
+    "Products needing attention:",
+    attentionText,
+    noReorderText,
+    warnings,
+    "This is an analysis only. XiAV has not reserved stock, changed inventory, or placed a purchase."
+  ].filter(Boolean).join("\\n\\n");
+}
+
 function parseToolArguments(raw: string): Record<string, unknown> {
   const parsed: unknown = JSON.parse(raw);
   if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) throw new Error("Tool arguments must be an object.");
@@ -275,33 +306,6 @@ export async function POST(request: NextRequest) {
     const { supabase, userId, role, workspace } = await getWorkspaceContext();
     if (!userId || !workspace) return NextResponse.json({ error: "Please sign in and open your business workspace." }, { status: 401 });
 
-    // Prefer Groq when configured so the assistant does not depend on Vercel
-    // AI Gateway account billing verification. The API key remains server-only.
-    const groqApiKey = process.env.GROQ_API_KEY?.trim();
-    const useGroq = Boolean(groqApiKey);
-
-    // Groq may retain API inputs/outputs for up to 30 days by default.
-    // Require the operator to enable Global Zero Data Retention first.
-    if (useGroq && process.env.GROQ_ZERO_DATA_RETENTION_CONFIRMED !== "true") {
-      return NextResponse.json({
-        error: "One privacy step remains: enable Global Zero Data Retention in Groq Console → Settings → Data Controls, then set GROQ_ZERO_DATA_RETENTION_CONFIRMED=true in this Vercel preview."
-      }, { status: 503 });
-    }
-
-    const token = useGroq
-      ? groqApiKey
-      : process.env.AI_GATEWAY_API_KEY || request.headers.get("x-vercel-oidc-token") || process.env.VERCEL_OIDC_TOKEN;
-    const providerUrl = useGroq ? groqUrl : gatewayUrl;
-    const model = useGroq
-      ? process.env.GROQ_MODEL || "openai/gpt-oss-20b"
-      : process.env.AI_GATEWAY_MODEL || "google/gemini-3.1-flash-lite";
-
-    if (!token) {
-      return NextResponse.json({
-        error: "XiAV can hear you, but its AI brain is not connected yet. Add a server-side GROQ_API_KEY to this Vercel preview, or activate Vercel AI Gateway."
-      }, { status: 503 });
-    }
-
     const rawBody = await request.text();
     if (rawBody.length > 24000) return NextResponse.json({ error: "This message is too long. Please shorten it and try again." }, { status: 413 });
     let body: { messages?: unknown };
@@ -320,6 +324,52 @@ export async function POST(request: NextRequest) {
     }
     if (messages[messages.length - 1].role !== "user" || !messages[messages.length - 1].content) {
       return NextResponse.json({ error: "Send a new message to XiAV." }, { status: 400 });
+    }
+
+    // Inventory analysis is a deterministic, read-only business operation.
+    // Run it directly before checking any external model provider so an AI
+    // Gateway payment-verification gate cannot block access to business stock.
+    const latestInstruction = messages[messages.length - 1].content.toLocaleLowerCase();
+    const inventoryIntent = /\\b(inventory|stock|reorder|reorder level|restock|low[- ]stock|running low|stock on hand|stock levels)\\b/i.test(latestInstruction);
+    if (inventoryIntent) {
+      try {
+        const report = await runInventoryAgent(supabase, workspace.id);
+        return NextResponse.json({
+          message: formatInventoryReport(report),
+          actions: [{ name: "run_inventory_agent", agent: "Inventory Agent", ok: true, summary: "Completed" }]
+        });
+      } catch (error) {
+        console.error("XiAV Inventory Agent request failed:", error);
+        return NextResponse.json({
+          error: "XiAV could not complete the inventory review from this workspace. No business records were changed."
+        }, { status: 503 });
+      }
+    }
+
+    // Non-inventory requests continue through the configured AI model.
+    // Prefer Groq when configured so the assistant does not depend on Vercel
+    // AI Gateway account billing verification. The API key remains server-only.
+    const groqApiKey = process.env.GROQ_API_KEY?.trim();
+    const useGroq = Boolean(groqApiKey);
+
+    if (useGroq && process.env.GROQ_ZERO_DATA_RETENTION_CONFIRMED !== "true") {
+      return NextResponse.json({
+        error: "One privacy step remains: enable Global Zero Data Retention in Groq Console → Settings → Data Controls, then set GROQ_ZERO_DATA_RETENTION_CONFIRMED=true in this Vercel preview."
+      }, { status: 503 });
+    }
+
+    const token = useGroq
+      ? groqApiKey
+      : process.env.AI_GATEWAY_API_KEY || request.headers.get("x-vercel-oidc-token") || process.env.VERCEL_OIDC_TOKEN;
+    const providerUrl = useGroq ? groqUrl : gatewayUrl;
+    const model = useGroq
+      ? process.env.GROQ_MODEL || "openai/gpt-oss-20b"
+      : process.env.AI_GATEWAY_MODEL || "google/gemini-3.1-flash-lite";
+
+    if (!token) {
+      return NextResponse.json({
+        error: "XiAV can hear you, but its AI model connection is not configured for this deployment. Inventory reviews remain available directly."
+      }, { status: 503 });
     }
 
     const instructions = systemPrompt(workspace.name, workspace.default_currency);
