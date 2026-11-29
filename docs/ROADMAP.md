@@ -24,12 +24,14 @@
 - [ ] Search, filtering and export.
 - [ ] Audit trail for business-critical changes.
 
-## Phase 3 — Trusted AI assistant
-- [ ] Server-side model-provider adapter.
-- [ ] Workspace-scoped retrieval.
-- [ ] Read-only questions over authorised business data.
-- [ ] Suggested actions with explanations.
-- [ ] Approval workflow and audit events for writes.
+## Phase 3 — Trusted AI agents
+- [x] Server-side model integration with secrets kept outside browser code.
+- [x] Workspace-scoped business retrieval through the authenticated Supabase session.
+- [x] Executive Agent orchestration through a restricted tool allowlist.
+- [x] Read-only Inventory Agent for stock ledger, confirmed-order demand and reorder-gap analysis.
+- [x] Return data-coverage warnings when inventory scans reach configured limits.
+- [ ] Add durable agent runs, scheduled monitoring and persistent agent memory.
+- [ ] Add approval workflow and audit events for consequential AI-proposed writes.
 
 ## Phase 4 — Integrations and field validation
 - [ ] Interview and test with real businesses.
