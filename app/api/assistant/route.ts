@@ -306,7 +306,7 @@ export async function POST(request: NextRequest) {
           // user message rather than a system role. Repeat them with the latest
           // request so short rolling conversations keep their safety contract.
           content: index === messages.length - 1
-            ? `${instructions}\\n\\nBusiness owner instruction:\\n${message.content}`
+            ? `${instructions}\n\nBusiness owner instruction:\n${message.content}`
             : message.content
         }))
       : [
