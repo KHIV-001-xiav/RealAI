@@ -255,6 +255,15 @@ export async function POST(request: NextRequest) {
     // AI Gateway account billing verification. The API key remains server-only.
     const groqApiKey = process.env.GROQ_API_KEY?.trim();
     const useGroq = Boolean(groqApiKey);
+
+    // Groq may retain API inputs/outputs for up to 30 days by default.
+    // Require the operator to enable Global Zero Data Retention first.
+    if (useGroq && process.env.GROQ_ZERO_DATA_RETENTION_CONFIRMED !== "true") {
+      return NextResponse.json({
+        error: "One privacy step remains: enable Global Zero Data Retention in Groq Console → Settings → Data Controls, then set GROQ_ZERO_DATA_RETENTION_CONFIRMED=true in this Vercel preview."
+      }, { status: 503 });
+    }
+
     const token = useGroq
       ? groqApiKey
       : process.env.AI_GATEWAY_API_KEY || request.headers.get("x-vercel-oidc-token") || process.env.VERCEL_OIDC_TOKEN;
