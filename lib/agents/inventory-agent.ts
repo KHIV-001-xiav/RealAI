@@ -16,7 +16,7 @@ type OrderItemRow = { product_id: string | null; quantity: number | string };
 
 const PAGE_SIZE = 1000;
 const MAX_MOVEMENT_ROWS = 10_000;
-const MAX_OPEN_ORDERS = 2_000;
+const MAX_OPEN_ORDERS = 500;
 const MAX_ORDER_ITEM_ROWS = 5_000;
 
 function quantity(value: number | string | null | undefined): number {
@@ -94,26 +94,36 @@ export async function runInventoryAgent(
 
   const orderItems: OrderItemRow[] = [];
   let orderItemsComplete = true;
-  if (openOrderIds.length > 0) {
-    orderItemsComplete = false;
-    for (let offset = 0; offset < MAX_ORDER_ITEM_ROWS; offset += PAGE_SIZE) {
+  // Keep each IN filter small enough to avoid oversized PostgREST URLs.
+  for (let index = 0; index < openOrderIds.length && orderItems.length < MAX_ORDER_ITEM_ROWS; index += 100) {
+    const orderIdBatch = openOrderIds.slice(index, index + 100);
+    let batchOffset = 0;
+
+    while (orderItems.length < MAX_ORDER_ITEM_ROWS) {
+      const pageLimit = Math.min(PAGE_SIZE, MAX_ORDER_ITEM_ROWS - orderItems.length);
       const { data, error } = await supabase
         .from("order_items")
         .select("product_id,quantity")
         .eq("organization_id", organizationId)
-        .in("order_id", openOrderIds)
+        .in("order_id", orderIdBatch)
         .order("id", { ascending: true })
-        .range(offset, offset + PAGE_SIZE - 1);
+        .range(batchOffset, batchOffset + pageLimit - 1);
 
       if (error) throw new Error("Inventory Agent could not read order line items.");
       const page = (data ?? []) as OrderItemRow[];
       orderItems.push(...page);
-      if (page.length < PAGE_SIZE) {
-        orderItemsComplete = true;
+
+      if (page.length < pageLimit) break;
+      batchOffset += page.length;
+
+      if (orderItems.length >= MAX_ORDER_ITEM_ROWS) {
+        orderItemsComplete = false;
         break;
       }
     }
   }
+
+  if (orderItems.length >= MAX_ORDER_ITEM_ROWS) orderItemsComplete = false;
 
   const stockByProduct = new Map<string, number>();
   for (const movement of movements) {
