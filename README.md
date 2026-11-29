@@ -16,7 +16,7 @@ Business owners should be able to open XiAV and give an instruction immediately 
 - **Inventory:** create products, receive stock and calculate stock-on-hand from an append-only movement ledger.
 - **Dashboard:** live customer, product, order and stock metrics.
 - **Voice-only entry point:** a persistent Talk to XiAV control starts microphone listening from one tap. Speech is submitted automatically after the user pauses; XiAV speaks the answer aloud and resumes listening for the next instruction. The Talk to XiAV page no longer asks users to type or press Send. The security header explicitly permits microphone access on XiAV's own origin while keeping camera and geolocation disabled. A build-time regression check protects this setting.
-- **Conversational assistant:** server-side AI Gateway integration with a small set of scoped business tools. The AI model call still needs Vercel AI Gateway account verification before it can serve requests.
+- **Conversational assistant:** server-side model integration with a small set of scoped business tools. When `GROQ_API_KEY` is configured, XiAV uses Groq directly (`openai/gpt-oss-20b`) and bypasses Vercel AI Gateway billing verification; Vercel AI Gateway remains an optional fallback.
 - **Orders:** create real draft orders with multiple items. A Postgres function calculates prices from the active product catalogue and writes the order and its line items in one transaction. Request keys prevent accidental duplicate submissions.
 
 ## Important order behaviour
@@ -49,7 +49,8 @@ Requirements: Node.js 22.x (pinned in `package.json` and `.nvmrc`).
 
 1. Copy `.env.example` to `.env.local`.
 2. Set `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` from the XiAV Supabase project.
-3. Install packages and start the app:
+3. For direct AI access, set the server-only `GROQ_API_KEY` and optionally `GROQ_MODEL` (default `openai/gpt-oss-20b`). Never expose this key in browser code or commit it to GitHub.
+4. Install packages and start the app:
 
 ```bash
 npm install
@@ -65,5 +66,5 @@ Before deployment, run `npm run lint`, `npm run typecheck`, `npm run permissions
 - Product name remains XiAV; the repo name remains RealAI.
 - Feature work is developed on draft pull requests and preview deployments.
 - Do not merge to production until authenticated browser tests and two-user/two-organisation tenant-isolation tests pass.
-- Never place Supabase service-role keys or AI Gateway credentials in browser code.
+- Never place Supabase service-role keys, Groq API keys or AI Gateway credentials in browser code.
 - Do not perform payments, purchases, external messages, stock deductions or fulfilment without an explicit, tested approval workflow.
