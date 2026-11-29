@@ -53,13 +53,21 @@ export function QuickCommand() {
   useEffect(() => {
     if (!open) return;
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") closeConversation();
+      if (event.key === "Escape") {
+        activeRef.current = false;
+        clearTimer();
+        recognitionRef.current?.stop();
+        recognitionRef.current = null;
+        window.speechSynthesis?.cancel();
+        setStatus("ready");
+        setOpen(false);
+      }
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [open]);
 
-  if (pathname === "/assistant" || pathname === "/login" || pathname === "/signup" || pathname === "/onboarding") return null;
+  if (pathname === "/login" || pathname === "/signup" || pathname === "/onboarding") return null;
 
   function clearTimer() {
     if (timerRef.current !== null) {
