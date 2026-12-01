@@ -75,7 +75,7 @@ export default function HomePage() {
       <section className="landing-bottom">
         <div>
           <span className="eyebrow">BUILT FOR THE WAY BUSINESS WORKS</span>
-          <p>Smart technology. A stronger Africa. One connected foundation for the people building Africa's next generation of businesses.</p>
+          <p>Smart technology. A stronger Africa. One connected foundation for the people building Africa&apos;s next generation of businesses.</p>
         </div>
         <span className="landing-version">FOUNDATION RELEASE · 0.1</span>
       </section>
