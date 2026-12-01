@@ -14,7 +14,7 @@ const orderColumns = [
 
 export default async function DashboardPage() {
   const { supabase, userId, workspace } = await getWorkspaceContext();
-  if (!userId) redirect("/login");
+  if (!userId) redirect("/welcome");
   if (!workspace) redirect("/onboarding");
 
   const monthParts = new Intl.DateTimeFormat("en-GB", {
