@@ -10,7 +10,7 @@ export default function SignupPage() {
     <main className="auth-layout">
       <section className="auth-aside">
         <Link className="brand-lockup auth-brand-lockup" href="/" aria-label="XiAV home">
-          <Image src="/xiav-wordmark.svg" alt="XiAV — Intelligence, Innovation, Impact" width={205} height={56} priority unoptimized />
+          <Image src="/xiav-primary-logo.webp" alt="XiAV — Intelligence, Innovation, Impact" width={174} height={84} priority unoptimized />
         </Link>
         <div className="auth-aside-copy">
           <span className="eyebrow">BUILD WITH CLARITY</span>
