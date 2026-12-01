@@ -346,6 +346,98 @@ export async function POST(request: NextRequest) {
       }
     }
 
+    // A spoken business overview must work even when no paid AI gateway or
+    // provider key is configured. This path uses only authenticated, tenant-scoped
+    // database reads and the deterministic read-only Inventory Agent.
+    const businessOverviewIntent = /\\b(business|overview|summary|summarize|performance|how am i doing|how is my business|tell me about|business today|today's business)\\b/i.test(latestInstruction)
+      || /\\b(how many|number of)\\b.{0,45}\\b(customers|products|orders)\\b/i.test(latestInstruction);
+
+    if (businessOverviewIntent) {
+      const snapshotResult = await executeTool("get_business_snapshot", {}, { supabase, userId, role, workspace });
+      if (!snapshotResult.ok) {
+        return NextResponse.json({ error: "XiAV could not read the business workspace summary. No records were changed." }, { status: 503 });
+      }
+
+      const snapshot = snapshotResult.result as {
+        workspace: string;
+        currency: string;
+        active_customers: number;
+        total_customer_records: number;
+        active_products: number;
+        orders_loaded: number;
+        open_orders: number;
+        recorded_sales_value: number;
+        sales_currency: string;
+        low_stock_products: Array<{ name: string; sku: string; quantity_on_hand: number; reorder_level: number; unit: string }>;
+        note: string;
+      };
+
+      const now = new Date();
+      const dateParts = new Intl.DateTimeFormat("en-CA", {
+        timeZone: "Africa/Kampala",
+        year: "numeric",
+        month: "2-digit",
+        day: "2-digit"
+      }).formatToParts(now);
+      const year = dateParts.find((part) => part.type === "year")?.value ?? "unknown";
+      const month = dateParts.find((part) => part.type === "month")?.value ?? "01";
+      const day = dateParts.find((part) => part.type === "day")?.value ?? "01";
+      const localDayStart = new Date(`${year}-${month}-${day}T00:00:00+03:00`).toISOString();
+      const [todayOrdersResult, inventoryReport] = await Promise.all([
+        supabase
+          .from("orders")
+          .select("order_number,status,total_amount,currency,created_at")
+          .eq("organization_id", workspace.id)
+          .gte("created_at", localDayStart)
+          .order("created_at", { ascending: false })
+          .limit(100),
+        runInventoryAgent(supabase, workspace.id)
+      ]);
+
+      const todayOrders = todayOrdersResult.data ?? [];
+      const todayRecordedOrderValue = todayOrders
+        .filter((order) => ["confirmed", "processing", "fulfilled"].includes(order.status))
+        .reduce((sum, order) => sum + Number(order.total_amount), 0);
+      const currentLowStock = inventoryReport.products_needing_attention
+        .slice(0, 5)
+        .map((product) => `• ${product.name} (${product.sku}): ${product.status.replaceAll("_", " ")} — ${product.stock_on_hand} ${product.unit} on hand.`)
+        .join("\\n");
+      const lowStockSummary = inventoryReport.products_needing_attention.length
+        ? currentLowStock
+        : "No active products are currently at or below their configured reorder levels.";
+      const todayOrderLines = todayOrders.slice(0, 5).map((order) =>
+        `• ${order.order_number}: ${order.status}, ${Number(order.total_amount).toLocaleString("en-UG")} ${order.currency}.`
+      ).join("\\n");
+      const todayLabel = new Intl.DateTimeFormat("en-UG", {
+        dateStyle: "full",
+        timeZone: "Africa/Kampala"
+      }).format(now);
+
+      const message = [
+        `Here is the current business snapshot for ${snapshot.workspace} — ${todayLabel} (Uganda time).`,
+        `CUSTOMERS: ${snapshot.active_customers} active of ${snapshot.total_customer_records} records.`,
+        `PRODUCTS: ${snapshot.active_products} active products.`,
+        `ORDERS: ${todayOrders.length} orders recorded today. ${todayRecordedOrderValue.toLocaleString("en-UG")} ${workspace.default_currency} in confirmed, processing or fulfilled order value today.`,
+        todayOrderLines ? `Latest orders today:\\n${todayOrderLines}` : "No orders have been recorded today.",
+        `OPEN ORDERS: ${snapshot.open_orders} draft, confirmed or processing orders in the loaded order records.`,
+        `RECORDED ORDER VALUE: ${Number(snapshot.recorded_sales_value).toLocaleString("en-UG")} ${snapshot.sales_currency} across the loaded confirmed, processing and fulfilled orders. This is order value, not a verified cash balance or bank/mobile-money receipt.`,
+        `INVENTORY ALERTS: ${inventoryReport.summary.out_of_stock} out of stock and ${inventoryReport.summary.below_reorder_level} below reorder level.`,
+        `Products to review:\\n${lowStockSummary}`,
+        inventoryReport.coverage.warnings.length ? `Data coverage: ${inventoryReport.coverage.warnings.join(" ")}` : "Inventory scans completed without reaching configured scan limits.",
+        todayOrdersResult.error ? "Today's order list could not be fully loaded; other workspace figures are shown from records available." : "",
+        snapshot.note,
+        "This is a read-only report. XiAV has not changed stock, created orders, sent messages or moved money."
+      ].filter(Boolean).join("\\n\\n");
+
+      return NextResponse.json({
+        message,
+        actions: [
+          { name: "get_business_snapshot", agent: "Executive Agent", ok: true, summary: "Business data reviewed" },
+          { name: "run_inventory_agent", agent: "Inventory Agent", ok: true, summary: "Read-only stock review completed" }
+        ]
+      });
+    }
+
     // Non-inventory requests continue through the configured AI model.
     // Prefer Groq when configured so the assistant does not depend on Vercel
     // AI Gateway account billing verification. The API key remains server-only.
