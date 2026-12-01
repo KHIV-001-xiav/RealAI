@@ -971,3 +971,28 @@ body {
   .landing-brand img,
   .auth-brand-lockup img { width: min(175px, 100%); }
 }
+
+
+.agent-reply {
+  max-height: 260px;
+  overflow: auto;
+  margin: 12px 0 0;
+  padding: 13px 14px;
+  border: 1px solid rgba(82, 215, 201, .2);
+  border-radius: 10px;
+  color: #d6e9fa;
+  background: rgba(5, 16, 31, .72);
+  font: inherit;
+  font-size: .78rem;
+  line-height: 1.65;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 520px) {
+  .landing-nav { min-height: 76px; gap: 10px; }
+  .landing-nav-actions { flex: 0 0 auto; gap: 12px; }
+  .landing-nav-actions .nav-login { white-space: nowrap; font-size: .8rem; }
+  .landing-nav-actions .button { min-height: 39px; padding: 0 12px; white-space: nowrap; }
+  .landing-brand img { width: min(142px, 100%); }
+}
