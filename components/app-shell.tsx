@@ -31,7 +31,7 @@ export function AppShell({ children, workspaceName = "Your business" }: { childr
   const current = allLinks.find((item) => item.href === pathname);
   const closeMenu = () => setMobileOpen(false);
 
-  if (pathname === "/login" || pathname === "/signup" || pathname === "/onboarding") {
+  if (pathname === "/welcome" || pathname === "/login" || pathname === "/signup" || pathname === "/onboarding") {
     return <>{children}</>;
   }
 
