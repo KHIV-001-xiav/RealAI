@@ -349,8 +349,8 @@ export async function POST(request: NextRequest) {
     // A spoken business overview must work even when no paid AI gateway or
     // provider key is configured. This path uses only authenticated, tenant-scoped
     // database reads and the deterministic read-only Inventory Agent.
-    const businessOverviewIntent = /\b(business|overview|summary|summarize|performance|how am i doing|how is my business|tell me about|business today|today's business)\\b/i.test(latestInstruction)
-      || /\b(how many|number of)\\b.{0,45}\\b(customers|products|orders)\\b/i.test(latestInstruction);
+    const businessOverviewIntent = /\b(business|overview|summary|summarize|performance|how am i doing|how is my business|tell me about|business today|today's business)\b/i.test(latestInstruction)
+      || /\b(how many|number of)\b.{0,45}\b(customers|products|orders)\b/i.test(latestInstruction);
 
     if (businessOverviewIntent) {
       const snapshotResult = await executeTool("get_business_snapshot", {}, { supabase, userId, role, workspace });
