@@ -23,7 +23,7 @@ The mark combines a forward-moving X, an orbital path and a simplified African c
 - `public/xiav-logo.svg` — full primary logo with tagline and Africa expression.
 - `public/xiav-wordmark.svg` — compact horizontal logo for the application.
 - `public/xiav-mark.svg` — app icon / symbol-only mark.
-- `public/xiav-monochrome.svg` — one-colour presentation variant.
+- `public/xiav-monochrome.svg` — one-colour presentation variant.\n- `public/xiav-brand-board.svg` — visual identity board with the mark, app icon, palette, wordmark and brand statement.
 
 ## Usage
 
