@@ -1062,3 +1062,25 @@ body {
     width: min(174px, 100%);
   }
 }
+
+
+.dashboard-brand-lockup {
+  display: flex;
+  width: 100%;
+  min-width: 0;
+  justify-content: flex-start;
+}
+.dashboard-brand-image {
+  display: block;
+  width: min(170px, 100%);
+  height: auto;
+  max-height: 84px;
+  object-fit: contain;
+  object-position: left center;
+}
+@media (max-width: 760px) {
+  .sidebar .dashboard-brand-image {
+    width: min(154px, 100%);
+    max-height: 74px;
+  }
+}
