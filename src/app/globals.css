@@ -996,3 +996,69 @@ body {
   .landing-nav-actions .button { min-height: 39px; padding: 0 12px; white-space: nowrap; }
   .landing-brand img { width: min(142px, 100%); }
 }
+
+
+/* Official XiAV reference artwork: keep the full mark clear at every breakpoint. */
+.landing-nav {
+  gap: 12px;
+}
+.landing-brand {
+  flex: 0 1 174px;
+  min-width: 0;
+}
+.landing-brand img,
+.auth-brand-lockup img {
+  display: block;
+  width: min(174px, 100%);
+  height: auto;
+  max-height: 84px;
+  object-fit: contain;
+}
+.auth-brand-lockup {
+  width: fit-content;
+  max-width: 100%;
+}
+.visual-core img {
+  display: block;
+  width: 82px;
+  height: 82px;
+  object-fit: contain;
+}
+@media (max-width: 520px) {
+  .landing {
+    padding-left: 5%;
+    padding-right: 5%;
+  }
+  .landing-nav {
+    min-height: 82px;
+    gap: 8px;
+  }
+  .landing-brand {
+    flex: 0 0 124px;
+    width: 124px;
+  }
+  .landing-brand img {
+    width: 124px;
+    max-height: 72px;
+  }
+  .landing-nav-actions {
+    flex: 0 0 auto;
+    gap: 9px;
+    white-space: nowrap;
+  }
+  .landing-nav-actions .nav-login {
+    flex: 0 0 auto;
+    white-space: nowrap;
+    font-size: .78rem;
+  }
+  .landing-nav-actions .button {
+    flex: 0 0 auto;
+    min-height: 39px;
+    padding: 0 10px;
+    white-space: nowrap;
+    font-size: .76rem;
+  }
+  .auth-brand-lockup img {
+    width: min(174px, 100%);
+  }
+}
