@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
+import { runBusinessCommand } from "@/app/dashboard/agent-actions";
 
 type SpeechAlternative = { transcript: string };
 type SpeechResult = { [index: number]: SpeechAlternative; isFinal: boolean };
@@ -62,6 +63,8 @@ export function CommandCentre() {
   const [command, setCommand] = useState("");
   const [listening, setListening] = useState(false);
   const [notice, setNotice] = useState("");
+  const [reply, setReply] = useState("");
+  const [running, setRunning] = useState(false);
 
   function startListening() {
     if (typeof window === "undefined") return;
@@ -112,13 +115,21 @@ export function CommandCentre() {
     }
   }
 
-  function reviewCommand(event: FormEvent<HTMLFormElement>) {
+  async function reviewCommand(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!command.trim()) return;
-
-    setNotice(
-      "Request captured in this session. XiAV's AI execution service is not connected yet, so no business records were changed.",
-    );
+    if (!command.trim() || running) return;
+    setRunning(true);
+    setReply("");
+    setNotice("XiAV is checking your business workspace…");
+    try {
+      const result = await runBusinessCommand(command);
+      setReply(result.message);
+      setNotice(result.ok ? "Request completed." : "I couldn't complete that request.");
+    } catch {
+      setNotice("Something went wrong while processing that request. Please try again.");
+    } finally {
+      setRunning(false);
+    }
   }
 
   return (
@@ -131,7 +142,7 @@ export function CommandCentre() {
             Specialist agents for the work that keeps your business moving.
           </p>
         </div>
-        <span className="agent-count">5 agents planned</span>
+        <span className="agent-count">5 specialist roles</span>
       </div>
 
       <div className="agent-grid">
@@ -141,7 +152,7 @@ export function CommandCentre() {
               <span className="agent-symbol" aria-hidden="true">
                 {agent.symbol}
               </span>
-              <span className="agent-status">Setup next</span>
+              <span className="agent-status">{agent.name === "Inventory agent" || agent.name === "Operations agent" ? "Read-only active" : "In development"}</span>
             </div>
             <h3>{agent.name}</h3>
             <p>{agent.description}</p>
@@ -157,10 +168,10 @@ export function CommandCentre() {
       <div className="agent-readiness-note">
         <span className="readiness-indicator" />
         <div>
-          <strong>Agent execution is the next connection</strong>
+          <strong>XiAV can now read your live business records</strong>
           <p>
-            These roles are visible so you can see the XiAV workforce we are
-            building. They are not yet connected to live business actions.
+            Inventory, customer, order and business-summary requests are connected
+            to your signed-in workspace. Changes to records are not enabled yet.
           </p>
         </div>
       </div>
@@ -170,8 +181,7 @@ export function CommandCentre() {
           <p className="eyebrow">VOICE-FIRST CONTROL</p>
           <h2 id="voice-panel-title">Talk to XiAV</h2>
           <p className="muted">
-            Speak naturally or type a request. Your words will appear here for
-            review.
+            Speak naturally or type a request. XiAV will check your authorised business records and report back.
           </p>
         </div>
 
@@ -185,6 +195,7 @@ export function CommandCentre() {
             onChange={(event) => setCommand(event.target.value)}
             placeholder="e.g. Check which products are running low…"
             maxLength={1000}
+            disabled={running}
           />
           <button
             className={listening ? "mic-button mic-button-active" : "mic-button"}
@@ -198,13 +209,14 @@ export function CommandCentre() {
               <path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3.5M8.5 21.5h7" />
             </svg>
           </button>
-          <button className="button button-primary command-review-button" type="submit" disabled={!command.trim()}>
-            Review request
+          <button className="button button-primary command-review-button" type="submit" disabled={!command.trim() || running}>
+            {running ? "Working…" : "Run request"}
           </button>
         </form>
         <p className="voice-status" aria-live="polite">
           {notice || (listening ? "Listening…" : "Tap the microphone to speak.")}
         </p>
+        {reply && <pre className="agent-reply" role="status">{reply}</pre>}
         <p className="voice-permission-hint">
           Your browser may ask for microphone permission the first time.
         </p>
