@@ -9,6 +9,10 @@ export const metadata: Metadata = {
   description:
     "The AI-powered business operating system built to help African businesses run and grow.",
   applicationName: "XiAV",
+  icons: {
+    icon: [{ url: "/xiav-mark.svg", type: "image/svg+xml" }],
+    apple: "/xiav-mark.svg",
+  },
 };
 
 export default function RootLayout({
