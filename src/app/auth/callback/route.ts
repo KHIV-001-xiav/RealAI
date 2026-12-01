@@ -1,17 +1,21 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 
-function safeNextPath(value: string | null): string {
-  if (!value || !value.startsWith("/") || value.startsWith("//")) {
+function safeNextPath(value: string | null, origin: string): string {
+  if (!value) return "/dashboard";
+
+  try {
+    const target = new URL(value, origin);
+    if (target.origin !== origin) return "/dashboard";
+    return target.pathname + target.search + target.hash;
+  } catch {
     return "/dashboard";
   }
-
-  return value;
 }
 
 export async function GET(request: NextRequest) {
   const code = request.nextUrl.searchParams.get("code");
-  const nextPath = safeNextPath(request.nextUrl.searchParams.get("next"));
+  const nextPath = safeNextPath(request.nextUrl.searchParams.get("next"), request.nextUrl.origin);
 
   if (!code) {
     return NextResponse.redirect(new URL("/login?error=confirmation", request.url));
