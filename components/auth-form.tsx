@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
 import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
@@ -102,8 +103,14 @@ export function AuthForm({ mode }: AuthFormProps) {
     <main className="auth-page">
       <section className="auth-card" aria-labelledby="auth-title">
         <Link className="auth-brand" href="/" aria-label="XiAV home">
-          <span className="auth-brand-mark">X</span>
-          <span>XiAV<span className="auth-brand-period">.</span></span>
+          <Image
+            src="/xiav-wordmark-dark.svg"
+            alt="XiAV — Intelligence, Innovation, Impact"
+            width={205}
+            height={56}
+            priority
+            unoptimized
+          />
         </Link>
 
         <p className="auth-eyebrow">{isSignup ? "START YOUR WORKSPACE" : "WELCOME BACK"}</p>
