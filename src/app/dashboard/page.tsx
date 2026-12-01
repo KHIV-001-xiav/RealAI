@@ -1,3 +1,4 @@
+import Image from "next/image";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
@@ -30,7 +31,7 @@ export default async function DashboardPage({ searchParams }: DashboardProps) {
     return (
       <main className="setup-page">
         <div className="setup-card">
-          <span className="brand-mark">X</span>
+          <Image src="/xiav-mark.svg" alt="" width={42} height={42} unoptimized />
           <p className="eyebrow">XIAV SETUP</p>
           <h1>Connect your Supabase project</h1>
           <p>
@@ -93,7 +94,7 @@ export default async function DashboardPage({ searchParams }: DashboardProps) {
     <main className="dashboard-layout">
       <aside className="sidebar">
         <Link className="brand-lockup" href="/">
-          <span className="brand-mark">X</span>
+          <Image src="/xiav-mark.svg" alt="" width={42} height={42} unoptimized />
           <span>XiAV</span>
         </Link>
 
@@ -189,7 +190,7 @@ export default async function DashboardPage({ searchParams }: DashboardProps) {
               {organizations.map((organization) => (
                 <article className="workspace-card" key={organization.id}>
                   <div className="workspace-card-top">
-                    <span className="workspace-icon">X</span>
+                    <span className="workspace-icon"><Image src="/xiav-mark.svg" alt="" width={34} height={34} unoptimized /></span>
                     <span className="role-chip">
                       {roleByOrganization.get(organization.id) || "member"}
                     </span>
