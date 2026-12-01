@@ -93,9 +93,16 @@ export default async function DashboardPage({ searchParams }: DashboardProps) {
   return (
     <main className="dashboard-layout">
       <aside className="sidebar">
-        <Link className="brand-lockup" href="/">
-          <Image src="/xiav-app-icon.webp" alt="" width={42} height={42} unoptimized />
-          <span>XiAV</span>
+        <Link className="brand-lockup dashboard-brand-lockup" href="/" aria-label="XiAV home">
+          <Image
+            src="/xiav-primary-logo.webp"
+            alt="XiAV — Intelligence, Innovation, Impact. Africa and beyond."
+            width={164}
+            height={78}
+            priority
+            unoptimized
+            className="dashboard-brand-image"
+          />
         </Link>
 
         <div className="sidebar-label">WORKSPACE</div>
