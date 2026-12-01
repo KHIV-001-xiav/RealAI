@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1300 460" fill="none" role="img" aria-labelledby="title">
+<title id="title">XiAV monochrome logo</title>
+<g transform="translate(28 48)" fill="#FFFFFF">
+<path d="M20 30H118L352 342H254L20 30Z"/><path d="M352 30H254L20 342H118L352 30Z"/>
+<path d="M183 48L205 59L218 81L214 101L233 119L228 142L246 161L237 183L242 206L226 231L213 257L194 282L174 260L164 236L144 214L138 185L121 160L127 135L117 111L135 91L140 65L163 53Z"/>
+<path d="M206 254L225 279L221 312L205 333L193 307L198 276Z"/>
+<path d="M2 223C59 94 188 21 310 35C382 44 407 82 377 125C352 161 304 190 260 207" stroke="#FFFFFF" stroke-width="19" stroke-linecap="round"/>
+<path d="M367 248C286 344 119 371 16 299" stroke="#FFFFFF" stroke-width="12" stroke-linecap="round"/>
+</g>
+<text x="470" y="245" fill="#FFFFFF" font-family="Arial,Helvetica,sans-serif" font-size="210" font-weight="800" letter-spacing="-17">XiAV</text>
+<text x="480" y="326" fill="#FFFFFF" font-family="Arial,Helvetica,sans-serif" font-size="27" font-weight="600" letter-spacing="7">INTELLIGENCE • INNOVATION • IMPACT</text>
+<text x="480" y="379" fill="#FFFFFF" font-family="Arial,Helvetica,sans-serif" font-size="24" font-weight="700" letter-spacing="10">AFRICA | AND BEYOND</text>
+</svg>

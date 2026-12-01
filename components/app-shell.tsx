@@ -31,7 +31,7 @@ export function AppShell({ children, workspaceName = "Your business" }: { childr
   const current = allLinks.find((item) => item.href === pathname);
   const closeMenu = () => setMobileOpen(false);
 
-  if (pathname === "/login" || pathname === "/signup" || pathname === "/onboarding") {
+  if (pathname === "/welcome" || pathname === "/login" || pathname === "/signup" || pathname === "/onboarding") {
     return <>{children}</>;
   }
 
@@ -50,12 +50,21 @@ export function AppShell({ children, workspaceName = "Your business" }: { childr
       {mobileOpen && <button className="mobile-scrim" aria-label="Close navigation" onClick={closeMenu} />}
       <aside className={`sidebar ${mobileOpen ? "sidebar--open" : ""}`}>
         <Link className="brand-lockup" href="/" onClick={closeMenu} aria-label="XiAV home">
-          <span className="brand-mark"><Image src="/xiav-mark.svg" alt="" width={38} height={38} priority unoptimized /></span>
-          <span className="brand-word">XiAV<span className="brand-period">.</span><small>BUSINESS OPERATING SYSTEM</small></span>
+          <Image
+            src="/xiav-wordmark.svg"
+            alt="XiAV — Intelligence, Innovation, Impact"
+            width={168}
+            height={46}
+            priority
+            unoptimized
+            className="brand-wordmark-image"
+          />
         </Link>
 
         <div className="workspace-switcher">
-          <span className="workspace-avatar">X</span>
+          <span className="workspace-avatar">
+            <Image src="/xiav-mark.svg" alt="" width={32} height={32} unoptimized />
+          </span>
           <span className="workspace-copy"><strong>{workspaceName}</strong><small>Secure workspace</small></span>
           <Icon name="chevrons-up-down" size={15} />
         </div>
