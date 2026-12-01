@@ -438,6 +438,110 @@ export async function POST(request: NextRequest) {
       });
     }
 
+    // Basic operations lists are also deterministic and tenant-scoped. They
+    // remain usable before the owner connects an external language-model key.
+    const orderListIntent = /\b(show|list|check|get|what are|my|latest|recent|today'?s)\b.{0,45}\borders?\b/i.test(latestInstruction)
+      || /^\s*orders?\s*$/i.test(latestInstruction);
+    if (orderListIntent) {
+      const now = new Date();
+      const dateParts = new Intl.DateTimeFormat("en-CA", {
+        timeZone: "Africa/Kampala", year: "numeric", month: "2-digit", day: "2-digit"
+      }).formatToParts(now);
+      const year = dateParts.find((part) => part.type === "year")?.value ?? "unknown";
+      const month = dateParts.find((part) => part.type === "month")?.value ?? "01";
+      const day = dateParts.find((part) => part.type === "day")?.value ?? "01";
+      const todayStart = new Date(`${year}-${month}-${day}T00:00:00+03:00`).toISOString();
+      const todayOnly = /\b(today|today's|todays)\b/i.test(latestInstruction);
+      let query = supabase
+        .from("orders")
+        .select("order_number,status,total_amount,currency,created_at")
+        .eq("organization_id", workspace.id)
+        .order("created_at", { ascending: false })
+        .limit(15);
+      if (todayOnly) query = query.gte("created_at", todayStart);
+      const { data, error } = await query;
+      if (error) return NextResponse.json({ error: "XiAV could not load the orders for this workspace." }, { status: 503 });
+      const orders = data ?? [];
+      const lines = orders.map((order) =>
+        `• ${order.order_number} — ${order.status} — ${Number(order.total_amount).toLocaleString("en-UG")} ${order.currency}`
+      ).join("\n");
+      const reportValue = orders
+        .filter((order) => ["confirmed", "processing", "fulfilled"].includes(order.status))
+        .reduce((sum, order) => sum + Number(order.total_amount), 0);
+      const dateLabel = new Intl.DateTimeFormat("en-UG", { dateStyle: "medium", timeZone: "Africa/Kampala" }).format(now);
+      return NextResponse.json({
+        message: [
+          todayOnly ? `Orders recorded today (${dateLabel}, Uganda time): ${orders.length}.` : `Latest orders in ${workspace.name}: ${orders.length} shown (up to 15).`,
+          lines || (todayOnly ? "No orders have been recorded today." : "No orders have been recorded in this workspace yet."),
+          `Confirmed, processing or fulfilled order value in this list: ${reportValue.toLocaleString("en-UG")} ${workspace.default_currency}. This is order value, not verified cash received.`,
+          "This is a read-only view. No orders were created or changed."
+        ].join("\n\n"),
+        actions: [{ name: "list_orders", agent: "Executive Agent", ok: true, summary: "Orders loaded" }]
+      });
+    }
+
+    const productListIntent = /\b(show|list|check|get|find|search|my)\b.{0,45}\b(products|product catalogue|product catalog)\b/i.test(latestInstruction)
+      || /^\s*(products|catalogue|catalog)\s*$/i.test(latestInstruction);
+    if (productListIntent) {
+      const { data: products, error: productsError } = await supabase
+        .from("products")
+        .select("id,name,sku,category,unit,selling_price,reorder_level,is_active")
+        .eq("organization_id", workspace.id)
+        .eq("is_active", true)
+        .order("name", { ascending: true })
+        .limit(500);
+      if (productsError) return NextResponse.json({ error: "XiAV could not load the product catalogue." }, { status: 503 });
+      const ids = (products ?? []).map((product) => product.id);
+      const { data: movements, error: movementsError } = ids.length
+        ? await supabase.from("stock_movements")
+            .select("product_id,quantity_delta")
+            .eq("organization_id", workspace.id)
+            .in("product_id", ids)
+            .limit(10000)
+        : { data: [], error: null };
+      if (movementsError) return NextResponse.json({ error: "Products loaded, but stock balances could not be calculated." }, { status: 503 });
+      const stockByProduct = new Map<string, number>();
+      for (const movement of movements ?? []) {
+        stockByProduct.set(movement.product_id, (stockByProduct.get(movement.product_id) ?? 0) + Number(movement.quantity_delta));
+      }
+      const lines = (products ?? []).slice(0, 20).map((product) => {
+        const stock = stockByProduct.get(product.id) ?? 0;
+        return `• ${product.name} (${product.sku}) — ${stock} ${product.unit} on hand; reorder at ${Number(product.reorder_level)}; selling price ${Number(product.selling_price).toLocaleString("en-UG")} ${workspace.default_currency}.`;
+      }).join("\n");
+      return NextResponse.json({
+        message: [
+          `Active products in ${workspace.name}: ${products?.length ?? 0}.`,
+          lines || "No active products have been added yet.",
+          (products?.length ?? 0) > 20 ? "Showing the first 20 products. Open Inventory to view the full catalogue." : "These balances are calculated from the stock movement ledger.",
+          "This is a read-only view. No product or stock records were changed."
+        ].join("\n\n"),
+        actions: [{ name: "list_products", agent: "Inventory Agent", ok: true, summary: "Product catalogue loaded" }]
+      });
+    }
+
+    const customerListIntent = /\b(show|list|check|get|find|search|my)\b.{0,45}\b(customers|customer directory)\b/i.test(latestInstruction)
+      || /^\s*customers\s*$/i.test(latestInstruction);
+    if (customerListIntent) {
+      const { data, error } = await supabase
+        .from("customers")
+        .select("name,business_name,phone,email,is_active,created_at")
+        .eq("organization_id", workspace.id)
+        .order("created_at", { ascending: false })
+        .limit(20);
+      if (error) return NextResponse.json({ error: "XiAV could not load the customer directory." }, { status: 503 });
+      const lines = (data ?? []).map((customer) =>
+        `• ${customer.name}${customer.business_name ? ` — ${customer.business_name}` : ""}${customer.phone ? ` — ${customer.phone}` : ""} — ${customer.is_active ? "active" : "inactive"}`
+      ).join("\n");
+      return NextResponse.json({
+        message: [
+          `Customer records in ${workspace.name}: ${data?.length ?? 0} shown (up to 20).`,
+          lines || "No customers have been added yet.",
+          "This is a read-only view of the private workspace directory."
+        ].join("\n\n"),
+        actions: [{ name: "list_customers", agent: "Executive Agent", ok: true, summary: "Customer directory loaded" }]
+      });
+    }
+
     // Non-inventory requests continue through the configured AI model.
     // Prefer Groq when configured so the assistant does not depend on Vercel
     // AI Gateway account billing verification. The API key remains server-only.
