@@ -1,0 +1,48 @@
+import Link from "next/link";
+import { AuthForm } from "@/components/auth-form";
+import { isSupabaseConfigured } from "@/lib/supabase/env";
+
+export default function LoginPage() {
+  const configured = isSupabaseConfigured();
+
+  return (
+    <main className="auth-layout">
+      <section className="auth-aside">
+        <Link className="brand-lockup" href="/">
+          <span className="brand-mark">X</span>
+          <span>XiAV</span>
+        </Link>
+        <div className="auth-aside-copy">
+          <span className="eyebrow">THE BUSINESS OPERATING SYSTEM</span>
+          <h1>Run your business. Leave the busywork to your AI team.</h1>
+          <p>
+            One place for your customers, inventory, orders and the intelligent
+            tools that help you move forward.
+          </p>
+        </div>
+        <span className="aside-footnote">Built for ambitious African businesses.</span>
+      </section>
+
+      <section className="auth-main">
+        <div className="auth-card">
+          <span className="eyebrow">WELCOME BACK</span>
+          <h2>Sign in to XiAV</h2>
+          <p className="muted">Your business workspace is waiting.</p>
+
+          {configured ? (
+            <AuthForm mode="login" />
+          ) : (
+            <div className="setup-notice" role="status">
+              <strong>One setup step remains</strong>
+              <p>
+                Add the Supabase project URL and publishable key from
+                <code> .env.local</code>. Follow the setup guide in
+                <code> docs/DEVELOPMENT.md</code>.
+              </p>
+            </div>
+          )}
+        </div>
+      </section>
+    </main>
+  );
+}
