@@ -1,44 +1,65 @@
-# RealAI — AI Operating System for African Businesses
+# XiAV — The operating system for African business
 
-RealAI is an AI-powered operating system designed to help African businesses run, coordinate, and grow their operations from one workspace.
+XiAV is the product and platform being built. This codebase lives in the GitHub repository named **RealAI**; the repository name is intentionally unchanged.
 
-The long-term vision is a modular system of AI workers that can assist with sales, customer support, inventory, finance, procurement, and business intelligence. The first version will focus on a small, useful workflow rather than trying to automate an entire company at once.
+XiAV is an intelligent operating system that connects business information, people, workflows, and specialised AI workers in one practical workspace.
 
-## Product direction
+## First product: Business Command Centre
 
-**Initial users:** small and growing African businesses that manage customers, orders, stock, and payments across disconnected tools and conversations.
-
-**Initial product:** a business command centre that brings together:
-- A clear view of daily business activity.
-- Customer and order records.
-- Basic inventory visibility.
-- An AI assistant grounded in the business's own information.
+Start with a focused workspace for businesses selling physical goods:
+- Daily operating dashboard.
+- Customer and product records (customer create/list and product catalogue create/list code are scaffolded; database validation is pending).
+- Inventory movement history and ledger-derived stock balances (runtime validation pending).
+- Draft order creation, detailed line-item review, and a database-enforced fulfilment status sequence (runtime validation pending).
+- Read-only AI assistance grounded in authorised business data.
 - Human approval before consequential actions.
 
-## Development principles
+## Long-term operating system
 
-1. Solve one painful workflow well before expanding.
-2. Keep business data private and isolated between organisations.
-3. Require human approval for payments, external messages, and other consequential actions.
-4. Never expose API keys or secrets in browser code or source control.
-5. Build modularly, test important behaviour, and document decisions.
-6. Design for unreliable connectivity, affordable devices, and practical African business workflows.
+The platform is designed to grow into coordinated Sales, Marketing, Finance, Inventory, Procurement, Customer Support, Analytics, and Executive AI workers; a structured buyer-supplier trade engine; mobile-money and banking reconciliation; local-language assistance; and lightweight experiences for affordable devices and unreliable connectivity.
 
-## Planned first milestones
+## Current status
 
-1. Product definition and architecture.
-2. Application shell and responsive dashboard.
-3. Authentication and organisation workspaces.
-4. Customers, products, inventory, and orders.
-5. AI assistant with business context and safe tool permissions.
-6. Integrations and deployment.
+Foundation stage. The default dashboard is a labelled sample-data preview. Supabase authentication and workspace onboarding are scaffolded, but the connected development project is currently inactive and the database schema remains unapplied. No live AI, WhatsApp, mobile-money, or production business connection is active. Do not enter real business data into the sample preview.
+
+## Technology
+
+- Next.js App Router, React, and TypeScript.
+- Modular monolith first; split services only when justified.
+- Supabase Auth and PostgreSQL, with cookie-based server-side sessions.
+- First-organisation onboarding with an atomic owner-membership function (requires applying the reviewed schema draft).
+- PostgreSQL Row Level Security for organisation-level data isolation.
+- Server-side AI provider adapter with allowlisted tools.
+- Responsive, lightweight web application with a path to an installable PWA.
+
+## Run locally
+
+Requirements: Node.js 22+ and npm.
+
+1. Run `npm install`.
+2. Run `npm run dev`.
+3. Open `http://localhost:3000`.
+
+Checks: `npm run lint`, `npm run typecheck`, and `npm run build`.
+
+The initial UI works without environment variables because it uses sample data. To enable sign-in, configure the Supabase project URL and publishable key from `.env.example` in your local environment or hosting provider. The linked development project must be active before authentication can be tested. Never expose a Supabase secret key through a `NEXT_PUBLIC_` variable.
 
 ## Repository map
 
-- `docs/PRODUCT_VISION.md` — target users, problem, first use case, and scope.
-- `docs/ARCHITECTURE.md` — proposed technical structure and security boundaries.
-- `docs/ROADMAP.md` — phased implementation plan.
+- `src/app` — routes and global styles.
+- `src/components` — shared interface components.
+- `src/lib` — product module definitions, sample data, and organisation-scoped workspace lookup.
+- `src/app/customers` — authenticated customer directory (runtime validation pending).
+- `src/app/products` — authenticated product catalogue (runtime validation pending).
+- `src/app/inventory` — authenticated stock overview, movement entry, and recent ledger (runtime validation pending).
+- `src/app/orders` — authenticated order list, order detail, and controlled fulfilment status actions (runtime validation pending).
+- `supabase/schema.sql` — reviewed schema draft; not yet applied to a project.
+- `docs/PRODUCT_VISION.md` — users, purpose, and first wedge.
+- `docs/ARCHITECTURE.md` — platform design and trust boundaries.
+- `docs/ROADMAP.md` — staged delivery plan.
+- `docs/AI_WORKERS.md` — worker roles and permissions.
+- `docs/TRADE_ENGINE.md` — longer-term trade workflow.
+- `docs/AFRICA_PLATFORM_STRATEGY.md` — access, localisation, and expansion.
+- `docs/SECURITY_MODEL.md` — security requirements and release gates.
 
-## Status
-
-Early foundation. No production business data or live integrations are connected yet.
+Build in small verifiable stages. Do not connect real business data until authentication, authorisation, tenant isolation, and audit behaviour have been tested.

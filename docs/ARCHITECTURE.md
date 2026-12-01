@@ -1,75 +1,69 @@
-# RealAI Initial Architecture
+# XiAV Platform Architecture
 
-## 1. Architecture approach
+## Approach
+Start as a modular monolith: one deployable application with separated business domains. This is easier to build, test, and operate at the beginning. Extract services only when workload, reliability, or team boundaries justify it.
 
-Begin with a modular monolith: one deployable application with clearly separated domain modules. This is easier to build, test, and operate at the beginning than a network of microservices. Modules can be separated later if real scale or team boundaries justify it.
+## Initial stack
+- Next.js App Router, React, and TypeScript.
+- Responsive server-rendered interface.
+- Supabase Auth and PostgreSQL.
+- `@supabase/ssr` cookie-based sessions for Next.js server rendering, with JWT claim verification in the request proxy.
+- PostgreSQL Row Level Security (RLS), server-side membership checks, and explicit role permissions.
+- Schema validation at external input boundaries.
+- Provider-independent server-side AI adapter with allowlisted domain tools.
+- Unit, integration, permission, and end-to-end tests as layers are introduced.
 
-## 2. Proposed stack
+## Domain modules
+- **identity:** users, sessions, membership, roles.
+- **workspaces:** business profiles, currency, timezone, and tenant boundaries.
+- **customers:** records and contact history.
+- **catalog:** products, units, categories, and prices.
+- **inventory:** immutable stock movements and reorder thresholds.
+- **orders:** lifecycle, line items, and fulfilment.
+- **procurement:** purchase requests, supplier records, quotes, replenishment.
+- **finance:** payment records, reconciliation, and summaries; not banking.
+- **communications:** approved messaging channels and history.
+- **assistant:** conversations, retrieval, model routing, and explanations.
+- **workers:** agent definitions, tasks, state, and tool permissions.
+- **orchestration:** workflow state, retries, human hand-offs, idempotency.
+- **approvals:** human review of consequential actions.
+- **trade:** buyer requests, offers, fulfilment, evidence, disputes.
+- **integrations:** messaging, mobile money, banks, POS, logistics.
+- **audit:** security-sensitive and business-critical activity history.
 
-- **Web application:** Next.js with TypeScript and the App Router.
-- **UI:** React and Tailwind CSS; accessible, responsive components.
-- **Database and authentication:** Supabase (PostgreSQL and Supabase Auth).
-- **AI layer:** server-side provider adapter so model providers can be changed without rewriting business logic.
-- **Validation:** schema validation at all external input boundaries.
-- **Testing:** unit tests for domain logic and integration tests for data access and permissions.
-- **Hosting:** choose deployment platform after the application skeleton is verified.
+## Authentication boundary
 
-Exact dependency versions and deployment choices will be confirmed when the app scaffold is created.
+Use separate browser and request-scoped server clients. Store SSR session tokens in cookies through `@supabase/ssr`; refresh them in `src/proxy.ts`. Use `auth.getClaims()` to validate JWT claims in server request handling. Never treat a browser-provided session object or user-editable metadata as authorisation.
 
-## 3. Logical modules
+## Data boundaries
+Every business-owned record must carry an organisation identifier or be reachable only through a record that carries one. Resolve the active organisation from verified membership; never trust an organisation ID supplied by the browser alone. Enforce RLS and repeat membership and role checks in server actions and route handlers. Test cross-tenant access explicitly.
 
-- `identity`: users, sessions, organisation membership, roles.
-- `workspaces`: business profiles and tenant boundaries.
-- `customers`: customer records and contact details.
-- `catalog`: products and units.
-- `inventory`: stock levels and immutable stock movements.
-- `orders`: order lifecycle and line items.
-- `assistant`: AI conversations, context retrieval, tool permissions.
-- `approvals`: human review of proposed consequential actions.
-- `audit`: security-sensitive and business-critical activity history.
+Use integer minor units or exact decimals for money, never floating-point arithmetic. Store quantities with explicit units and appropriate precision.
 
-## 4. Data isolation and security
+## AI execution flow
+1. Authenticate the user and resolve organisation membership.
+2. Load only authorised records.
+3. Retrieve minimum necessary context.
+4. Call a server-side model adapter.
+5. Validate tool calls against an allowlist, schema, organisation scope, and role.
+6. Return read-only answers with source references where possible.
+7. Put consequential proposals in an approval queue.
+8. Execute approved work through normal domain services and idempotency checks.
+9. Record approval, execution, and relevant audit events.
+10. Handle timeouts and retries without duplicating orders, messages, or payments.
 
-- Every business-owned record must be associated with an organisation/workspace.
-- Enforce organisation membership on the server and, where applicable, with PostgreSQL Row Level Security (RLS).
-- Never trust an organisation ID supplied by the browser without checking membership.
-- Keep Supabase service-role keys and AI provider keys on the server only.
-- Validate and authorise every write operation.
-- Use least-privilege roles and deny access by default.
-- Record important changes in an audit trail.
-- Do not log passwords, access tokens, or unnecessary personal data.
-- Do not allow the AI model to execute arbitrary SQL or unrestricted code.
+The model is never the authority for permissions. The application is.
 
-## 5. AI execution model
+## Trade and retrieval
+A trade is a stateful workflow with participants, specifications, offers, approvals, fulfilment evidence, and settlement status—not just a conversation. Retrieval must apply organisation and role filters before content reaches a model. Prompt instructions alone are not access control.
 
-The assistant should follow a controlled flow:
+## Reliability and affordability
+Keep screens light, avoid unnecessary model calls, make network status visible, and add offline sync only with conflict handling. Use provider routing and usage budgets to control model costs. Keep integration adapters replaceable.
 
-1. Authenticate the user.
-2. Resolve the active workspace from verified membership.
-3. Retrieve only data that user is allowed to access.
-4. Send the minimum necessary context to the configured AI provider.
-5. Validate any proposed tool call against a server-side allowlist and role permissions.
-6. Require explicit human approval for consequential actions.
-7. Execute the approved action through normal domain services.
-8. Record the result in the audit log.
+## Secrets and deployment
+Keep secrets in server-side environment variables or a managed secret store. Never put service-role keys or AI credentials in browser bundles or source control. Use separate development, test, and production environments. Do not connect live business records until RLS, authorisation, audit, backup, and restore procedures are verified.
 
-The model is not the authority for permissions. The application is.
 
-## 6. Initial database concepts
+## Workspace provisioning
 
-The first schema is expected to include:
-- `profiles`
-- `organisations`
-- `organisation_members`
-- `customers`
-- `products`
-- `stock_movements`
-- `orders`
-- `order_items`
-- `audit_events`
-
-Schema changes must include appropriate foreign keys, indexes, constraints, and RLS policies. Financial amounts should use integer minor units or an exact decimal representation, never floating-point arithmetic.
-
-## 7. Delivery sequence
-
-Build and verify the application shell first, then authentication and tenant isolation, then the core business records, and only then AI retrieval and controlled actions. Do not connect real customer data until access controls have been tested.
+A new business workspace is provisioned through the single `create_organisation_with_owner` database function. It runs as SECURITY INVOKER, uses the authenticated JWT subject, and inserts the organisation and initial active owner membership in one transaction. The function is executable only by the authenticated role; underlying RLS policies remain in force. Do not replace it with a service-role client or accept an owner ID from a browser form.
