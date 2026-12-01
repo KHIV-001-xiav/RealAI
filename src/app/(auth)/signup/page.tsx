@@ -1,3 +1,4 @@
+import Image from "next/image";
 import Link from "next/link";
 import { AuthForm } from "@/components/auth-form";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
@@ -8,9 +9,8 @@ export default function SignupPage() {
   return (
     <main className="auth-layout">
       <section className="auth-aside">
-        <Link className="brand-lockup" href="/">
-          <span className="brand-mark">X</span>
-          <span>XiAV</span>
+        <Link className="brand-lockup auth-brand-lockup" href="/" aria-label="XiAV home">
+          <Image src="/xiav-wordmark.svg" alt="XiAV — Intelligence, Innovation, Impact" width={205} height={56} priority unoptimized />
         </Link>
         <div className="auth-aside-copy">
           <span className="eyebrow">BUILD WITH CLARITY</span>
@@ -20,7 +20,7 @@ export default function SignupPage() {
             work and help your team take action—with your approval.
           </p>
         </div>
-        <span className="aside-footnote">A smarter operating layer for business.</span>
+        <span className="aside-footnote">INTELLIGENCE • INNOVATION • IMPACT<br />AFRICA | AND BEYOND</span>
       </section>
 
       <section className="auth-main">
