@@ -812,3 +812,69 @@ svg { display: block; flex: 0 0 auto; }
   padding: 8px 10px; color: #52759c; background: #f5f9ff;
   border: 1px solid #e4eef9; border-radius: 999px; font-size: 9px; font-weight: 700;
 }
+
+
+/* XiAV identity refresh — vector wordmark and mobile-safe command layout */
+.brand-wordmark-image {
+  display: block;
+  width: 168px;
+  max-width: 100%;
+  height: 46px;
+  object-fit: contain;
+  object-position: left center;
+}
+
+@media (max-width: 760px) {
+  .sidebar {
+    min-width: 0;
+  }
+  .brand-lockup {
+    min-width: 0;
+    max-width: 100%;
+  }
+  .brand-wordmark-image {
+    width: 154px;
+    height: 43px;
+  }
+  .main-content {
+    min-width: 0;
+    padding: 22px 16px calc(30px + env(safe-area-inset-bottom));
+  }
+  .welcome-row,
+  .page-heading-row {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .metrics-grid {
+    grid-template-columns: repeat(2,minmax(0,1fr));
+  }
+  .dashboard-grid,
+  .bottom-grid {
+    grid-template-columns: minmax(0,1fr);
+  }
+  .app-footer {
+    flex-wrap: wrap;
+    padding: 14px 16px calc(18px + env(safe-area-inset-bottom));
+  }
+}
+
+@media (max-width: 420px) {
+  .metrics-grid {
+    gap: 8px;
+  }
+  .metric-card {
+    padding: 12px;
+  }
+  .metric-value {
+    font-size: 22px;
+    overflow-wrap: anywhere;
+  }
+  .topbar {
+    gap: 8px;
+    padding: 0 12px;
+  }
+  .topbar-right {
+    gap: 7px;
+  }
+}
