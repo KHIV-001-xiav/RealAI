@@ -890,3 +890,13 @@ svg { display: block; flex: 0 0 auto; }
   width: min(205px, 100%);
   height: auto;
 }
+
+
+/* XiAV workspace symbol sizing */
+.workspace-avatar img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  object-fit: cover;
+}
