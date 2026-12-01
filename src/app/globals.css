@@ -949,3 +949,25 @@ body {
     text-overflow: ellipsis;
   }
 }
+
+/* Unified XiAV logo treatment across public, auth and signed-in screens */
+.landing-brand,
+.auth-brand-lockup { min-width: 0; }
+.landing-brand img,
+.auth-brand-lockup img {
+  display: block;
+  width: min(205px, 100%);
+  height: auto;
+}
+.visual-core img {
+  display: block;
+  width: 82px;
+  height: 82px;
+  object-fit: contain;
+  transform: rotate(8deg);
+}
+@media (max-width: 520px) {
+  .landing { padding-left: 5%; padding-right: 5%; }
+  .landing-brand img,
+  .auth-brand-lockup img { width: min(175px, 100%); }
+}
