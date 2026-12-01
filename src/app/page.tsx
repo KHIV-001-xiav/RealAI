@@ -1,12 +1,12 @@
+import Image from "next/image";
 import Link from "next/link";
 
 export default function HomePage() {
   return (
     <main className="landing">
       <nav className="landing-nav">
-        <Link className="brand-lockup" href="/">
-          <span className="brand-mark">X</span>
-          <span>XiAV</span>
+        <Link className="brand-lockup landing-brand" href="/" aria-label="XiAV home">
+          <Image src="/xiav-wordmark.svg" alt="XiAV — Intelligence, Innovation, Impact" width={205} height={56} priority unoptimized />
         </Link>
         <div className="landing-nav-actions">
           <Link className="nav-login" href="/login">Sign in</Link>
@@ -50,9 +50,9 @@ export default function HomePage() {
           <div className="orbit orbit-one" />
           <div className="orbit orbit-two" />
           <div className="visual-core">
-            <span className="core-diamond">◆</span>
+            <Image src="/xiav-mark.svg" alt="" width={82} height={82} unoptimized />
             <strong>XiAV</strong>
-            <small>BUSINESS INTELLIGENCE</small>
+            <small>INTELLIGENCE • INNOVATION • IMPACT</small>
           </div>
           <div className="floating-card float-card-one">
             <span className="float-icon">▦</span>
@@ -75,7 +75,7 @@ export default function HomePage() {
       <section className="landing-bottom">
         <div>
           <span className="eyebrow">BUILT FOR THE WAY BUSINESS WORKS</span>
-          <p>One connected foundation for the people building Africa's next generation of businesses.</p>
+          <p>Smart technology. A stronger Africa. One connected foundation for the people building Africa's next generation of businesses.</p>
         </div>
         <span className="landing-version">FOUNDATION RELEASE · 0.1</span>
       </section>
