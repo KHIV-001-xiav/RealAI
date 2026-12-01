@@ -1,0 +1,131 @@
+"use server";
+
+import { createClient } from "@/lib/supabase/server";
+import { isSupabaseConfigured } from "@/lib/supabase/env";
+
+export type AgentReply = { ok: boolean; message: string };
+
+function formatAmount(value: number): string {
+  return new Intl.NumberFormat("en-UG", {
+    style: "currency",
+    currency: "UGX",
+    maximumFractionDigits: 0,
+  }).format(value);
+}
+
+/**
+ * First XiAV agent execution slice.
+ * Supports authenticated, organisation-scoped read-only operational queries.
+ * Mutations remain disabled until explicit confirmation and audit workflows exist.
+ */
+export async function runBusinessCommand(command: string): Promise<AgentReply> {
+  const request = command.trim().toLowerCase();
+  if (!request) return { ok: false, message: "Tell me what you want me to check." };
+  if (!isSupabaseConfigured()) {
+    return { ok: false, message: "XiAV is not connected to its business database yet." };
+  }
+
+  const supabase = await createClient();
+  const { data: auth, error: authError } = await supabase.auth.getClaims();
+  const userId = auth?.claims?.sub;
+  if (authError || !userId) {
+    return { ok: false, message: "Your session has expired. Sign in again to use your AI team." };
+  }
+
+  const { data: memberships, error: membershipError } = await supabase
+    .from("organization_members")
+    .select("organization_id")
+    .eq("user_id", userId);
+
+  if (membershipError) {
+    return { ok: false, message: "I couldn't load your business access. Refresh and try again." };
+  }
+  const organizationIds = (memberships ?? []).map((item) => item.organization_id);
+  if (organizationIds.length === 0) {
+    return { ok: true, message: "You don't have a business workspace yet. Create one first, then I can report on its operations." };
+  }
+
+  if (/inventory|stock|product|reorder|low.?stock/.test(request)) {
+    const { data: products, error } = await supabase
+      .from("products")
+      .select("id, name, sku, unit, reorder_level, selling_price")
+      .in("organization_id", organizationIds)
+      .eq("is_active", true)
+      .order("name")
+      .limit(100);
+    if (error) return { ok: false, message: "I couldn't read your inventory. Check your workspace access and try again." };
+
+    const ids = (products ?? []).map((product) => product.id);
+    const { data: movements, error: movementError } = ids.length
+      ? await supabase.from("stock_movements").select("product_id, quantity_delta").in("organization_id", organizationIds).in("product_id", ids)
+      : { data: [], error: null };
+    if (movementError) return { ok: false, message: "I found your products but couldn't calculate stock movements." };
+
+    const stockByProduct = new Map<string, number>();
+    for (const movement of movements ?? []) {
+      stockByProduct.set(movement.product_id, (stockByProduct.get(movement.product_id) ?? 0) + Number(movement.quantity_delta));
+    }
+    if (!products?.length) return { ok: true, message: "Your inventory is empty. Add products and record opening stock to start tracking quantities." };
+
+    const rows = products.map((product) => ({
+      name: product.name,
+      sku: product.sku,
+      unit: product.unit,
+      quantity: stockByProduct.get(product.id) ?? 0,
+      reorder: Number(product.reorder_level ?? 0),
+    }));
+    const low = rows.filter((row) => row.quantity <= row.reorder);
+    const totalUnits = rows.reduce((sum, row) => sum + row.quantity, 0);
+    const details = rows.slice(0, 8).map((row) =>
+      `• ${row.name} (${row.sku}): ${row.quantity} ${row.unit}${row.quantity <= row.reorder ? " — LOW STOCK" : ""}`
+    ).join("\\n");
+    return {
+      ok: true,
+      message: `Inventory report: ${rows.length} active product(s), ${totalUnits} total units across them. ${low.length} product(s) are at or below their reorder level.\\n\\n${details}${rows.length > 8 ? `\\n…and ${rows.length - 8} more.` : ""}`,
+    };
+  }
+
+  if (/order|sales/.test(request)) {
+    const { data, error } = await supabase
+      .from("orders")
+      .select("order_number, status, payment_status, total_amount, currency, created_at")
+      .in("organization_id", organizationIds)
+      .order("created_at", { ascending: false })
+      .limit(10);
+    if (error) return { ok: false, message: "I couldn't read your orders. Try again in a moment." };
+    const orders = data ?? [];
+    const total = orders.reduce((sum, order) => sum + Number(order.total_amount), 0);
+    const detail = orders.slice(0, 6).map((order) => `• ${order.order_number}: ${order.status}, ${order.payment_status}, ${formatAmount(Number(order.total_amount))}`).join("\\n");
+    return { ok: true, message: orders.length ? `Latest orders: ${orders.length} shown. Combined value: ${formatAmount(total)}.\\n\\n${detail}` : "There are no orders in your workspace yet." };
+  }
+
+  if (/customer|client/.test(request)) {
+    const { count, error } = await supabase
+      .from("customers")
+      .select("id", { count: "exact", head: true })
+      .in("organization_id", organizationIds)
+      .eq("is_active", true);
+    if (error) return { ok: false, message: "I couldn't read your customer records." };
+    return { ok: true, message: `You have ${count ?? 0} active customer record(s) across your business workspace(s).` };
+  }
+
+  if (/business|today|summary|brief|overview|report/.test(request)) {
+    const [productResult, orderResult, customerResult] = await Promise.all([
+      supabase.from("products").select("id", { count: "exact", head: true }).in("organization_id", organizationIds).eq("is_active", true),
+      supabase.from("orders").select("id", { count: "exact", head: true }).in("organization_id", organizationIds),
+      supabase.from("customers").select("id", { count: "exact", head: true }).in("organization_id", organizationIds).eq("is_active", true),
+    ]);
+    if (productResult.error || orderResult.error || customerResult.error) {
+      return { ok: false, message: "I couldn't complete your business summary. Please try again." };
+    }
+    return {
+      ok: true,
+      message: `Your business snapshot: ${organizationIds.length} workspace(s), ${productResult.count ?? 0} active product(s), ${customerResult.count ?? 0} active customer(s), and ${orderResult.count ?? 0} order(s). Ask me about inventory, customers, or orders for more detail.`,
+    };
+  }
+
+  return {
+    ok: true,
+    message: "I can currently check inventory and low stock, summarise orders and sales, count active customers, or give a business snapshot. I won't change records without a separate confirmation workflow.",
+  };
+}
