@@ -1,25 +1,29 @@
 # XiAV Brand System
 
-- Brand: **XiAV**
-- Brand line: **Intelligence • Innovation • Impact**
-- Brand expression: **Africa | And Beyond**
-- Brand statement: **Smart Technology. A Stronger Africa.**
+**Official brand:** XiAV  
+**Brand line:** Intelligence • Innovation • Impact  
+**Brand expression:** Africa | And Beyond  
+**Brand statement:** Smart Technology. A Stronger Africa.
 
-The symbol combines a forward-moving X, an orbital path and a simplified African continent. It stands for intelligence, connectivity and building technology from Africa for wider markets.
+## Approved artwork
 
-## Core colours
-- Midnight navy: #050D20
-- Deep blue: #102B52
-- Electric blue: #168AF4
-- Cyan: #23E0F2
-- Ice white: #F8FBFF
-- Sky blue: #65C9FF
+The official primary logo and app icon are the exact artwork supplied and approved by the founder from the XiAV reference board. Do not redraw, approximate, recolour, distort, or substitute the old placeholder X mark.
 
-## Assets
-- /xiav-mark.svg — app icon and symbol-only mark.
-- /xiav-wordmark.svg — application and navigation wordmark.
-- /xiav-logo.svg — full primary logo.
-- /xiav-monochrome.svg — one-colour variant.
-- /xiav-brand-board.svg — brand presentation board.
+- `public/xiav-primary-logo.webp` — exact primary logo, including the orbital X, African continent, XiAV wordmark, “Intelligence • Innovation • Impact” and “Africa | And Beyond”.
+- `public/xiav-app-icon.webp` — exact square app icon from the same reference.
+- `public/xiav-brand-board.svg` — earlier vector presentation board; the approved primary artwork files above take precedence for the actual application identity.
 
-Use the symbol-only mark at small sizes and the wordmark in navigation. Use the full logo on landing pages and brand materials. Preserve clear space around the orbit; do not stretch or alter its proportions.
+## Where the assets are used
+
+- Public landing page: exact full primary logo.
+- Sign-in and registration: exact full primary logo.
+- Signed-in dashboard and workspace cards: exact app icon.
+- Browser and Apple touch icon metadata: exact app icon.
+
+## Colour direction
+
+Use the supplied artwork's deep navy, electric blue, cyan and white. The app background may use supporting shades, but do not alter the logo artwork itself.
+
+## Usage rules
+
+Preserve the logo's original aspect ratio and clear space. Use `object-fit: contain`; never crop the orbit, African continent, wordmark or tagline. Use the square app icon only where a compact symbol is needed. Do not stretch the full logo to fill a square or replace the logo with a plain letter X.
