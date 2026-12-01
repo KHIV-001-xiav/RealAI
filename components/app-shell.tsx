@@ -50,8 +50,15 @@ export function AppShell({ children, workspaceName = "Your business" }: { childr
       {mobileOpen && <button className="mobile-scrim" aria-label="Close navigation" onClick={closeMenu} />}
       <aside className={`sidebar ${mobileOpen ? "sidebar--open" : ""}`}>
         <Link className="brand-lockup" href="/" onClick={closeMenu} aria-label="XiAV home">
-          <span className="brand-mark"><Image src="/xiav-mark.svg" alt="" width={38} height={38} priority unoptimized /></span>
-          <span className="brand-word">XiAV<span className="brand-period">.</span><small>BUSINESS OPERATING SYSTEM</small></span>
+          <Image
+            src="/xiav-wordmark.svg"
+            alt="XiAV — Intelligence, Innovation, Impact"
+            width={168}
+            height={46}
+            priority
+            unoptimized
+            className="brand-wordmark-image"
+          />
         </Link>
 
         <div className="workspace-switcher">
