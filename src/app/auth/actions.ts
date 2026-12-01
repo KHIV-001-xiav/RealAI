@@ -28,7 +28,8 @@ export async function signInAction(
   }
 
   const email = readText(formData, "email").toLowerCase();
-  const password = readText(formData, "password");
+  const passwordValue = formData.get("password");
+  const password = typeof passwordValue === "string" ? passwordValue : "";
 
   if (!email || !password) {
     return { ...emptyState, error: "Enter both your email and password." };
