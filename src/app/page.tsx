@@ -6,7 +6,7 @@ export default function HomePage() {
     <main className="landing">
       <nav className="landing-nav">
         <Link className="brand-lockup landing-brand" href="/" aria-label="XiAV home">
-          <Image src="/xiav-wordmark.svg" alt="XiAV — Intelligence, Innovation, Impact" width={205} height={56} priority unoptimized />
+          <Image src="/xiav-primary-logo.webp" alt="XiAV — Intelligence, Innovation, Impact" width={174} height={84} priority unoptimized />
         </Link>
         <div className="landing-nav-actions">
           <Link className="nav-login" href="/login">Sign in</Link>
@@ -50,7 +50,7 @@ export default function HomePage() {
           <div className="orbit orbit-one" />
           <div className="orbit orbit-two" />
           <div className="visual-core">
-            <Image src="/xiav-mark.svg" alt="" width={82} height={82} unoptimized />
+            <Image src="/xiav-app-icon.webp" alt="" width={82} height={82} unoptimized />
             <strong>XiAV</strong>
             <small>INTELLIGENCE • INNOVATION • IMPACT</small>
           </div>
