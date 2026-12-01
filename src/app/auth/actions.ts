@@ -67,6 +67,10 @@ export async function signUpAction(
     return { ...emptyState, error: "Enter your email and create a password." };
   }
 
+  if (displayName.length > 80) {
+    return { ...emptyState, error: "Keep your name under 80 characters." };
+  }
+
   if (password.length < 8) {
     return { ...emptyState, error: "Use a password with at least 8 characters." };
   }
@@ -91,6 +95,12 @@ export async function signUpAction(
   }
 
   if (data.session) {
+    if (data.user) {
+      await supabase.from("profiles").upsert(
+        { id: data.user.id, display_name: displayName || null },
+        { onConflict: "id" },
+      );
+    }
     redirect("/dashboard");
   }
 
