@@ -4,6 +4,7 @@ import { createClient } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
 import { signOutAction } from "@/app/auth/actions";
 import { createWorkspaceAction } from "@/app/dashboard/actions";
+import { CommandCentre } from "@/components/command-centre";
 
 type DashboardProps = {
   searchParams: Promise<{ issue?: string; created?: string }>;
@@ -98,61 +99,64 @@ export default async function DashboardPage({ searchParams }: DashboardProps) {
 
         <div className="sidebar-label">WORKSPACE</div>
         <nav className="sidebar-nav" aria-label="Main navigation">
-          <span className="nav-link nav-link-active">
+          <span className="nav-link nav-link-active" aria-current="page">
             <span className="nav-symbol">◫</span> Overview
           </span>
           <span className="nav-link nav-link-muted">
             <span className="nav-symbol">▤</span> Customers
-            <small>Later</small>
+            <small>Coming next</small>
           </span>
           <span className="nav-link nav-link-muted">
             <span className="nav-symbol">▦</span> Inventory
-            <small>Later</small>
+            <small>Coming next</small>
           </span>
           <span className="nav-link nav-link-muted">
             <span className="nav-symbol">↗</span> Orders
-            <small>Later</small>
+            <small>Coming next</small>
           </span>
           <span className="nav-link nav-link-muted">
             <span className="nav-symbol">◇</span> AI team
-            <small>Later</small>
+            <small>Building</small>
           </span>
           <span className="nav-link nav-link-muted">
             <span className="nav-symbol">◷</span> Approvals
-            <small>Later</small>
+            <small>Coming next</small>
           </span>
         </nav>
 
         <div className="sidebar-bottom">
           <span className="secure-indicator"><i /> Secure workspace</span>
           <span className="sidebar-email">{email}</span>
-          <form action={signOutAction}>
-            <button className="signout-button">Sign out</button>
-          </form>
         </div>
       </aside>
 
       <section className="dashboard-main">
         <header className="dashboard-topbar">
-          <div>
+          <div className="topbar-heading">
             <p className="eyebrow">YOUR COMMAND CENTRE</p>
             <p className="topbar-subtitle">Business operations, in one place.</p>
           </div>
-          <div className="account-chip">
-            <span className="account-avatar">
-              {displayName.slice(0, 1).toUpperCase()}
-            </span>
-            <span>{displayName}</span>
+          <div className="topbar-account-actions">
+            <div className="account-chip">
+              <span className="account-avatar">
+                {displayName.slice(0, 1).toUpperCase()}
+              </span>
+              <span className="account-name">{displayName}</span>
+            </div>
+            <form action={signOutAction}>
+              <button className="topbar-signout" type="submit">Sign out</button>
+            </form>
           </div>
         </header>
 
         <div className="dashboard-content">
           <section className="welcome-row">
-            <div>
+            <div className="welcome-copy">
               <p className="eyebrow">XIAV WORKSPACE</p>
               <h1>Good to have you here, {displayName}.</h1>
               <p className="muted">
-                Start by setting up the business you want XiAV to help you run.
+                Your business command centre is taking shape. Meet the tools
+                XiAV is building to help you run the work.
               </p>
             </div>
             <div className="status-pill"><i /> Account secured</div>
@@ -160,7 +164,7 @@ export default async function DashboardPage({ searchParams }: DashboardProps) {
 
           {params.created === "1" && (
             <div className="inline-notice success-notice" role="status">
-              Your business workspace has been created.
+              Your business workspace has been created successfully.
             </div>
           )}
           {params.issue === "workspace" && (
@@ -171,9 +175,13 @@ export default async function DashboardPage({ searchParams }: DashboardProps) {
 
           <section className="section-heading">
             <div>
+              <p className="eyebrow">BUSINESS WORKSPACES</p>
               <h2>Your businesses</h2>
               <p className="muted">Each business has its own private workspace.</p>
             </div>
+            <span className="workspace-total">
+              {organizations.length} {organizations.length === 1 ? "business" : "businesses"}
+            </span>
           </section>
 
           {organizations.length > 0 ? (
@@ -205,29 +213,46 @@ export default async function DashboardPage({ searchParams }: DashboardProps) {
             </div>
           )}
 
-          <section className="create-workspace-card">
-            <div>
-              <p className="eyebrow">ADD A BUSINESS</p>
-              <h2>Create a workspace</h2>
-              <p className="muted">
-                Your account becomes the owner. You can add team members later.
-              </p>
+          <CommandCentre />
+
+          <details
+            className="create-workspace-details"
+            open={organizations.length === 0}
+          >
+            <summary>
+              <span className="add-business-plus">＋</span>
+              <span>
+                <strong>{organizations.length > 0 ? "Add another business" : "Create your first business"}</strong>
+                <small>Set up a separate private workspace</small>
+              </span>
+              <span className="details-chevron" aria-hidden="true">⌄</span>
+            </summary>
+            <div className="create-workspace-card">
+              <div>
+                <p className="eyebrow">NEW BUSINESS</p>
+                <h2>Create a workspace</h2>
+                <p className="muted">
+                  Your account becomes the owner. You can add team members later.
+                </p>
+              </div>
+              <form action={createWorkspaceAction} className="workspace-form">
+                <label className="field">
+                  <span>Business name</span>
+                  <input
+                    name="name"
+                    type="text"
+                    minLength={2}
+                    maxLength={120}
+                    placeholder="e.g. Khiv Trading"
+                    required
+                  />
+                </label>
+                <button className="button button-primary" type="submit">
+                  Create workspace
+                </button>
+              </form>
             </div>
-            <form action={createWorkspaceAction} className="workspace-form">
-              <label className="field">
-                <span>Business name</span>
-                <input
-                  name="name"
-                  type="text"
-                  minLength={2}
-                  maxLength={120}
-                  placeholder="e.g. Khiv Trading"
-                  required
-                />
-              </label>
-              <button className="button button-primary">Create workspace</button>
-            </form>
-          </section>
+          </details>
 
           {membershipResult.error && (
             <p className="muted small-note">
@@ -237,8 +262,8 @@ export default async function DashboardPage({ searchParams }: DashboardProps) {
           )}
 
           <p className="dashboard-footnote">
-            XiAV is being built in stages. Core workspace access is active;
-            operational modules and AI agents will be connected next.
+            XiAV is being built in stages. Your secure workspace is active;
+            live business modules and AI agent actions are being connected next.
           </p>
         </div>
       </section>
