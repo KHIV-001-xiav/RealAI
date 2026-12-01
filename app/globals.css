@@ -878,3 +878,15 @@ svg { display: block; flex: 0 0 auto; }
     gap: 7px;
   }
 }
+
+/* Approved XiAV orbital-Africa wordmark on light authentication surfaces */
+.auth-brand {
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+}
+.auth-brand img {
+  display: block;
+  width: min(205px, 100%);
+  height: auto;
+}
