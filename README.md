@@ -1,8 +1,10 @@
-# RealAI — AI Operating System for African Businesses
+# XiAV — AI Operating System for African Businesses
 
-RealAI is an AI-powered operating system designed to help African businesses run, coordinate, and grow their operations from one workspace.
+The GitHub repository is named **RealAI**; the product we are building is **XiAV**.
 
-The long-term vision is a modular system of AI workers that can assist with sales, customer support, inventory, finance, procurement, and business intelligence. The first version will focus on a small, useful workflow rather than trying to automate an entire company at once.
+XiAV is an AI-powered operating system designed to help African businesses run, coordinate, and grow their operations from one workspace.
+
+The long-term vision is a modular system of AI workers that can assist with sales, customer support, inventory, finance, procurement, and business intelligence. We will build and validate the core workflows before allowing agents to perform consequential actions.
 
 ## Product direction
 
@@ -11,8 +13,8 @@ The long-term vision is a modular system of AI workers that can assist with sale
 **Initial product:** a business command centre that brings together:
 - A clear view of daily business activity.
 - Customer and order records.
-- Basic inventory visibility.
-- An AI assistant grounded in the business's own information.
+- Inventory visibility.
+- An AI assistant grounded in authorised business information.
 - Human approval before consequential actions.
 
 ## Development principles
@@ -24,21 +26,32 @@ The long-term vision is a modular system of AI workers that can assist with sale
 5. Build modularly, test important behaviour, and document decisions.
 6. Design for unreliable connectivity, affordable devices, and practical African business workflows.
 
-## Planned first milestones
+## Current application foundation
 
-1. Product definition and architecture.
-2. Application shell and responsive dashboard.
-3. Authentication and organisation workspaces.
-4. Customers, products, inventory, and orders.
-5. AI assistant with business context and safe tool permissions.
-6. Integrations and deployment.
+The `feat/xiav-app-foundation` branch adds:
+- A Next.js App Router application shell and responsive landing page.
+- Email/password sign-up and sign-in through Supabase Auth.
+- Cookie-based server sessions using `@supabase/ssr`.
+- A protected dashboard that verifies identity server-side.
+- Business workspace listing and workspace creation using the existing database model.
+- Setup instructions and a build/type-check workflow.
+
+The connected Supabase project already has baseline tables for profiles, organisations, memberships, customers, products, orders, inventory movements, order items, and audit events. Row Level Security is enabled on those tables. This scaffold does not recreate or overwrite that schema.
+
+**Not yet complete:** the app has not been built in CI, configured with deployment environment variables, or deployed from this branch. AI agents and operational workflows are not yet connected by this scaffold.
+
+## Getting started
+
+See [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) for Node.js requirements, Supabase environment variables, email callback configuration, local development, and deployment steps.
 
 ## Repository map
 
 - `docs/PRODUCT_VISION.md` — target users, problem, first use case, and scope.
-- `docs/ARCHITECTURE.md` — proposed technical structure and security boundaries.
+- `docs/ARCHITECTURE.md` — technical structure and security boundaries.
 - `docs/ROADMAP.md` — phased implementation plan.
+- `docs/DEVELOPMENT.md` — application setup and authentication flow.
+- `src/` — Next.js application source.
 
 ## Status
 
-Early foundation. No production business data or live integrations are connected yet.
+Initial application and authentication foundation staged for review. No customer or production business records were created by this scaffold.
