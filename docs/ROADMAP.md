@@ -1,24 +1,26 @@
-# RealAI Implementation Roadmap
+# XiAV Implementation Roadmap
 
 ## Phase 0 — Foundation
-- [x] Identify the initial product direction.
-- [x] Record product principles and initial architecture.
-- [ ] Create the application scaffold.
-- [ ] Add formatting, linting, and type-check scripts.
-- [ ] Add a basic test setup and contribution notes.
+- [x] Record product direction, principles and initial architecture.
+- [x] Create a Next.js and TypeScript application scaffold.
+- [x] Add lint, type-check and build scripts.
+- [x] Add a GitHub Actions quality workflow.
+- [ ] Confirm the first clean CI run.
 
 ## Phase 1 — Business workspace
-- [ ] Responsive application shell and navigation.
-- [ ] Dashboard with clearly labelled empty states.
+- [x] Responsive application shell and navigation.
+- [x] Dashboard with clearly labelled sample-data states.
+- [x] Initial customer, order and inventory read-only views.
 - [ ] Workspace profile and membership model.
 - [ ] Authentication and protected routes.
 
 ## Phase 2 — Core operations
-- [ ] Customer management.
-- [ ] Product catalogue.
+- [ ] Customer management backed by a database.
+- [ ] Product catalogue backed by a database.
 - [ ] Inventory movements and low-stock alerts.
 - [ ] Order creation and status tracking.
-- [ ] Search, filtering, and export.
+- [ ] Search, filtering and export.
+- [ ] Audit trail for business-critical changes.
 
 ## Phase 3 — Trusted AI assistant
 - [ ] Server-side model-provider adapter.
@@ -30,9 +32,8 @@
 ## Phase 4 — Integrations and field validation
 - [ ] Interview and test with real businesses.
 - [ ] Prioritise integrations based on evidence.
-- [ ] Add messaging and payment reconciliation only with appropriate permissions and safeguards.
-- [ ] Measure reliability, usefulness, and willingness to pay.
+- [ ] Add messaging and payment reconciliation only with safeguards.
+- [ ] Prototype supplier and buyer trade workflows.
+- [ ] Measure reliability, usefulness and willingness to pay.
 
-## Working rule
-
-Each milestone should be small enough to test. Do not mark a task complete until its implementation and verification evidence exist.
+Each milestone must be tested before being marked complete. The current UI is a prototype, not a production system.

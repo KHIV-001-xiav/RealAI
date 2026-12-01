@@ -1,44 +1,43 @@
-# RealAI — AI Operating System for African Businesses
+# XiAV — AI Operating System for African Businesses
 
-RealAI is an AI-powered operating system designed to help African businesses run, coordinate, and grow their operations from one workspace.
+**XiAV is the product name.** Development is taking place in the existing `RealAI` GitHub repository; the repository name has not been changed.
 
-The long-term vision is a modular system of AI workers that can assist with sales, customer support, inventory, finance, procurement, and business intelligence. The first version will focus on a small, useful workflow rather than trying to automate an entire company at once.
+XiAV is an AI-powered operating system designed to help African businesses understand, coordinate and improve their operations from one workspace.
 
-## Product direction
+## Dashboard modules
 
-**Initial users:** small and growing African businesses that manage customers, orders, stock, and payments across disconnected tools and conversations.
+- **Overview:** operational summary, orders, low-stock items and activity.
+- **Sales:** sample opportunity pipeline and follow-up priorities.
+- **Orders:** order register and status tracking.
+- **Customers:** customer directory.
+- **Inventory:** product catalogue and low-stock visibility.
+- **Finance:** transaction visibility and reconciliation review.
+- **AI workers:** map of specialised worker capabilities.
+- **Intelligence:** sample business signals and revenue trend.
+- **Trade network:** concept view for buyer requests and trade coordination.
+- **Settings:** planned workspace, team, integration and security configuration.
 
-**Initial product:** a business command centre that brings together:
-- A clear view of daily business activity.
-- Customer and order records.
-- Basic inventory visibility.
-- An AI assistant grounded in the business's own information.
-- Human approval before consequential actions.
+## Technology
 
-## Development principles
+- Next.js App Router and TypeScript.
+- React and responsive CSS.
+- GitHub Actions for lint, type-check and production build.
 
-1. Solve one painful workflow well before expanding.
-2. Keep business data private and isolated between organisations.
-3. Require human approval for payments, external messages, and other consequential actions.
-4. Never expose API keys or secrets in browser code or source control.
-5. Build modularly, test important behaviour, and document decisions.
-6. Design for unreliable connectivity, affordable devices, and practical African business workflows.
+## Run locally
 
-## Planned first milestones
+Requirements: Node.js 20.9 or later (Node.js 22 is recommended).
 
-1. Product definition and architecture.
-2. Application shell and responsive dashboard.
-3. Authentication and organisation workspaces.
-4. Customers, products, inventory, and orders.
-5. AI assistant with business context and safe tool permissions.
-6. Integrations and deployment.
+```bash
+npm install
+npm run dev
+```
 
-## Repository map
+Open http://localhost:3000.
 
-- `docs/PRODUCT_VISION.md` — target users, problem, first use case, and scope.
-- `docs/ARCHITECTURE.md` — proposed technical structure and security boundaries.
-- `docs/ROADMAP.md` — phased implementation plan.
+Before deployment, run `npm run lint`, `npm run typecheck` and `npm run build`.
 
-## Status
+## Important status
 
-Early foundation. No production business data or live integrations are connected yet.
+The dashboard is a front-end prototype. Every visible business record and chart is demonstration data. Authentication, Supabase storage, multi-tenant isolation, live AI, WhatsApp, payment and trade integrations are not connected. Do not enter real customer or business information until those security controls are implemented and tested.
+
+See `docs/PRODUCT_VISION.md`, `docs/ARCHITECTURE.md`, `docs/ROADMAP.md` and `docs/BUILD_NOTES.md` for the product direction and delivery sequence.
