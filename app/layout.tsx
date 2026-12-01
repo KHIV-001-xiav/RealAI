@@ -7,7 +7,11 @@ import "./globals.css";
 export const metadata: Metadata = {
   title: { default: "XiAV — Business Operating System", template: "%s | XiAV" },
   description: "An intelligent operating workspace for African businesses: customers, orders, inventory and AI-assisted decisions.",
-  applicationName: "XiAV"
+  applicationName: "XiAV",
+  icons: {
+    icon: [{ url: "/xiav-mark.svg", type: "image/svg+xml" }],
+    apple: "/xiav-mark.svg"
+  }
 };
 
 export const viewport: Viewport = {
