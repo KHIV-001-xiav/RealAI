@@ -62,7 +62,9 @@ export function AppShell({ children, workspaceName = "Your business" }: { childr
         </Link>
 
         <div className="workspace-switcher">
-          <span className="workspace-avatar">X</span>
+          <span className="workspace-avatar">
+            <Image src="/xiav-mark.svg" alt="" width={32} height={32} unoptimized />
+          </span>
           <span className="workspace-copy"><strong>{workspaceName}</strong><small>Secure workspace</small></span>
           <Icon name="chevrons-up-down" size={15} />
         </div>
