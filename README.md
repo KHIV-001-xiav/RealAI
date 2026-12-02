@@ -37,7 +37,7 @@ The `feat/xiav-app-foundation` branch currently includes:
 - Dedicated Customers, Inventory, Orders, AI Team and Approvals routes in the signed-in dashboard.
 - Customer records can be searched and created in a selected workspace.
 - Product records can be added by workspace owners, admins or managers; stock receipts can be recorded after review.
-- Orders can be searched and reviewed, with order/payment status and customer information.
+- Orders can be created as drafts with product lines, optional customer and notes; the database validates and calculates totals in one transaction. Saved orders can be searched and reviewed with their line items.
 - Authenticated, organisation-scoped business summaries, customer counts, order summaries and inventory reads.
 - An approval-gated customer creation action.
 - An approval-gated stock receipt action that records only stock already physically received.
@@ -48,6 +48,7 @@ The `feat/xiav-app-foundation` branch currently includes:
 - `Show my orders` — read recent order records.
 - `How many customers do I have?` — count active customer records.
 - `Give me a business summary` — summarise available business records.
+- Orders are created from the Orders module; choose a workspace, optional customer and one or more product lines, then submit a draft order.
 - `Add customer Jane Doe, phone 0700000000, email jane@example.com` — prepare an editable customer proposal. Choose a workspace if needed, then press **Confirm & create customer**.
 - `Receive stock 12 for Maize Flour` — find matching active products and prepare a receipt proposal. Review the product and quantity, then press **Confirm stock receipt**.
 
@@ -55,7 +56,7 @@ The customer and stock receipt operations are allowed only to workspace owners, 
 
 The connected Supabase project already has baseline tables for profiles, organisations, memberships, customers, products, orders, inventory movements, order items and audit events. Row Level Security is enabled on those tables. This work does not recreate or overwrite that schema.
 
-**Still in development:** general-purpose AI reasoning/provider integration, product creation, purchase orders, supplier workflows, customer messaging, MoMo/bank reconciliation, payments and finance automation. The current command routing is deterministic; no AI provider key is connected yet.
+**Still in development:** general-purpose AI reasoning/provider integration, purchase orders and supplier workflows, order fulfilment and stock reservation, customer messaging, MoMo/bank reconciliation, payments and finance automation. The current command routing is deterministic; no AI provider key is connected yet.
 
 ## Getting started
 
