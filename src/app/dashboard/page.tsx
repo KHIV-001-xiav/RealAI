@@ -24,6 +24,15 @@ type Organization = {
   default_currency: string;
 };
 
+type AgentProduct = {
+  id: string;
+  organization_id: string;
+  name: string;
+  sku: string;
+  unit: string;
+  workspace_name: string;
+};
+
 export default async function DashboardPage({ searchParams }: DashboardProps) {
   const params = await searchParams;
 
@@ -80,6 +89,24 @@ export default async function DashboardPage({ searchParams }: DashboardProps) {
       .in("id", organizationIds);
 
     organizations = (data ?? []) as Organization[];
+  }
+
+  let agentProducts: AgentProduct[] = [];
+
+  if (organizationIds.length > 0) {
+    const { data: productRows } = await supabase
+      .from("products")
+      .select("id, organization_id, name, sku, unit")
+      .in("organization_id", organizationIds)
+      .eq("is_active", true)
+      .order("name", { ascending: true })
+      .limit(250);
+
+    const workspaceNameById = new Map(organizations.map((organization) => [organization.id, organization.name]));
+    agentProducts = (productRows ?? []).map((product) => ({
+      ...product,
+      workspace_name: workspaceNameById.get(product.organization_id) ?? "Business workspace",
+    }));
   }
 
   const roleByOrganization = new Map(
@@ -221,7 +248,7 @@ export default async function DashboardPage({ searchParams }: DashboardProps) {
             </div>
           )}
 
-          <CommandCentre workspaces={organizations.map((organization) => ({ id: organization.id, name: organization.name }))} />
+          <CommandCentre workspaces={organizations.map((organization) => ({ id: organization.id, name: organization.name }))} products={agentProducts} />
 
           <details
             className="create-workspace-details"
