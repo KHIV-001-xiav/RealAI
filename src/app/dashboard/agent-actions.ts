@@ -330,7 +330,7 @@ export async function createProductWithApproval(
   if (!organizationId || !name || name.length > 160 || !sku || sku.length > 80) {
     return { ok: false, message: "Enter a business workspace, product name and SKU." };
   }
-  if (category.length > 100 || unit.length > 40) {
+  if (category.length > 100 || unit.length > 24) {
     return { ok: false, message: "Category or unit is too long." };
   }
   if (!Number.isFinite(sellingPrice) || sellingPrice < 0 ||
