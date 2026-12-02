@@ -1667,3 +1667,41 @@ body {
     width: 100%;
   }
 }
+
+
+.order-item-details {
+  position: relative;
+  display: inline-block;
+}
+.order-item-details summary {
+  color: #8fc4ff;
+  cursor: pointer;
+  font-size: .68rem;
+  font-weight: 700;
+}
+.order-item-popover {
+  position: absolute;
+  z-index: 20;
+  top: 25px;
+  left: 0;
+  display: grid;
+  min-width: 220px;
+  gap: 9px;
+  padding: 12px;
+  border: 1px solid rgba(93,158,244,.25);
+  border-radius: 9px;
+  background: #101f35;
+  box-shadow: 0 12px 30px rgba(0,0,0,.35);
+}
+.order-item-popover > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  color: #afc3dc;
+  font-size: .68rem;
+}
+.order-item-popover strong {
+  flex: 0 0 auto;
+  color: #e2efff;
+  font-size: .67rem;
+}
