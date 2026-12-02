@@ -44,6 +44,20 @@ Open `http://localhost:3000`. Run `npm run typecheck` and `npm run build` before
 
 Email confirmation redirects to `/auth/callback`. In Supabase Auth URL Configuration, add the local callback URL `http://localhost:3000/auth/callback` and the deployed callback URL for the production domain.
 
+## Dashboard modules
+
+The signed-in navigation routes to dedicated workspaces:
+
+- `/dashboard/customers` — search and list customers; add a customer to a selected business.
+- `/dashboard/inventory` — list products and calculated stock, filter products, add products (owner/admin/manager only), and record stock receipts.
+- `/dashboard/orders` — search and review orders, customer names, order status, payment status and totals. Order entry and fulfilment actions are not enabled in this slice.
+- `/dashboard/ai-team` — specialist agent cards and voice-first command centre.
+- `/dashboard/approvals` — explains the current confirmation rules and which operations are disabled.
+
+All module data is fetched using the authenticated Supabase server client and scoped to the user's workspace memberships. No client-supplied organization ID is trusted for writes; server actions recheck membership and role. The app uses responsive mobile navigation so all modules can be reached from a phone.
+
+The database currently has no approval-request table. Customer and stock changes are confirmed inline at the time of the action; there is not yet a durable multi-user approval inbox.
+
 ## XiAV business command centre
 
 The signed-in dashboard exposes a voice-first command panel. The browser sends typed or recognised speech to server actions; those actions call Supabase through the signed-in user's cookie session. There is no service-role key in the browser. Replies can also be read aloud with the browser's speech-synthesis feature; this is device/browser text-to-speech, not a generated AI voice.
