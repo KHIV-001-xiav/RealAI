@@ -40,7 +40,7 @@ export default async function DashboardModulePage({
   searchParams?: Promise<{ saved?: string; error?: string }>;
 }) {
   const { section } = await params;
-  const query = await (searchParams ?? Promise.resolve({}));
+  const query = await (searchParams ?? Promise.resolve({ saved: undefined, error: undefined }));
   if (!allowedSections.includes(section)) notFound();
   if (!isSupabaseConfigured()) redirect("/");
 
