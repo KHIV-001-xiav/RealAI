@@ -78,10 +78,10 @@ export async function runBusinessCommand(command: string): Promise<AgentReply> {
     const totalUnits = rows.reduce((sum, row) => sum + row.quantity, 0);
     const details = rows.slice(0, 8).map((row) =>
       `• ${row.name} (${row.sku}): ${row.quantity} ${row.unit}${row.quantity <= row.reorder ? " — LOW STOCK" : ""}`
-    ).join("\\n");
+    ).join("\n");
     return {
       ok: true,
-      message: `Inventory report: ${rows.length} active product(s), ${totalUnits} total units across them. ${low.length} product(s) are at or below their reorder level.\\n\\n${details}${rows.length > 8 ? `\\n…and ${rows.length - 8} more.` : ""}`,
+      message: `Inventory report: ${rows.length} active product(s), ${totalUnits} total units across them. ${low.length} product(s) are at or below their reorder level.\n\n${details}${rows.length > 8 ? `\n…and ${rows.length - 8} more.` : ""}`,
     };
   }
 
@@ -95,8 +95,8 @@ export async function runBusinessCommand(command: string): Promise<AgentReply> {
     if (error) return { ok: false, message: "I couldn't read your orders. Try again in a moment." };
     const orders = data ?? [];
     const total = orders.reduce((sum, order) => sum + Number(order.total_amount), 0);
-    const detail = orders.slice(0, 6).map((order) => `• ${order.order_number}: ${order.status}, ${order.payment_status}, ${formatAmount(Number(order.total_amount))}`).join("\\n");
-    return { ok: true, message: orders.length ? `Latest orders: ${orders.length} shown. Combined value: ${formatAmount(total)}.\\n\\n${detail}` : "There are no orders in your workspace yet." };
+    const detail = orders.slice(0, 6).map((order) => `• ${order.order_number}: ${order.status}, ${order.payment_status}, ${formatAmount(Number(order.total_amount))}`).join("\n");
+    return { ok: true, message: orders.length ? `Latest orders: ${orders.length} shown. Combined value: ${formatAmount(total)}.\n\n${detail}` : "There are no orders in your workspace yet." };
   }
 
   if (/customer|client/.test(request)) {
