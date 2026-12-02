@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import { runBusinessCommand } from "@/app/dashboard/agent-actions";
+import { createCustomerWithApproval, runBusinessCommand } from "@/app/dashboard/agent-actions";
 
 type SpeechAlternative = { transcript: string };
 type SpeechResult = { [index: number]: SpeechAlternative; isFinal: boolean };
@@ -59,12 +59,66 @@ const agents = [
   },
 ];
 
-export function CommandCentre() {
+type WorkspaceChoice = { id: string; name: string };
+type CustomerDraft = {
+  name: string;
+  businessName: string;
+  phone: string;
+  email: string;
+};
+
+function parseCustomerDraft(commandText: string): CustomerDraft | null {
+  const start = commandText.trim().match(/^(?:please\\s+)?(?:add|create|register)\\s+(?:a\\s+)?customer\\s+(.+)$/i);
+  if (!start) return null;
+
+  let details = start[1].trim();
+  const emailMatch = details.match(/\\bemail\\s*[:=]?\\s*([^\\s,;]+)/i);
+  const phoneMatch = details.match(/\\b(?:phone|tel)\\s*[:=]?\\s*(\\+?[0-9][0-9\\s().-]{5,})/i);
+  const businessMatch = details.match(/\\b(?:business|company)\\s*[:=]?\\s*([^,;]+)/i);
+
+  if (emailMatch) details = details.replace(emailMatch[0], " ");
+  if (phoneMatch) details = details.replace(phoneMatch[0], " ");
+  if (businessMatch) details = details.replace(businessMatch[0], " ");
+
+  const name = details.replace(/[;,]+/g, " ").replace(/\\s+/g, " ").trim();
+  if (!name || name.length > 160) return null;
+
+  return {
+    name,
+    businessName: businessMatch?.[1]?.trim() ?? "",
+    phone: phoneMatch?.[1]?.trim() ?? "",
+    email: emailMatch?.[1]?.trim() ?? "",
+  };
+}
+
+export function CommandCentre({ workspaces }: { workspaces: WorkspaceChoice[] }) {
   const [command, setCommand] = useState("");
   const [listening, setListening] = useState(false);
   const [notice, setNotice] = useState("");
   const [reply, setReply] = useState("");
-  const [running, setRunning] = useState(false);
+  const [running, setRunning] = useState(false);\n  const [customerDraft, setCustomerDraft] = useState<CustomerDraft | null>(null);\n  const [selectedWorkspaceId, setSelectedWorkspaceId] = useState(workspaces.length === 1 ? workspaces[0].id : "");\n  const [creatingCustomer, setCreatingCustomer] = useState(false);
+
+  async function confirmCustomerCreation() {
+    if (!customerDraft || !selectedWorkspaceId || creatingCustomer) return;
+    setCreatingCustomer(true);
+    setNotice("Saving the approved customer record…");
+    try {
+      const result = await createCustomerWithApproval({
+        organizationId: selectedWorkspaceId,
+        name: customerDraft.name,
+        businessName: customerDraft.businessName,
+        phone: customerDraft.phone,
+        email: customerDraft.email,
+      });
+      setReply(result.message);
+      setNotice(result.ok ? "Customer record saved." : "Customer was not saved.");
+      if (result.ok) setCustomerDraft(null);
+    } catch {
+      setNotice("Something went wrong. XiAV could not confirm that the customer was saved.");
+    } finally {
+      setCreatingCustomer(false);
+    }
+  }
 
   function startListening() {
     if (typeof window === "undefined") return;
@@ -118,7 +172,25 @@ export function CommandCentre() {
   async function reviewCommand(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!command.trim() || running) return;
+    const proposedCustomer = parseCustomerDraft(command);
+    if (/^(?:please\\s+)?(?:add|create|register)\\s+(?:a\\s+)?customer\\b/i.test(command.trim())) {
+      if (!proposedCustomer) {
+        setNotice("Try: add customer Jane Doe, phone 07..., email jane@example.com.");
+        return;
+      }
+      if (workspaces.length === 0) {
+        setNotice("Create a business workspace before adding customers.");
+        return;
+      }
+      setCustomerDraft(proposedCustomer);
+      setSelectedWorkspaceId(workspaces.length === 1 ? workspaces[0].id : "");
+      setReply("");
+      setNotice("Review the customer details and approve before XiAV saves anything.");
+      return;
+    }
+
     setRunning(true);
+    setCustomerDraft(null);
     setReply("");
     setNotice("XiAV is checking your business workspace…");
     try {
@@ -216,6 +288,44 @@ export function CommandCentre() {
         <p className="voice-status" aria-live="polite">
           {notice || (listening ? "Listening…" : "Tap the microphone to speak.")}
         </p>
+        {customerDraft && (
+          <section className="customer-approval-panel" aria-label="Review new customer">
+            <p className="eyebrow">CUSTOMER AGENT · APPROVAL REQUIRED</p>
+            <h3>Review customer details</h3>
+            <p className="customer-approval-copy">XiAV has prepared this customer record. Nothing is saved until you confirm.</p>
+            {workspaces.length > 1 && (
+              <label className="customer-approval-field">
+                <span>Business workspace</span>
+                <select value={selectedWorkspaceId} onChange={(event) => setSelectedWorkspaceId(event.target.value)}>
+                  <option value="">Choose a workspace</option>
+                  {workspaces.map((workspace) => <option key={workspace.id} value={workspace.id}>{workspace.name}</option>)}
+                </select>
+              </label>
+            )}
+            <label className="customer-approval-field">
+              <span>Customer name</span>
+              <input value={customerDraft.name} maxLength={160} onChange={(event) => setCustomerDraft({ ...customerDraft, name: event.target.value })} />
+            </label>
+            <label className="customer-approval-field">
+              <span>Business name (optional)</span>
+              <input value={customerDraft.businessName} maxLength={160} onChange={(event) => setCustomerDraft({ ...customerDraft, businessName: event.target.value })} />
+            </label>
+            <label className="customer-approval-field">
+              <span>Phone (optional)</span>
+              <input value={customerDraft.phone} maxLength={40} inputMode="tel" onChange={(event) => setCustomerDraft({ ...customerDraft, phone: event.target.value })} />
+            </label>
+            <label className="customer-approval-field">
+              <span>Email (optional)</span>
+              <input value={customerDraft.email} maxLength={254} type="email" inputMode="email" onChange={(event) => setCustomerDraft({ ...customerDraft, email: event.target.value })} />
+            </label>
+            <div className="customer-approval-actions">
+              <button type="button" className="button button-secondary" onClick={() => setCustomerDraft(null)} disabled={creatingCustomer}>Cancel</button>
+              <button type="button" className="button button-primary" onClick={confirmCustomerCreation} disabled={creatingCustomer || !selectedWorkspaceId || !customerDraft.name.trim()}>
+                {creatingCustomer ? "Saving…" : "Confirm & create customer"}
+              </button>
+            </div>
+          </section>
+        )}
         {reply && <pre className="agent-reply" role="status">{reply}</pre>}
         <p className="voice-permission-hint">
           Your browser may ask for microphone permission the first time.
