@@ -268,6 +268,10 @@ export function CommandCentre({ workspaces, products }: { workspaces: WorkspaceC
   async function reviewCommand(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!command.trim() || running) return;
+    if (typeof window !== "undefined" && "speechSynthesis" in window) {
+      window.speechSynthesis.cancel();
+    }
+    setSpeaking(false);
     if (/^(?:please\s+)?(?:receive|record)\s+stock\b/i.test(command.trim())) {
       setCustomerDraft(null);
       setStockDraft(null);
