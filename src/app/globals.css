@@ -1153,3 +1153,26 @@ body {
     width: 100%;
   }
 }
+
+
+.stock-product-match {
+  display: grid;
+  gap: 4px;
+  padding: 10px 12px;
+  border: 1px solid rgba(82, 215, 201, .2);
+  border-radius: 8px;
+  background: rgba(52, 178, 168, .07);
+}
+.stock-product-match span {
+  color: #8fa9c8;
+  font-size: .65rem;
+  font-weight: 700;
+}
+.stock-product-match strong {
+  color: #e0efff;
+  font-size: .82rem;
+}
+.stock-product-match small {
+  color: #8da7c5;
+  font-size: .66rem;
+}
