@@ -298,3 +298,89 @@ export async function recordReceivedStockWithApproval(
     message: `Recorded ${quantity} ${product.unit} received for ${product.name}. The stock movement has been added to the inventory ledger.`,
   };
 }
+
+
+export type ProductCreationInput = {
+  organizationId: string;
+  sku: string;
+  name: string;
+  category?: string;
+  unit?: string;
+  costPrice?: number | null;
+  sellingPrice: number;
+  reorderLevel?: number;
+};
+
+/** Create a product after the owner/admin/manager explicitly submits the form. */
+export async function createProductWithApproval(
+  input: ProductCreationInput,
+): Promise<AgentReply> {
+  if (!input || typeof input !== "object") {
+    return { ok: false, message: "Product details are missing." };
+  }
+  const organizationId = typeof input.organizationId === "string" ? input.organizationId.trim() : "";
+  const sku = typeof input.sku === "string" ? input.sku.trim() : "";
+  const name = typeof input.name === "string" ? input.name.trim() : "";
+  const category = typeof input.category === "string" ? input.category.trim() : "";
+  const unit = typeof input.unit === "string" && input.unit.trim() ? input.unit.trim() : "unit";
+  const sellingPrice = Number(input.sellingPrice);
+  const costPrice = input.costPrice == null || input.costPrice === ("" as unknown as number) ? null : Number(input.costPrice);
+  const reorderLevel = input.reorderLevel == null ? 0 : Number(input.reorderLevel);
+
+  if (!organizationId || !name || name.length > 160 || !sku || sku.length > 80) {
+    return { ok: false, message: "Enter a business workspace, product name and SKU." };
+  }
+  if (category.length > 100 || unit.length > 40) {
+    return { ok: false, message: "Category or unit is too long." };
+  }
+  if (!Number.isFinite(sellingPrice) || sellingPrice < 0 ||
+      (costPrice !== null && (!Number.isFinite(costPrice) || costPrice < 0)) ||
+      !Number.isFinite(reorderLevel) || reorderLevel < 0) {
+    return { ok: false, message: "Prices and reorder level must be valid non-negative numbers." };
+  }
+  if (!isSupabaseConfigured()) {
+    return { ok: false, message: "XiAV is not connected to its business database." };
+  }
+
+  const supabase = await createClient();
+  const { data: auth, error: authError } = await supabase.auth.getClaims();
+  const userId = auth?.claims?.sub;
+  if (authError || !userId) {
+    return { ok: false, message: "Your session has expired. Sign in again before adding a product." };
+  }
+
+  const { data: membership, error: membershipError } = await supabase
+    .from("organization_members")
+    .select("role")
+    .eq("organization_id", organizationId)
+    .eq("user_id", userId)
+    .maybeSingle();
+
+  if (membershipError || !membership) {
+    return { ok: false, message: "You don't have access to that business workspace." };
+  }
+  if (!["owner", "admin", "manager"].includes(membership.role)) {
+    return { ok: false, message: "Only workspace owners, admins or managers can add products." };
+  }
+
+  const { data, error } = await supabase
+    .from("products")
+    .insert({
+      organization_id: organizationId,
+      sku,
+      name,
+      category: category || null,
+      unit,
+      cost_price: costPrice,
+      selling_price: sellingPrice,
+      reorder_level: reorderLevel,
+      is_active: true,
+    })
+    .select("id,name,sku")
+    .single();
+
+  if (error || !data) {
+    return { ok: false, message: "XiAV could not save the product. Check that its SKU is not already in use." };
+  }
+  return { ok: true, message: `Product added: ${data.name} (SKU ${data.sku}).` };
+}
