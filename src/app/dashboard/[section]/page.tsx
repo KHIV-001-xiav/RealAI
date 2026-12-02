@@ -21,6 +21,12 @@ type OrderRow = {
   id: string; organization_id: string; order_number: string; customer_id: string | null;
   status: string; payment_status: string; total_amount: number; currency: string; created_at: string;
 };
+type OrderItemRow = {
+  order_id: string;
+  product_name_snapshot: string;
+  quantity: number;
+  unit_price: number;
+};
 
 const allowedSections = ["customers", "inventory", "orders", "ai-team", "approvals"];
 
@@ -79,6 +85,22 @@ export default async function DashboardModulePage({
   const customers = (customerResult.data ?? []) as Customer[];
   const productRows = (productResult.data ?? []) as ProductRow[];
   const orderRows = (orderResult.data ?? []) as OrderRow[];
+  const orderIds = orderRows.map((order) => order.id);
+  const { data: orderItemRows } = orderIds.length > 0
+    ? await supabase
+        .from("order_items")
+        .select("order_id,product_name_snapshot,quantity,unit_price")
+        .in("organization_id", organizationIds)
+        .in("order_id", orderIds)
+        .order("created_at", { ascending: true })
+    : { data: [] };
+  const orderItems = (orderItemRows ?? []) as OrderItemRow[];
+  const orderLinesById = new Map<string, OrderItemRow[]>();
+  for (const item of orderItems) {
+    const current = orderLinesById.get(item.order_id) ?? [];
+    current.push(item);
+    orderLinesById.set(item.order_id, current);
+  }
   const stockByProduct = new Map<string, number>();
   for (const movement of movementResult.data ?? []) {
     stockByProduct.set(movement.product_id, (stockByProduct.get(movement.product_id) ?? 0) + Number(movement.quantity_delta));
@@ -103,6 +125,11 @@ export default async function DashboardModulePage({
   const orders = orderRows.map((order) => ({
     ...order,
     customer_name: order.customer_id ? customerNameById.get(order.customer_id) ?? "Customer record" : "",
+    lines: (orderLinesById.get(order.id) ?? []).map((item) => ({
+      product_name_snapshot: item.product_name_snapshot,
+      quantity: Number(item.quantity),
+      unit_price: Number(item.unit_price),
+    })),
   }));
   const displayName =
     profileResult.data?.display_name ||
