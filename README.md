@@ -28,17 +28,30 @@ The long-term vision is a modular system of AI workers that can assist with sale
 
 ## Current application foundation
 
-The `feat/xiav-app-foundation` branch adds:
-- A Next.js App Router application shell and responsive landing page.
-- Email/password sign-up and sign-in through Supabase Auth.
+The `feat/xiav-app-foundation` branch currently includes:
+- A responsive Next.js App Router application with the founder-approved XiAV logo.
+- Email/password sign-up, sign-in and sign-out through Supabase Auth.
 - Cookie-based server sessions using `@supabase/ssr`.
-- A protected dashboard that verifies identity server-side.
-- Business workspace listing and workspace creation using the existing database model.
-- Setup instructions and a build/type-check workflow.
+- A protected dashboard and private business workspace listing.
+- A voice-first command centre with typed-input fallback.
+- Authenticated, organisation-scoped business summaries, customer counts, order summaries and inventory reads.
+- An approval-gated customer creation action.
+- An approval-gated stock receipt action that records only stock already physically received.
 
-The connected Supabase project already has baseline tables for profiles, organisations, memberships, customers, products, orders, inventory movements, order items, and audit events. Row Level Security is enabled on those tables. This scaffold does not recreate or overwrite that schema.
+### Supported command examples
 
-**Not yet complete:** the app has not been built in CI, configured with deployment environment variables, or deployed from this branch. AI agents and operational workflows are not yet connected by this scaffold.
+- `Check my inventory` — read active products and current stock movements.
+- `Show my orders` — read recent order records.
+- `How many customers do I have?` — count active customer records.
+- `Give me a business summary` — summarise available business records.
+- `Add customer Jane Doe, phone 0700000000, email jane@example.com` — prepare an editable customer proposal. Choose a workspace if needed, then press **Confirm & create customer**.
+- `Receive stock 12 for Maize Flour` — find matching active products and prepare a receipt proposal. Review the product and quantity, then press **Confirm stock receipt**.
+
+The customer and stock receipt operations are allowed only to workspace owners, admins, managers and staff. Viewers can read records but cannot perform those writes. The stock receipt action appends a positive stock movement for goods that have already arrived; it does not place an order or pay a supplier.
+
+The connected Supabase project already has baseline tables for profiles, organisations, memberships, customers, products, orders, inventory movements, order items and audit events. Row Level Security is enabled on those tables. This work does not recreate or overwrite that schema.
+
+**Still in development:** general-purpose AI reasoning/provider integration, product creation, purchase orders, supplier workflows, customer messaging, MoMo/bank reconciliation, payments and finance automation. The current command routing is deterministic; no AI provider key is connected yet.
 
 ## Getting started
 
@@ -54,4 +67,4 @@ See [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) for Node.js requirements, Supabas
 
 ## Status
 
-Initial application and authentication foundation staged for review. No customer or production business records were created by this scaffold.
+Application foundation and first approval-gated operations staged for review. The implementation does not create test customers or stock movements in the user's live business data.
