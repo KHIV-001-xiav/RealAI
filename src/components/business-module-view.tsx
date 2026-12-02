@@ -43,7 +43,7 @@ export function BusinessModuleView({
   const [customerFormOpen, setCustomerFormOpen] = useState(false);
   const [productFormOpen, setProductFormOpen] = useState(false);
   const [receiptFormOpen, setReceiptFormOpen] = useState(false);
-  const [workspaceId, setWorkspaceId] = useState(workspaces[0]?.id ?? "");
+  const [workspaceId, setWorkspaceId] = useState(workspaces.find((w) => ["owner", "admin", "manager"].includes(w.role))?.id ?? workspaces[0]?.id ?? "");
   const [customerName, setCustomerName] = useState("");
   const [businessName, setBusinessName] = useState("");
   const [phone, setPhone] = useState("");
@@ -65,6 +65,7 @@ export function BusinessModuleView({
   const filteredProducts = useMemo(() => products.filter((item) =>
     [item.name, item.sku, item.category].join(" ").toLowerCase().includes(query.toLowerCase())
   ), [products, query]);
+  const productWorkspaceAllowed = ["owner", "admin", "manager"].includes(workspaces.find((w) => w.id === workspaceId)?.role ?? "");
   const filteredOrders = useMemo(() => orders.filter((item) =>
     [item.order_number, item.status, item.payment_status, item.customer_name].join(" ").toLowerCase().includes(query.toLowerCase())
   ), [orders, query]);
@@ -201,8 +202,8 @@ export function BusinessModuleView({
             <label className="field"><span>Selling price</span><input type="number" min="0" step="any" value={sellingPrice} onChange={(e) => setSellingPrice(e.target.value)} required /></label>
             <label className="field"><span>Low-stock alert level</span><input type="number" min="0" step="any" value={reorderLevel} onChange={(e) => setReorderLevel(e.target.value)} /></label>
           </div>
-          <p className="module-helper">Adding a product creates its catalogue record. To enter its opening quantity, use Receive stock after saving.</p>
-          <div className="module-form-actions"><button className="button button-secondary" type="button" onClick={() => setProductFormOpen(false)} disabled={saving}>Cancel</button><button className="button button-primary" type="submit" disabled={saving || !workspaceId}>{saving ? "Saving…" : "Save product"}</button></div>
+          <p className="module-helper">Adding a product creates its catalogue record. To enter its opening quantity, use Receive stock after saving. Only workspace owners, admins and managers can add products.</p>
+          <div className="module-form-actions"><button className="button button-secondary" type="button" onClick={() => setProductFormOpen(false)} disabled={saving}>Cancel</button><button className="button button-primary" type="submit" disabled={saving || !workspaceId || !productWorkspaceAllowed}>{saving ? "Saving…" : "Save product"}</button></div>
         </form>
       )}
 
