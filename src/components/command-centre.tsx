@@ -132,7 +132,7 @@ export function CommandCentre({ workspaces, products }: { workspaces: WorkspaceC
   const [creatingCustomer, setCreatingCustomer] = useState(false);
   const [stockDraft, setStockDraft] = useState<StockDraft | null>(null);
   const [selectedProductId, setSelectedProductId] = useState("");
-  const [recordingStock, setRecordingStock] = useState(false);
+  const [recordingStock, setRecordingStock] = useState(false);\n  const [speaking, setSpeaking] = useState(false);
 
   async function confirmCustomerCreation() {
     if (!customerDraft || !selectedWorkspaceId || creatingCustomer) return;
@@ -186,6 +186,33 @@ export function CommandCentre({ workspaces, products }: { workspaces: WorkspaceC
     } finally {
       setRecordingStock(false);
     }
+  }
+
+  function toggleReplySpeech() {
+    if (typeof window === "undefined" || !("speechSynthesis" in window)) {
+      setNotice("Spoken replies are not supported in this browser. You can read the text reply instead.");
+      return;
+    }
+
+    if (speaking) {
+      window.speechSynthesis.cancel();
+      setSpeaking(false);
+      return;
+    }
+
+    if (!reply.trim()) return;
+    const utterance = new SpeechSynthesisUtterance(reply);
+    utterance.lang = "en-UG";
+    utterance.rate = 1;
+    utterance.onend = () => setSpeaking(false);
+    utterance.onerror = () => {
+      setSpeaking(false);
+      setNotice("XiAV could not play the spoken reply. You can still read the text.");
+    };
+
+    window.speechSynthesis.cancel();
+    window.speechSynthesis.speak(utterance);
+    setSpeaking(true);
   }
 
   function startListening() {
@@ -468,7 +495,14 @@ export function CommandCentre({ workspaces, products }: { workspaces: WorkspaceC
             </div>
           </section>
         )}
-        {reply && <pre className="agent-reply" role="status">{reply}</pre>}
+        {reply && (
+          <div className="agent-reply-wrap">
+            <pre className="agent-reply" role="status">{reply}</pre>
+            <button type="button" className="agent-read-aloud-button" onClick={toggleReplySpeech}>
+              {speaking ? "Stop speaking" : "Read reply aloud"}
+            </button>
+          </div>
+        )}
         <p className="voice-permission-hint">
           Your browser may ask for microphone permission the first time.
         </p>
