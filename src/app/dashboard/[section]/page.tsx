@@ -4,11 +4,13 @@ import { isSupabaseConfigured } from "@/lib/supabase/env";
 import { DashboardShell } from "@/components/dashboard-shell";
 import { BusinessModuleView } from "@/components/business-module-view";
 import { CommandCentre } from "@/components/command-centre";
+import { StorefrontSettings } from "@/components/storefront-settings";
 
 export const dynamic = "force-dynamic";
 
 type Membership = { organization_id: string; role: string };
-type Workspace = { id: string; name: string; default_currency: string; role: string };
+type Workspace = { id: string; name: string; slug: string; default_currency: string; role: string };
+type StorefrontSetting = { organization_id: string; store_slug: string; store_name: string; description: string; whatsapp_phone: string | null; currency: string; is_published: boolean };
 type Customer = {
   id: string; organization_id: string; name: string; business_name: string | null;
   phone: string | null; email: string | null; is_active: boolean; created_at: string;
@@ -28,14 +30,17 @@ type OrderItemRow = {
   unit_price: number;
 };
 
-const allowedSections = ["customers", "inventory", "orders", "ai-team", "approvals"];
+const allowedSections = ["customers", "inventory", "orders", "ai-team", "approvals", "storefront"];
 
 export default async function DashboardModulePage({
   params,
+  searchParams,
 }: {
   params: Promise<{ section: string }>;
+  searchParams?: Promise<{ saved?: string; error?: string }>;
 }) {
   const { section } = await params;
+  const query = await (searchParams ?? Promise.resolve({}));
   if (!allowedSections.includes(section)) notFound();
   if (!isSupabaseConfigured()) redirect("/");
 
@@ -58,7 +63,7 @@ export default async function DashboardModulePage({
   if (organizationIds.length > 0) {
     const { data } = await supabase
       .from("organizations")
-      .select("id,name,default_currency")
+      .select("id,name,slug,default_currency")
       .in("id", organizationIds);
     const roleById = new Map(memberships.map((entry) => [entry.organization_id, entry.role]));
     workspaces = (data ?? []).map((row) => ({
@@ -81,6 +86,14 @@ export default async function DashboardModulePage({
       ? supabase.from("stock_movements").select("product_id,quantity_delta").in("organization_id", organizationIds)
       : Promise.resolve({ data: [], error: null }),
   ]);
+
+  const { data: storefrontRows } = section === "storefront" && organizationIds.length > 0
+    ? await supabase
+        .from("storefront_settings")
+        .select("organization_id,store_slug,store_name,description,whatsapp_phone,currency,is_published")
+        .in("organization_id", organizationIds)
+    : { data: [] };
+  const storefrontSettings = (storefrontRows ?? []) as StorefrontSetting[];
 
   const customers = (customerResult.data ?? []) as Customer[];
   const productRows = (productResult.data ?? []) as ProductRow[];
