@@ -46,7 +46,7 @@ Email confirmation redirects to `/auth/callback`. In Supabase Auth URL Configura
 
 ## XiAV business command centre
 
-The signed-in dashboard exposes a voice-first command panel. The browser sends typed or recognised speech to server actions; those actions call Supabase through the signed-in user's cookie session. There is no service-role key in the browser.
+The signed-in dashboard exposes a voice-first command panel. The browser sends typed or recognised speech to server actions; those actions call Supabase through the signed-in user's cookie session. There is no service-role key in the browser. Replies can also be read aloud with the browser's speech-synthesis feature; this is device/browser text-to-speech, not a generated AI voice.
 
 ### Read-only commands
 
