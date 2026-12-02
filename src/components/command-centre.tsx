@@ -132,7 +132,8 @@ export function CommandCentre({ workspaces, products }: { workspaces: WorkspaceC
   const [creatingCustomer, setCreatingCustomer] = useState(false);
   const [stockDraft, setStockDraft] = useState<StockDraft | null>(null);
   const [selectedProductId, setSelectedProductId] = useState("");
-  const [recordingStock, setRecordingStock] = useState(false);\n  const [speaking, setSpeaking] = useState(false);
+  const [recordingStock, setRecordingStock] = useState(false);
+  const [speaking, setSpeaking] = useState(false);
 
   async function confirmCustomerCreation() {
     if (!customerDraft || !selectedWorkspaceId || creatingCustomer) return;
