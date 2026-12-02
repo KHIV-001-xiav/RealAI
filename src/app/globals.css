@@ -1547,3 +1547,123 @@ body {
     white-space: nowrap;
   }
 }
+
+
+.order-lines-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.order-lines-heading strong {
+  color: #dceaff;
+  font-size: .78rem;
+}
+.order-add-line {
+  min-height: 35px;
+  padding: 0 10px;
+  font-size: .67rem;
+}
+.order-line-editor {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(100px, .8fr) minmax(105px, .8fr) auto;
+  align-items: end;
+  gap: 9px;
+  padding: 12px;
+  border: 1px solid rgba(136,166,209,.13);
+  border-radius: 9px;
+  background: rgba(5,16,31,.35);
+}
+.order-line-total {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+  padding-bottom: 8px;
+}
+.order-line-total span {
+  color: #8298b7;
+  font-size: .63rem;
+}
+.order-line-total strong {
+  color: #d9eaff;
+  font-size: .74rem;
+  overflow-wrap: anywhere;
+}
+.order-remove-line {
+  min-height: 38px;
+  padding: 0 8px;
+  border: 1px solid rgba(232,132,132,.18);
+  border-radius: 8px;
+  color: #e9a4a4;
+  background: rgba(167,65,65,.08);
+  cursor: pointer;
+  font-size: .63rem;
+}
+.order-remove-line:disabled {
+  opacity: .35;
+  cursor: not-allowed;
+}
+.order-total-estimate {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 4px 12px;
+  padding: 13px 14px;
+  border: 1px solid rgba(82,215,201,.18);
+  border-radius: 9px;
+  background: rgba(56,177,174,.055);
+}
+.order-total-estimate span {
+  color: #9db5cc;
+  font-size: .7rem;
+}
+.order-total-estimate strong {
+  color: #a9f0dc;
+  font-size: 1.05rem;
+}
+.order-total-estimate small {
+  grid-column: 1 / -1;
+  color: #819ab5;
+  font-size: .63rem;
+}
+.module-form-card .field textarea {
+  width: 100%;
+  min-width: 0;
+  padding: 10px 11px;
+  border: 1px solid rgba(136,166,209,.2);
+  border-radius: 8px;
+  outline: none;
+  color: #edf5ff;
+  background: #101f35;
+  font: inherit;
+  font-size: .78rem;
+  resize: vertical;
+}
+.module-form-card .field textarea:focus {
+  border-color: #5799f7;
+}
+@media (max-width: 760px) {
+  .order-line-editor {
+    grid-template-columns: minmax(0,1fr) minmax(95px,.7fr);
+  }
+  .order-line-total {
+    padding: 0;
+  }
+  .order-remove-line {
+    justify-self: end;
+    min-width: 76px;
+  }
+}
+@media (max-width: 430px) {
+  .order-line-editor {
+    grid-template-columns: minmax(0,1fr);
+  }
+  .order-line-total {
+    grid-template-columns: 1fr auto;
+    align-items: center;
+  }
+  .order-remove-line {
+    justify-self: stretch;
+    width: 100%;
+  }
+}
