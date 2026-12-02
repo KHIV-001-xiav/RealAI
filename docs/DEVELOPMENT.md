@@ -44,6 +44,39 @@ Open `http://localhost:3000`. Run `npm run typecheck` and `npm run build` before
 
 Email confirmation redirects to `/auth/callback`. In Supabase Auth URL Configuration, add the local callback URL `http://localhost:3000/auth/callback` and the deployed callback URL for the production domain.
 
+## XiAV business command centre
+
+The signed-in dashboard exposes a voice-first command panel. The browser sends typed or recognised speech to server actions; those actions call Supabase through the signed-in user's cookie session. There is no service-role key in the browser.
+
+### Read-only commands
+
+- `Check my inventory`
+- `Show my orders`
+- `How many customers do I have?`
+- `Give me a business summary`
+
+Reads are limited to organisations the signed-in user belongs to. Existing RLS policies remain in force.
+
+### Approval-gated writes
+
+**Create a customer:** say or type a command such as:
+
+`Add customer Jane Doe, phone 0700000000, email jane@example.com`
+
+XiAV prepares an editable proposal. Select the target workspace if the account belongs to more than one. No row is inserted until the user presses **Confirm & create customer**. The server action rechecks the session, membership and role. Existing customer RLS allows owner, admin, manager and staff roles; viewers are blocked.
+
+**Record received stock:** say or type:
+
+`Receive stock 12 for Maize Flour`
+
+XiAV matches the product against active products in the user's workspaces. If multiple products match, the user chooses the correct product and workspace. The user reviews the quantity and confirms. The server action checks the session, product visibility, membership and role, then appends a positive `purchase` stock movement with the authenticated user as `recorded_by`. This records goods already received; it does not create a purchase order or pay a supplier.
+
+These two are the only write actions enabled in this iteration. Do not add payment, external messaging, supplier purchasing, stock reservation or other consequential automation without a separate approval and audit design.
+
+### Agent integration status
+
+Command routing and product matching in this iteration are deterministic rules, not general-purpose model reasoning. A Groq or other model provider still needs a server-only API key and a separate provider integration. Never place an AI provider key in a `NEXT_PUBLIC_*` variable or commit it to Git.
+
 ## Deployment
 
 In Vercel, add the three environment variables above to the Preview and Production environments. Set `NEXT_PUBLIC_SITE_URL` to the exact deployed origin in each environment, then redeploy. Add the matching callback URLs in Supabase Auth URL Configuration.
