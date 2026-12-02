@@ -241,6 +241,8 @@ export function CommandCentre({ workspaces, products }: { workspaces: WorkspaceC
     event.preventDefault();
     if (!command.trim() || running) return;
     if (/^(?:please\s+)?(?:receive|record)\s+stock\b/i.test(command.trim())) {
+      setCustomerDraft(null);
+      setStockDraft(null);
       const proposedStock = parseStockDraft(command);
       if (!proposedStock) {
         setNotice("Try: receive stock 12 for Maize Flour.");
@@ -270,6 +272,7 @@ export function CommandCentre({ workspaces, products }: { workspaces: WorkspaceC
 
     const proposedCustomer = parseCustomerDraft(command);
     if (/^(?:please\s+)?(?:add|create|register)\s+(?:a\s+)?customer\b/i.test(command.trim())) {
+      setStockDraft(null);
       if (!proposedCustomer) {
         setNotice("Try: add customer Jane Doe, phone 07..., email jane@example.com.");
         return;
@@ -287,6 +290,7 @@ export function CommandCentre({ workspaces, products }: { workspaces: WorkspaceC
 
     setRunning(true);
     setCustomerDraft(null);
+    setStockDraft(null);
     setReply("");
     setNotice("XiAV is checking your business workspace…");
     try {
