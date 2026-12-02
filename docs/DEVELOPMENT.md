@@ -50,13 +50,13 @@ The signed-in navigation routes to dedicated workspaces:
 
 - `/dashboard/customers` — search and list customers; add a customer to a selected business.
 - `/dashboard/inventory` — list products and calculated stock, filter products, add products (owner/admin/manager only), and record stock receipts.
-- `/dashboard/orders` — search and review orders, customer names, order status, payment status and totals. Order entry and fulfilment actions are not enabled in this slice.
+- `/dashboard/orders` — create draft orders with one or more product lines, optional customer and notes; search and review orders, line items, status, payment status and totals. Fulfilment, stock reservation and payment capture are not enabled.
 - `/dashboard/ai-team` — specialist agent cards and voice-first command centre.
 - `/dashboard/approvals` — explains the current confirmation rules and which operations are disabled.
 
 All module data is fetched using the authenticated Supabase server client and scoped to the user's workspace memberships. No client-supplied organization ID is trusted for writes; server actions recheck membership and role. The app uses responsive mobile navigation so all modules can be reached from a phone.
 
-The database currently has no approval-request table. Customer and stock changes are confirmed inline at the time of the action; there is not yet a durable multi-user approval inbox.
+The database currently has no approval-request table. Customer and stock changes are confirmed inline at the time of the action; there is not yet a durable multi-user approval inbox. Creating an order explicitly creates a draft order; it does not confirm fulfilment, reserve stock or collect payment.
 
 ## XiAV business command centre
 
@@ -86,6 +86,14 @@ XiAV prepares an editable proposal. Select the target workspace if the account b
 XiAV matches the product against active products in the user's workspaces. If multiple products match, the user chooses the correct product and workspace. The user reviews the quantity and confirms. The server action checks the session, product visibility, membership and role, then appends a positive `purchase` stock movement with the authenticated user as `recorded_by`. This records goods already received; it does not create a purchase order or pay a supplier.
 
 These two are the only write actions enabled in this iteration. Do not add payment, external messaging, supplier purchasing, stock reservation or other consequential automation without a separate approval and audit design.
+
+### Create a draft order
+
+Open `/dashboard/orders`, choose a business workspace, optionally choose an active customer, add one or more active products and quantities, then press **Create draft order**.
+
+The server action rechecks the signed-in user's session and workspace role, then calls the existing `public.create_order` PostgreSQL function. That function is executable by the `authenticated` role only, runs as the caller (not SECURITY DEFINER), uses an empty search path, and independently checks workspace membership, active customer/product ownership, line count and quantity limits. It reads the current selling prices from the database, calculates the total server-side, and inserts the order plus all order items in the same database transaction. The UI's total is only an estimate; the database's calculated total is authoritative.
+
+Each submission carries a UUID request key. If the client retries the same request, the function returns the existing order instead of making a duplicate. It creates a `draft` order with `unpaid` payment status. It does not deduct stock, reserve stock, send an invoice, collect payment or fulfil the order.
 
 ### Agent integration status
 
