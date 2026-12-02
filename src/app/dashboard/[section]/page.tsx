@@ -174,6 +174,14 @@ export default async function DashboardModulePage({
           />
         </section>
       )}
+      {section === "storefront" && (
+        <StorefrontSettings
+          workspaces={workspaces}
+          settings={storefrontSettings}
+          saved={query.saved === "1"}
+          error={query.error}
+        />
+      )}
       {section === "approvals" && (
         <section className="module-page">
           <div className="module-page-heading">
