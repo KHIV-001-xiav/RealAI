@@ -129,3 +129,83 @@ export async function runBusinessCommand(command: string): Promise<AgentReply> {
     message: "I can currently check inventory and low stock, summarise orders and sales, count active customers, or give a business snapshot. I won't change records without a separate confirmation workflow.",
   };
 }
+
+
+export type CustomerCreationInput = {
+  organizationId: string;
+  name: string;
+  businessName?: string;
+  phone?: string;
+  email?: string;
+};
+
+/**
+ * Creates a customer only after an explicit owner action in the UI.
+ * Authentication, membership, role, and field validation are repeated here;
+ * client-supplied workspace IDs are never trusted on their own.
+ */
+export async function createCustomerWithApproval(
+  input: CustomerCreationInput,
+): Promise<AgentReply> {
+  if (!isSupabaseConfigured()) {
+    return { ok: false, message: "XiAV is not connected to its business database." };
+  }
+
+  const organizationId = typeof input.organizationId === "string" ? input.organizationId.trim() : "";
+  const name = typeof input.name === "string" ? input.name.trim() : "";
+  const businessName = typeof input.businessName === "string" ? input.businessName.trim() : "";
+  const phone = typeof input.phone === "string" ? input.phone.trim() : "";
+  const email = typeof input.email === "string" ? input.email.trim().toLowerCase() : "";
+
+  if (!organizationId || name.length < 1 || name.length > 160) {
+    return { ok: false, message: "A valid business workspace and customer name are required." };
+  }
+  if (businessName.length > 160 || phone.length > 40 || email.length > 254) {
+    return { ok: false, message: "One of the customer details is too long. Please review the fields." };
+  }
+  if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    return { ok: false, message: "That email address doesn't look valid. Correct it before saving." };
+  }
+
+  const supabase = await createClient();
+  const { data: auth, error: authError } = await supabase.auth.getClaims();
+  const userId = auth?.claims?.sub;
+  if (authError || !userId) {
+    return { ok: false, message: "Your session has expired. Sign in again before adding a customer." };
+  }
+
+  const { data: membership, error: membershipError } = await supabase
+    .from("organization_members")
+    .select("role")
+    .eq("organization_id", organizationId)
+    .eq("user_id", userId)
+    .maybeSingle();
+
+  if (membershipError || !membership) {
+    return { ok: false, message: "You don't have access to that business workspace." };
+  }
+
+  const permittedRoles = ["owner", "admin", "manager", "staff"];
+  if (!permittedRoles.includes(membership.role)) {
+    return { ok: false, message: "Your workspace role does not allow customer creation." };
+  }
+
+  const { data, error } = await supabase
+    .from("customers")
+    .insert({
+      organization_id: organizationId,
+      name,
+      business_name: businessName || null,
+      phone: phone || null,
+      email: email || null,
+      is_active: true,
+    })
+    .select("id,name")
+    .single();
+
+  if (error || !data) {
+    return { ok: false, message: "XiAV couldn't save that customer. No customer was confirmed as created." };
+  }
+
+  return { ok: true, message: `Customer created: ${data.name}. The record is saved in the selected business workspace.` };
+}
