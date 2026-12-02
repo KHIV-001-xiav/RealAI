@@ -147,6 +147,9 @@ export type CustomerCreationInput = {
 export async function createCustomerWithApproval(
   input: CustomerCreationInput,
 ): Promise<AgentReply> {
+  if (!input || typeof input !== "object") {
+    return { ok: false, message: "Customer details are missing. Please prepare the record again." };
+  }
   if (!isSupabaseConfigured()) {
     return { ok: false, message: "XiAV is not connected to its business database." };
   }
