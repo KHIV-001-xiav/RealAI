@@ -221,7 +221,7 @@ export default async function DashboardPage({ searchParams }: DashboardProps) {
             </div>
           )}
 
-          <CommandCentre />
+          <CommandCentre workspaces={organizations.map((organization) => ({ id: organization.id, name: organization.name }))} />
 
           <details
             className="create-workspace-details"
