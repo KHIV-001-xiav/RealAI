@@ -1,11 +1,10 @@
-import Image from "next/image";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
-import { signOutAction } from "@/app/auth/actions";
 import { createWorkspaceAction } from "@/app/dashboard/actions";
 import { CommandCentre } from "@/components/command-centre";
+import { DashboardShell } from "@/components/dashboard-shell";
 
 type DashboardProps = {
   searchParams: Promise<{ issue?: string; created?: string }>;
@@ -118,80 +117,14 @@ export default async function DashboardPage({ searchParams }: DashboardProps) {
     (email.includes("@") ? email.split("@")[0] : email);
 
   return (
-    <main className="dashboard-layout">
-      <aside className="sidebar">
-        <Link className="brand-lockup dashboard-brand-lockup" href="/" aria-label="XiAV home">
-          <Image
-            src="/xiav-primary-logo.webp"
-            alt="XiAV — Intelligence, Innovation, Impact. Africa and beyond."
-            width={164}
-            height={78}
-            priority
-            unoptimized
-            className="dashboard-brand-image"
-          />
-        </Link>
-
-        <div className="sidebar-label">WORKSPACE</div>
-        <nav className="sidebar-nav" aria-label="Main navigation">
-          <span className="nav-link nav-link-active" aria-current="page">
-            <span className="nav-symbol">◫</span> Overview
-          </span>
-          <span className="nav-link nav-link-muted">
-            <span className="nav-symbol">▤</span> Customers
-            <small>Coming next</small>
-          </span>
-          <span className="nav-link nav-link-muted">
-            <span className="nav-symbol">▦</span> Inventory
-            <small>Coming next</small>
-          </span>
-          <span className="nav-link nav-link-muted">
-            <span className="nav-symbol">↗</span> Orders
-            <small>Coming next</small>
-          </span>
-          <span className="nav-link nav-link-muted">
-            <span className="nav-symbol">◇</span> AI team
-            <small>Building</small>
-          </span>
-          <span className="nav-link nav-link-muted">
-            <span className="nav-symbol">◷</span> Approvals
-            <small>Coming next</small>
-          </span>
-        </nav>
-
-        <div className="sidebar-bottom">
-          <span className="secure-indicator"><i /> Secure workspace</span>
-          <span className="sidebar-email">{email}</span>
-        </div>
-      </aside>
-
-      <section className="dashboard-main">
-        <header className="dashboard-topbar">
-          <div className="topbar-heading">
-            <p className="eyebrow">YOUR COMMAND CENTRE</p>
-            <p className="topbar-subtitle">Business operations, in one place.</p>
-          </div>
-          <div className="topbar-account-actions">
-            <div className="account-chip">
-              <span className="account-avatar">
-                {displayName.slice(0, 1).toUpperCase()}
-              </span>
-              <span className="account-name">{displayName}</span>
-            </div>
-            <form action={signOutAction}>
-              <button className="topbar-signout" type="submit">Sign out</button>
-            </form>
-          </div>
-        </header>
-
-        <div className="dashboard-content">
+    <DashboardShell email={email} displayName={displayName} activeSection="overview">
+      <div className="dashboard-content">
           <section className="welcome-row">
             <div className="welcome-copy">
               <p className="eyebrow">XIAV WORKSPACE</p>
               <h1>Good to have you here, {displayName}.</h1>
               <p className="muted">
-                Your business command centre is taking shape. Meet the tools
-                XiAV is building to help you run the work.
+                Your customers, inventory, orders and AI workforce now have dedicated workspaces. Choose a module from the navigation to get to work.
               </p>
             </div>
             <div className="status-pill"><i /> Account secured</div>
@@ -297,11 +230,9 @@ export default async function DashboardPage({ searchParams }: DashboardProps) {
           )}
 
           <p className="dashboard-footnote">
-            XiAV is being built in stages. Your secure workspace is active;
-            live business modules and AI agent actions are being connected next.
+            Your private business workspaces are protected by organisation-level access rules.
           </p>
-        </div>
-      </section>
-    </main>
+      </div>
+    </DashboardShell>
   );
 }
