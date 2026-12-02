@@ -320,7 +320,7 @@ export function CommandCentre({ workspaces, products }: { workspaces: WorkspaceC
               <span className="agent-symbol" aria-hidden="true">
                 {agent.symbol}
               </span>
-              <span className="agent-status">{agent.name === "Inventory agent" || agent.name === "Operations agent" ? "Read-only active" : agent.name === "Customer care agent" ? "Approval actions" : "In development"}</span>
+              <span className="agent-status">{agent.name === "Operations agent" ? "Read-only active" : agent.name === "Inventory agent" || agent.name === "Customer care agent" ? "Approval actions" : "In development"}</span>
             </div>
             <h3>{agent.name}</h3>
             <p>{agent.description}</p>
@@ -338,8 +338,8 @@ export function CommandCentre({ workspaces, products }: { workspaces: WorkspaceC
         <div>
           <strong>XiAV can read live records and prepare approved actions</strong>
           <p>
-            Check inventory, customers and orders. You can also ask XiAV to prepare
-            a new customer record; it is saved only after you review and confirm it.
+            Check inventory, customers and orders. You can approve customer creation
+            and stock receipts after reviewing the product, quantity and workspace.
           </p>
         </div>
       </div>
@@ -361,7 +361,7 @@ export function CommandCentre({ workspaces, products }: { workspaces: WorkspaceC
             id="xiav-command"
             value={command}
             onChange={(event) => setCommand(event.target.value)}
-            placeholder="e.g. Check low stock or add customer Jane Doe, phone 07…"
+            placeholder="e.g. Check low stock, add customer Jane Doe, or receive stock 12 for Maize Flour…"
             maxLength={1000}
             disabled={running}
           />
@@ -384,6 +384,48 @@ export function CommandCentre({ workspaces, products }: { workspaces: WorkspaceC
         <p className="voice-status" aria-live="polite">
           {notice || (listening ? "Listening…" : "Tap the microphone to speak.")}
         </p>
+        {stockDraft && (
+          <section className="customer-approval-panel stock-approval-panel" aria-label="Review stock receipt">
+            <p className="eyebrow">INVENTORY AGENT · APPROVAL REQUIRED</p>
+            <h3>Review received stock</h3>
+            <p className="customer-approval-copy">
+              This records stock that has already physically arrived. It does not place a purchase order or pay a supplier.
+            </p>
+            {stockDraft.matches.length > 1 ? (
+              <label className="customer-approval-field">
+                <span>Choose matching product</span>
+                <select value={selectedProductId} onChange={(event) => setSelectedProductId(event.target.value)}>
+                  <option value="">Choose a product</option>
+                  {stockDraft.matches.map((product) => (
+                    <option key={product.id} value={product.id}>
+                      {product.name} ({product.sku}) · {product.workspace_name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            ) : (
+              <div className="stock-product-match">
+                <span>Product</span>
+                <strong>{stockDraft.matches[0].name}</strong>
+                <small>{stockDraft.matches[0].sku} · {stockDraft.matches[0].workspace_name}</small>
+              </div>
+            )}
+            <label className="customer-approval-field">
+              <span>Quantity received ({stockDraft.matches.find((product) => product.id === selectedProductId)?.unit ?? stockDraft.matches[0].unit})</span>
+              <input type="number" min="0.000001" step="any" value={stockDraft.quantity} onChange={(event) => setStockDraft({ ...stockDraft, quantity: event.target.value })} />
+            </label>
+            <label className="customer-approval-field">
+              <span>Receipt note (optional)</span>
+              <input value={stockDraft.note} maxLength={1000} placeholder="e.g. Delivered by supplier today" onChange={(event) => setStockDraft({ ...stockDraft, note: event.target.value })} />
+            </label>
+            <div className="customer-approval-actions">
+              <button type="button" className="button button-secondary" onClick={() => { setStockDraft(null); setCommand(""); }} disabled={recordingStock}>Cancel</button>
+              <button type="button" className="button button-primary" onClick={confirmStockReceipt} disabled={recordingStock || !selectedProductId || !(Number(stockDraft.quantity) > 0)}>
+                {recordingStock ? "Saving…" : "Confirm stock receipt"}
+              </button>
+            </div>
+          </section>
+        )}
         {customerDraft && (
           <section className="customer-approval-panel" aria-label="Review new customer">
             <p className="eyebrow">CUSTOMER AGENT · APPROVAL REQUIRED</p>
