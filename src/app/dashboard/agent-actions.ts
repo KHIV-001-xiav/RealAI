@@ -384,3 +384,130 @@ export async function createProductWithApproval(
   }
   return { ok: true, message: `Product added: ${data.name} (SKU ${data.sku}).` };
 }
+
+
+export type OrderCreationInput = {
+  organizationId: string;
+  requestKey: string;
+  customerId?: string | null;
+  notes?: string;
+  lines: Array<{ productId: string; quantity: number }>;
+};
+
+export type OrderCreationResult = AgentReply & {
+  orderId?: string;
+  orderNumber?: string;
+  totalAmount?: number;
+  currency?: string;
+  created?: boolean;
+};
+
+/**
+ * Creates a draft order and all order lines through the existing database
+ * transaction. The RPC revalidates workspace membership, customer/product
+ * ownership, prices, line counts and quantities inside PostgreSQL.
+ */
+export async function createOrderWithApproval(
+  input: OrderCreationInput,
+): Promise<OrderCreationResult> {
+  if (!input || typeof input !== "object") {
+    return { ok: false, message: "Order details are missing." };
+  }
+
+  const organizationId = typeof input.organizationId === "string" ? input.organizationId.trim() : "";
+  const requestKey = typeof input.requestKey === "string" ? input.requestKey.trim() : "";
+  const customerId = typeof input.customerId === "string" && input.customerId.trim()
+    ? input.customerId.trim()
+    : null;
+  const notes = typeof input.notes === "string" ? input.notes.trim() : "";
+  const lines = Array.isArray(input.lines) ? input.lines : [];
+
+  if (!organizationId || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(requestKey)) {
+    return { ok: false, message: "Choose a business workspace and try creating the order again." };
+  }
+  if (notes.length > 4000 || lines.length < 1 || lines.length > 50) {
+    return { ok: false, message: "An order needs between 1 and 50 product lines. Notes must be 4,000 characters or fewer." };
+  }
+
+  const validatedLines: Array<{ product_id: string; quantity: number }> = [];
+  for (const line of lines) {
+    const productId = typeof line?.productId === "string" ? line.productId.trim() : "";
+    const quantity = Number(line?.quantity);
+    if (!productId || !Number.isFinite(quantity) || quantity <= 0 || quantity > 1_000_000_000 ||
+        Math.round(quantity * 1000) !== quantity * 1000) {
+      return { ok: false, message: "Each order line needs a product and a positive quantity with no more than three decimal places." };
+    }
+    validatedLines.push({ product_id: productId, quantity });
+  }
+
+  if (!isSupabaseConfigured()) {
+    return { ok: false, message: "XiAV is not connected to its business database." };
+  }
+
+  const supabase = await createClient();
+  const { data: auth, error: authError } = await supabase.auth.getClaims();
+  const userId = auth?.claims?.sub;
+  if (authError || !userId) {
+    return { ok: false, message: "Your session has expired. Sign in again before creating an order." };
+  }
+
+  const { data: membership, error: membershipError } = await supabase
+    .from("organization_members")
+    .select("role")
+    .eq("organization_id", organizationId)
+    .eq("user_id", userId)
+    .maybeSingle();
+
+  if (membershipError || !membership) {
+    return { ok: false, message: "You don't have access to that business workspace." };
+  }
+  if (!["owner", "admin", "manager", "staff"].includes(membership.role)) {
+    return { ok: false, message: "Your workspace role does not allow order creation." };
+  }
+
+  const { data, error } = await supabase.rpc("create_order", {
+    p_organization_id: organizationId,
+    p_request_key: requestKey,
+    p_customer_id: customerId,
+    p_lines: validatedLines,
+    p_notes: notes || null,
+  });
+
+  if (error || !data || typeof data !== "object") {
+    return {
+      ok: false,
+      message: error?.message?.includes("permission")
+        ? "Your workspace role does not allow this order."
+        : error?.message?.includes("customer")
+          ? "Choose an active customer from the selected workspace."
+          : error?.message?.includes("product")
+            ? "One of the selected products is not active in this workspace."
+            : "XiAV could not create the order. Please review the details and try again.",
+    };
+  }
+
+  const result = data as {
+    order_id?: string;
+    order_number?: string;
+    total_amount?: number;
+    currency?: string;
+    created?: boolean;
+    status?: string;
+  };
+
+  if (!result.order_id || !result.order_number) {
+    return { ok: false, message: "The database did not return a confirmed order record." };
+  }
+
+  return {
+    ok: true,
+    orderId: result.order_id,
+    orderNumber: result.order_number,
+    totalAmount: Number(result.total_amount ?? 0),
+    currency: result.currency ?? "UGX",
+    created: result.created === true,
+    message: result.created === false
+      ? `Order ${result.order_number} was already submitted. XiAV returned the existing draft to prevent a duplicate.`
+      : `Draft order ${result.order_number} was created successfully. You can review it in Orders.`,
+  };
+}
