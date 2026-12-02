@@ -10,6 +10,7 @@ const navigation = [
   { id: "orders", label: "Orders", href: "/dashboard/orders", symbol: "↗" },
   { id: "ai-team", label: "AI team", href: "/dashboard/ai-team", symbol: "◇" },
   { id: "approvals", label: "Approvals", href: "/dashboard/approvals", symbol: "◷" },
+  { id: "storefront", label: "Storefront", href: "/dashboard/storefront", symbol: "↗" },
 ] as const;
 
 export function DashboardShell({
