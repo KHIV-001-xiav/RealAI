@@ -1176,3 +1176,24 @@ body {
   color: #8da7c5;
   font-size: .66rem;
 }
+
+
+.agent-reply-wrap {
+  display: grid;
+  gap: 8px;
+}
+.agent-read-aloud-button {
+  justify-self: end;
+  min-height: 34px;
+  padding: 0 11px;
+  border: 1px solid rgba(93, 158, 244, .25);
+  border-radius: 8px;
+  color: #a9cef5;
+  background: rgba(62, 121, 210, .1);
+  cursor: pointer;
+  font-size: .68rem;
+  font-weight: 700;
+}
+.agent-read-aloud-button:active {
+  background: rgba(62, 121, 210, .22);
+}
