@@ -159,6 +159,35 @@ export function CommandCentre({ workspaces, products }: { workspaces: WorkspaceC
     }
   }
 
+  async function confirmStockReceipt() {
+    if (!stockDraft || !selectedProductId || recordingStock) return;
+    const selectedProduct = stockDraft.matches.find((product) => product.id === selectedProductId);
+    if (!selectedProduct) {
+      setNotice("Choose the product that matches the stock you received.");
+      return;
+    }
+
+    setRecordingStock(true);
+    setNotice("Recording the approved stock receipt…");
+    try {
+      const result = await recordReceivedStockWithApproval({
+        productId: selectedProduct.id,
+        quantity: Number(stockDraft.quantity),
+        note: stockDraft.note,
+      });
+      setReply(result.message);
+      setNotice(result.ok ? "Stock receipt recorded." : "Stock receipt was not recorded.");
+      if (result.ok) {
+        setStockDraft(null);
+        setCommand("");
+      }
+    } catch {
+      setNotice("Something went wrong. XiAV could not confirm that stock was recorded.");
+    } finally {
+      setRecordingStock(false);
+    }
+  }
+
   function startListening() {
     if (typeof window === "undefined") return;
 
@@ -211,6 +240,34 @@ export function CommandCentre({ workspaces, products }: { workspaces: WorkspaceC
   async function reviewCommand(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!command.trim() || running) return;
+    if (/^(?:please\s+)?(?:receive|record)\s+stock\b/i.test(command.trim())) {
+      const proposedStock = parseStockDraft(command);
+      if (!proposedStock) {
+        setNotice("Try: receive stock 12 for Maize Flour.");
+        return;
+      }
+      const query = proposedStock.productQuery.toLowerCase();
+      const matches = products.filter((product) =>
+        product.name.toLowerCase().includes(query) ||
+        product.sku.toLowerCase() === query
+      );
+      if (matches.length === 0) {
+        setNotice("I couldn't find an active product matching that name. Add the product first or check its name.");
+        return;
+      }
+      setStockDraft({
+        quantity: String(proposedStock.quantity),
+        productQuery: proposedStock.productQuery,
+        note: "",
+        matches,
+      });
+      setSelectedProductId(matches.length === 1 ? matches[0].id : "");
+      setCustomerDraft(null);
+      setReply("");
+      setNotice("Review the product and quantity. XiAV will record stock only after you confirm.");
+      return;
+    }
+
     const proposedCustomer = parseCustomerDraft(command);
     if (/^(?:please\s+)?(?:add|create|register)\s+(?:a\s+)?customer\b/i.test(command.trim())) {
       if (!proposedCustomer) {
