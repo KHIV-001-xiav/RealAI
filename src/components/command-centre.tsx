@@ -71,24 +71,31 @@ function parseCustomerDraft(commandText: string): CustomerDraft | null {
   const start = commandText.trim().match(/^(?:please\s+)?(?:add|create|register)\s+(?:a\s+)?customer\s+(.+)$/i);
   if (!start) return null;
 
-  let details = start[1].trim();
-  const emailMatch = details.match(/\bemail\s*[:=]?\s*([^\s,;]+)/i);
-  const phoneMatch = details.match(/\b(?:phone|tel)\s*[:=]?\s*(\+?[0-9][0-9\s().-]{5,})/i);
-  const businessMatch = details.match(/\b(?:business|company)\s*[:=]?\s*([^,;]+)/i);
+  const sections = start[1].split(/[,;]+/).map((item) => item.trim()).filter(Boolean);
+  const name = sections.shift() ?? "";
+  const draft: CustomerDraft = { name, businessName: "", phone: "", email: "" };
 
-  if (emailMatch) details = details.replace(emailMatch[0], " ");
-  if (phoneMatch) details = details.replace(phoneMatch[0], " ");
-  if (businessMatch) details = details.replace(businessMatch[0], " ");
+  for (const field of sections) {
+    const match = field.match(/^(phone|tel|email|business|company)(?:\s+name)?\s*[:=]?\s*(.+)$/i);
+    if (!match) continue;
+    const value = match[2].trim();
+    switch (match[1].toLowerCase()) {
+      case "phone":
+      case "tel":
+        draft.phone = value;
+        break;
+      case "email":
+        draft.email = value;
+        break;
+      case "business":
+      case "company":
+        draft.businessName = value;
+        break;
+    }
+  }
 
-  const name = details.replace(/[;,]+/g, " ").replace(/\s+/g, " ").trim();
-  if (!name || name.length > 160) return null;
-
-  return {
-    name,
-    businessName: businessMatch?.[1]?.trim() ?? "",
-    phone: phoneMatch?.[1]?.trim() ?? "",
-    email: emailMatch?.[1]?.trim() ?? "",
-  };
+  if (!draft.name || draft.name.length > 160) return null;
+  return draft;
 }
 
 export function CommandCentre({ workspaces }: { workspaces: WorkspaceChoice[] }) {
@@ -115,7 +122,10 @@ export function CommandCentre({ workspaces }: { workspaces: WorkspaceChoice[] })
       });
       setReply(result.message);
       setNotice(result.ok ? "Customer record saved." : "Customer was not saved.");
-      if (result.ok) setCustomerDraft(null);
+      if (result.ok) {
+        setCustomerDraft(null);
+        setCommand("");
+      }
     } catch {
       setNotice("Something went wrong. XiAV could not confirm that the customer was saved.");
     } finally {
@@ -227,7 +237,7 @@ export function CommandCentre({ workspaces }: { workspaces: WorkspaceChoice[] })
               <span className="agent-symbol" aria-hidden="true">
                 {agent.symbol}
               </span>
-              <span className="agent-status">{agent.name === "Inventory agent" || agent.name === "Operations agent" ? "Read-only active" : "In development"}</span>
+              <span className="agent-status">{agent.name === "Inventory agent" || agent.name === "Operations agent" ? "Read-only active" : agent.name === "Customer care agent" ? "Approval actions" : "In development"}</span>
             </div>
             <h3>{agent.name}</h3>
             <p>{agent.description}</p>
@@ -243,10 +253,10 @@ export function CommandCentre({ workspaces }: { workspaces: WorkspaceChoice[] })
       <div className="agent-readiness-note">
         <span className="readiness-indicator" />
         <div>
-          <strong>XiAV can now read your live business records</strong>
+          <strong>XiAV can read live records and prepare approved actions</strong>
           <p>
-            Inventory, customer, order and business-summary requests are connected
-            to your signed-in workspace. Changes to records are not enabled yet.
+            Check inventory, customers and orders. You can also ask XiAV to prepare
+            a new customer record; it is saved only after you review and confirm it.
           </p>
         </div>
       </div>
@@ -268,7 +278,7 @@ export function CommandCentre({ workspaces }: { workspaces: WorkspaceChoice[] })
             id="xiav-command"
             value={command}
             onChange={(event) => setCommand(event.target.value)}
-            placeholder="e.g. Check which products are running low…"
+            placeholder="e.g. Check low stock or add customer Jane Doe, phone 07…"
             maxLength={1000}
             disabled={running}
           />
@@ -322,7 +332,7 @@ export function CommandCentre({ workspaces }: { workspaces: WorkspaceChoice[] })
               <input value={customerDraft.email} maxLength={254} type="email" inputMode="email" onChange={(event) => setCustomerDraft({ ...customerDraft, email: event.target.value })} />
             </label>
             <div className="customer-approval-actions">
-              <button type="button" className="button button-secondary" onClick={() => setCustomerDraft(null)} disabled={creatingCustomer}>Cancel</button>
+              <button type="button" className="button button-secondary" onClick={() => { setCustomerDraft(null); setCommand(""); }} disabled={creatingCustomer}>Cancel</button>
               <button type="button" className="button button-primary" onClick={confirmCustomerCreation} disabled={creatingCustomer || !selectedWorkspaceId || !customerDraft.name.trim()}>
                 {creatingCustomer ? "Saving…" : "Confirm & create customer"}
               </button>
