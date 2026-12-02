@@ -68,19 +68,19 @@ type CustomerDraft = {
 };
 
 function parseCustomerDraft(commandText: string): CustomerDraft | null {
-  const start = commandText.trim().match(/^(?:please\\s+)?(?:add|create|register)\\s+(?:a\\s+)?customer\\s+(.+)$/i);
+  const start = commandText.trim().match(/^(?:please\s+)?(?:add|create|register)\s+(?:a\s+)?customer\s+(.+)$/i);
   if (!start) return null;
 
   let details = start[1].trim();
-  const emailMatch = details.match(/\\bemail\\s*[:=]?\\s*([^\\s,;]+)/i);
-  const phoneMatch = details.match(/\\b(?:phone|tel)\\s*[:=]?\\s*(\\+?[0-9][0-9\\s().-]{5,})/i);
-  const businessMatch = details.match(/\\b(?:business|company)\\s*[:=]?\\s*([^,;]+)/i);
+  const emailMatch = details.match(/\bemail\s*[:=]?\s*([^\s,;]+)/i);
+  const phoneMatch = details.match(/\b(?:phone|tel)\s*[:=]?\s*(\+?[0-9][0-9\s().-]{5,})/i);
+  const businessMatch = details.match(/\b(?:business|company)\s*[:=]?\s*([^,;]+)/i);
 
   if (emailMatch) details = details.replace(emailMatch[0], " ");
   if (phoneMatch) details = details.replace(phoneMatch[0], " ");
   if (businessMatch) details = details.replace(businessMatch[0], " ");
 
-  const name = details.replace(/[;,]+/g, " ").replace(/\\s+/g, " ").trim();
+  const name = details.replace(/[;,]+/g, " ").replace(/\s+/g, " ").trim();
   if (!name || name.length > 160) return null;
 
   return {
@@ -96,7 +96,10 @@ export function CommandCentre({ workspaces }: { workspaces: WorkspaceChoice[] })
   const [listening, setListening] = useState(false);
   const [notice, setNotice] = useState("");
   const [reply, setReply] = useState("");
-  const [running, setRunning] = useState(false);\n  const [customerDraft, setCustomerDraft] = useState<CustomerDraft | null>(null);\n  const [selectedWorkspaceId, setSelectedWorkspaceId] = useState(workspaces.length === 1 ? workspaces[0].id : "");\n  const [creatingCustomer, setCreatingCustomer] = useState(false);
+  const [running, setRunning] = useState(false);
+  const [customerDraft, setCustomerDraft] = useState<CustomerDraft | null>(null);
+  const [selectedWorkspaceId, setSelectedWorkspaceId] = useState(workspaces.length === 1 ? workspaces[0].id : "");
+  const [creatingCustomer, setCreatingCustomer] = useState(false);
 
   async function confirmCustomerCreation() {
     if (!customerDraft || !selectedWorkspaceId || creatingCustomer) return;
@@ -173,7 +176,7 @@ export function CommandCentre({ workspaces }: { workspaces: WorkspaceChoice[] })
     event.preventDefault();
     if (!command.trim() || running) return;
     const proposedCustomer = parseCustomerDraft(command);
-    if (/^(?:please\\s+)?(?:add|create|register)\\s+(?:a\\s+)?customer\\b/i.test(command.trim())) {
+    if (/^(?:please\s+)?(?:add|create|register)\s+(?:a\s+)?customer\b/i.test(command.trim())) {
       if (!proposedCustomer) {
         setNotice("Try: add customer Jane Doe, phone 07..., email jane@example.com.");
         return;
