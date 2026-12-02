@@ -212,3 +212,89 @@ export async function createCustomerWithApproval(
 
   return { ok: true, message: `Customer created: ${data.name}. The record is saved in the selected business workspace.` };
 }
+
+
+export type StockReceiptInput = {
+  productId: string;
+  quantity: number;
+  note?: string;
+};
+
+/**
+ * Records stock that has already been physically received.
+ * It appends a positive stock movement and never creates a purchase order.
+ */
+export async function recordReceivedStockWithApproval(
+  input: StockReceiptInput,
+): Promise<AgentReply> {
+  if (!input || typeof input !== "object") {
+    return { ok: false, message: "Stock receipt details are missing. Please prepare the receipt again." };
+  }
+
+  const productId = typeof input.productId === "string" ? input.productId.trim() : "";
+  const quantity = Number(input.quantity);
+  const note = typeof input.note === "string" ? input.note.trim() : "";
+
+  if (!productId || !Number.isFinite(quantity) || quantity <= 0 || quantity > 1_000_000_000) {
+    return { ok: false, message: "Enter a valid positive quantity before recording received stock." };
+  }
+  if (note.length > 1000) {
+    return { ok: false, message: "The stock receipt note is too long." };
+  }
+  if (!isSupabaseConfigured()) {
+    return { ok: false, message: "XiAV is not connected to its business database." };
+  }
+
+  const supabase = await createClient();
+  const { data: auth, error: authError } = await supabase.auth.getClaims();
+  const userId = auth?.claims?.sub;
+  if (authError || !userId) {
+    return { ok: false, message: "Your session has expired. Sign in again before recording stock." };
+  }
+
+  const { data: product, error: productError } = await supabase
+    .from("products")
+    .select("id,organization_id,name,unit,is_active")
+    .eq("id", productId)
+    .maybeSingle();
+
+  if (productError || !product || !product.is_active) {
+    return { ok: false, message: "That active product could not be found in your authorised workspaces." };
+  }
+
+  const { data: membership, error: membershipError } = await supabase
+    .from("organization_members")
+    .select("role")
+    .eq("organization_id", product.organization_id)
+    .eq("user_id", userId)
+    .maybeSingle();
+
+  if (membershipError || !membership) {
+    return { ok: false, message: "You don't have access to the workspace that owns this product." };
+  }
+
+  const permittedRoles = ["owner", "admin", "manager", "staff"];
+  if (!permittedRoles.includes(membership.role)) {
+    return { ok: false, message: "Your workspace role does not allow stock receipt recording." };
+  }
+
+  const { error: movementError } = await supabase
+    .from("stock_movements")
+    .insert({
+      organization_id: product.organization_id,
+      product_id: product.id,
+      movement_type: "purchase",
+      quantity_delta: quantity,
+      note: note || "Received stock recorded in XiAV after user approval.",
+      recorded_by: userId,
+    });
+
+  if (movementError) {
+    return { ok: false, message: "XiAV could not record the stock receipt. The inventory ledger was not confirmed as updated." };
+  }
+
+  return {
+    ok: true,
+    message: `Recorded ${quantity} ${product.unit} received for ${product.name}. The stock movement has been added to the inventory ledger.`,
+  };
+}
