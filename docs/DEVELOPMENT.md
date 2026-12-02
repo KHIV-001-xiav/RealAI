@@ -53,8 +53,11 @@ The signed-in navigation routes to dedicated workspaces:
 - `/dashboard/orders` — create draft orders with one or more product lines, optional customer and notes; search and review orders, line items, status, payment status and totals. Fulfilment, stock reservation and payment capture are not enabled.
 - `/dashboard/ai-team` — specialist agent cards and voice-first command centre.
 - `/dashboard/approvals` — explains the current confirmation rules and which operations are disabled.
+- `/dashboard/storefront` — owners, admins and managers can configure and publish a public product catalogue for each workspace.
 
-All module data is fetched using the authenticated Supabase server client and scoped to the user's workspace memberships. No client-supplied organization ID is trusted for writes; server actions recheck membership and role. The app uses responsive mobile navigation so all modules can be reached from a phone.
+The customer-facing route `/store/[slug]` is a public, mobile-friendly catalogue. It shows only active product names, categories, units and selling prices for a storefront that its business has explicitly published. It does not expose product cost prices, stock movements, customer records or private orders. Customers can use the configured WhatsApp contact link to reach the business. Public checkout, customer accounts and order tracking are not enabled yet.
+
+All private module data is fetched using the authenticated Supabase server client and scoped to the user's workspace memberships. No client-supplied organization ID is trusted for writes; server actions recheck membership and role. The app uses responsive mobile navigation so all modules can be reached from a phone.
 
 The database currently has no approval-request table. Customer and stock changes are confirmed inline at the time of the action; there is not yet a durable multi-user approval inbox. Creating an order explicitly creates a draft order; it does not confirm fulfilment, reserve stock or collect payment.
 
