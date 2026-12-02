@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import { createCustomerWithApproval, runBusinessCommand } from "@/app/dashboard/agent-actions";
+import { createCustomerWithApproval, recordReceivedStockWithApproval, runBusinessCommand } from "@/app/dashboard/agent-actions";
 
 type SpeechAlternative = { transcript: string };
 type SpeechResult = { [index: number]: SpeechAlternative; isFinal: boolean };
@@ -66,6 +66,20 @@ type CustomerDraft = {
   phone: string;
   email: string;
 };
+type AgentProductChoice = {
+  id: string;
+  organization_id: string;
+  name: string;
+  sku: string;
+  unit: string;
+  workspace_name: string;
+};
+type StockDraft = {
+  quantity: string;
+  productQuery: string;
+  note: string;
+  matches: AgentProductChoice[];
+};
 
 function parseCustomerDraft(commandText: string): CustomerDraft | null {
   const start = commandText.trim().match(/^(?:please\s+)?(?:add|create|register)\s+(?:a\s+)?customer\s+(.+)$/i);
@@ -98,7 +112,16 @@ function parseCustomerDraft(commandText: string): CustomerDraft | null {
   return draft;
 }
 
-export function CommandCentre({ workspaces }: { workspaces: WorkspaceChoice[] }) {
+function parseStockDraft(commandText: string): { quantity: number; productQuery: string } | null {
+  const match = commandText.trim().match(/^(?:please\s+)?(?:receive|record)\s+stock\s+(\d+(?:\.\d+)?)\s+(?:for|of)\s+(.+)$/i);
+  if (!match) return null;
+  const quantity = Number(match[1]);
+  const productQuery = match[2].trim();
+  if (!Number.isFinite(quantity) || quantity <= 0 || !productQuery) return null;
+  return { quantity, productQuery };
+}
+
+export function CommandCentre({ workspaces, products }: { workspaces: WorkspaceChoice[]; products: AgentProductChoice[] }) {
   const [command, setCommand] = useState("");
   const [listening, setListening] = useState(false);
   const [notice, setNotice] = useState("");
@@ -107,6 +130,9 @@ export function CommandCentre({ workspaces }: { workspaces: WorkspaceChoice[] })
   const [customerDraft, setCustomerDraft] = useState<CustomerDraft | null>(null);
   const [selectedWorkspaceId, setSelectedWorkspaceId] = useState(workspaces.length === 1 ? workspaces[0].id : "");
   const [creatingCustomer, setCreatingCustomer] = useState(false);
+  const [stockDraft, setStockDraft] = useState<StockDraft | null>(null);
+  const [selectedProductId, setSelectedProductId] = useState("");
+  const [recordingStock, setRecordingStock] = useState(false);
 
   async function confirmCustomerCreation() {
     if (!customerDraft || !selectedWorkspaceId || creatingCustomer) return;
