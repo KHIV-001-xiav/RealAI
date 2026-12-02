@@ -34,6 +34,10 @@ The `feat/xiav-app-foundation` branch currently includes:
 - Cookie-based server sessions using `@supabase/ssr`.
 - A protected dashboard and private business workspace listing.
 - A voice-first command centre with typed-input fallback.
+- Dedicated Customers, Inventory, Orders, AI Team and Approvals routes in the signed-in dashboard.
+- Customer records can be searched and created in a selected workspace.
+- Product records can be added by workspace owners, admins or managers; stock receipts can be recorded after review.
+- Orders can be searched and reviewed, with order/payment status and customer information.
 - Authenticated, organisation-scoped business summaries, customer counts, order summaries and inventory reads.
 - An approval-gated customer creation action.
 - An approval-gated stock receipt action that records only stock already physically received.
