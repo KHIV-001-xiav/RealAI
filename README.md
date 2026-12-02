@@ -34,7 +34,8 @@ The `feat/xiav-app-foundation` branch currently includes:
 - Cookie-based server sessions using `@supabase/ssr`.
 - A protected dashboard and private business workspace listing.
 - A voice-first command centre with typed-input fallback.
-- Dedicated Customers, Inventory, Orders, AI Team and Approvals routes in the signed-in dashboard.
+- Dedicated Customers, Inventory, Orders, AI Team, Approvals and Storefront routes in the signed-in dashboard.
+- A business owner, admin or manager can publish a public, mobile-friendly product catalogue at `/store/[slug]`; only explicitly published active product information is visible.
 - Customer records can be searched and created in a selected workspace.
 - Product records can be added by workspace owners, admins or managers; stock receipts can be recorded after review.
 - Orders can be created as drafts with product lines, optional customer and notes; the database validates and calculates totals in one transaction. Saved orders can be searched and reviewed with their line items.
@@ -56,7 +57,7 @@ The customer and stock receipt operations are allowed only to workspace owners, 
 
 The connected Supabase project already has baseline tables for profiles, organisations, memberships, customers, products, orders, inventory movements, order items and audit events. Row Level Security is enabled on those tables. This work does not recreate or overwrite that schema.
 
-**Still in development:** general-purpose AI reasoning/provider integration, purchase orders and supplier workflows, order fulfilment and stock reservation, customer messaging, MoMo/bank reconciliation, payments and finance automation. The current command routing is deterministic; no AI provider key is connected yet.
+**Still in development:** public customer checkout, customer accounts and order tracking; general-purpose AI reasoning/provider integration, purchase orders and supplier workflows, order fulfilment and stock reservation, customer messaging, MoMo/bank reconciliation, payments and finance automation. The current command routing is deterministic; no AI provider key is connected yet.
 
 ## Getting started
 
