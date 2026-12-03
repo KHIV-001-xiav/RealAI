@@ -70,3 +70,27 @@ Before expanding scope, validate:
 3. What records do businesses already keep, and in what format?
 4. Which communication and payment channels are essential in the first market?
 5. What price would be affordable and sustainable?
+
+
+## 9. Next product layer: Demand-driven Trade Network
+
+The next product layer connects customer demand with business supply. It should not depend on customers searching through long lists of businesses. A buyer describes a need; businesses publish the products, quantities and locations they can serve; XiAV finds relevant suppliers and helps both sides exchange quotations.
+
+Start with wholesale and agricultural trade in Uganda, while designing the data model to support other African markets and product categories. Validate the first categories with real buyers and suppliers rather than assuming one catalogue fits every market.
+
+The matching system should consider:
+- Product and category relevance.
+- Quantity available and minimum order size.
+- Indicative price and the buyer's stated budget.
+- Supplier location, buyer destination and service area.
+- Preparation or delivery lead time.
+
+The first network milestone uses transparent deterministic ranking. A later AI layer may interpret informal, multilingual or voice-based demand, but it must not invent stock, prices, trust scores or supplier commitments.
+
+### Network trust rules
+
+- Businesses explicitly opt in before their supply is discoverable.
+- Suppliers must keep listing quantities, prices and lead times current.
+- Buyer contact details remain private until a separate, explicit contact-sharing step is implemented.
+- A match or quotation is not an order, payment, reservation or delivery commitment.
+- Business verification, reviews, dispute handling, messaging, payments and logistics each require their own evidence, permissions and safeguards.
