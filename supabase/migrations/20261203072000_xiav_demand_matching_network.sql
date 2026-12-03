@@ -280,6 +280,25 @@ revoke all on function private.can_view_demand(uuid) from public, anon, authenti
 grant execute on function private.is_network_workspace_member(uuid) to authenticated;
 grant execute on function private.can_view_demand(uuid) to authenticated;
 
+create or replace function private.can_manage_network_workspace(p_organization_id uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $function$
+  select exists (
+    select 1
+    from public.organization_members om
+    where om.organization_id = p_organization_id
+      and om.user_id = (select auth.uid())
+      and om.role in ('owner', 'admin', 'manager', 'staff')
+  );
+$function$;
+
+revoke all on function private.can_manage_network_workspace(uuid) from public, anon, authenticated;
+grant execute on function private.can_manage_network_workspace(uuid) to authenticated;
+
 revoke all on table public.demand_requests from public, anon, authenticated;
 grant select (
   id, title, description, category, quantity, unit, max_unit_price,
@@ -322,11 +341,59 @@ using (
   or private.is_network_workspace_member(organization_id)
 );
 
+
+create or replace function private.guard_supplier_offer_insert()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $function$
+declare
+  v_available_quantity numeric(14,3);
+  v_currency character(3);
+begin
+  select l.available_quantity, l.currency
+    into v_available_quantity, v_currency
+  from public.demand_matches dm
+  join public.business_supply_listings l
+    on l.id = dm.listing_id
+   and l.organization_id = dm.organization_id
+  join public.demand_requests dr
+    on dr.id = dm.demand_id
+  where dm.id = new.demand_match_id
+    and dm.demand_id = new.demand_id
+    and dm.listing_id = new.listing_id
+    and dm.organization_id = new.organization_id
+    and l.is_active is true
+    and dr.status = 'open';
+
+  if not found then
+    raise exception 'This supplier match is no longer available.' using errcode = '22023';
+  end if;
+
+  if new.offered_quantity > v_available_quantity then
+    raise exception 'The offer quantity exceeds the quantity listed as available.' using errcode = '22023';
+  end if;
+
+  if new.currency <> v_currency then
+    raise exception 'The offer currency must match the supply listing currency.' using errcode = '22023';
+  end if;
+
+  return new;
+end;
+$function$;
+
+revoke all on function private.guard_supplier_offer_insert() from public, anon, authenticated;
+
+create trigger supplier_offers_validate_insert
+before insert on public.supplier_offers
+for each row execute function private.guard_supplier_offer_insert();
+
 create policy supplier_offers_matched_supplier_insert
 on public.supplier_offers
 for insert to authenticated
 with check (
-  private.is_network_workspace_member(organization_id)
+  private.can_manage_network_workspace(organization_id)
   and exists (
     select 1
     from public.demand_matches dm
