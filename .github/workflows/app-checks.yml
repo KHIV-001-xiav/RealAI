@@ -5,6 +5,7 @@ on:
     branches:
       - main
       - feat/xiav-app-foundation
+      - feat/xiav-demand-matching
   pull_request:
     branches:
       - main
