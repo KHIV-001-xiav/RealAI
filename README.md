@@ -1,8 +1,10 @@
-# RealAI — AI Operating System for African Businesses
+# XiAV — AI Operating System for African Businesses
 
-RealAI is an AI-powered operating system designed to help African businesses run, coordinate, and grow their operations from one workspace.
+The GitHub repository is named **RealAI**; the product we are building is **XiAV**.
 
-The long-term vision is a modular system of AI workers that can assist with sales, customer support, inventory, finance, procurement, and business intelligence. The first version will focus on a small, useful workflow rather than trying to automate an entire company at once.
+XiAV is an AI-powered operating system designed to help African businesses run, coordinate, and grow their operations from one workspace.
+
+The long-term vision is a modular system of AI workers that can assist with sales, customer support, inventory, finance, procurement, and business intelligence. We will build and validate the core workflows before allowing agents to perform consequential actions.
 
 ## Product direction
 
@@ -11,8 +13,8 @@ The long-term vision is a modular system of AI workers that can assist with sale
 **Initial product:** a business command centre that brings together:
 - A clear view of daily business activity.
 - Customer and order records.
-- Basic inventory visibility.
-- An AI assistant grounded in the business's own information.
+- Inventory visibility.
+- An AI assistant grounded in authorised business information.
 - Human approval before consequential actions.
 
 ## Development principles
@@ -24,21 +26,51 @@ The long-term vision is a modular system of AI workers that can assist with sale
 5. Build modularly, test important behaviour, and document decisions.
 6. Design for unreliable connectivity, affordable devices, and practical African business workflows.
 
-## Planned first milestones
+## Current application foundation
 
-1. Product definition and architecture.
-2. Application shell and responsive dashboard.
-3. Authentication and organisation workspaces.
-4. Customers, products, inventory, and orders.
-5. AI assistant with business context and safe tool permissions.
-6. Integrations and deployment.
+The `feat/xiav-app-foundation` branch currently includes:
+- A responsive Next.js App Router application with the founder-approved XiAV logo.
+- Email/password sign-up, sign-in and sign-out through Supabase Auth.
+- Cookie-based server sessions using `@supabase/ssr`.
+- A protected dashboard and private business workspace listing.
+- A voice-first command centre with typed-input fallback.
+- Dedicated Customers, Inventory, Orders, AI Team, Approvals and Storefront routes in the signed-in dashboard.
+- A business owner, admin or manager can publish a public, mobile-friendly product catalogue at `/store/[slug]`; only explicitly published active product information is visible.
+- Customer records can be searched and created in a selected workspace.
+- Product records can be added by workspace owners, admins or managers; stock receipts can be recorded after review.
+- Orders can be created as drafts with product lines, optional customer and notes; the database validates and calculates totals in one transaction. Saved orders can be searched and reviewed with their line items.
+- Authenticated, organisation-scoped business summaries, customer counts, order summaries and inventory reads.
+- An approval-gated customer creation action.
+- An approval-gated stock receipt action that records only stock already physically received.
+
+### Supported command examples
+
+- `Check my inventory` — read active products and current stock movements.
+- `Show my orders` — read recent order records.
+- `How many customers do I have?` — count active customer records.
+- `Give me a business summary` — summarise available business records.
+- Orders are created from the Orders module; choose a workspace, optional customer and one or more product lines, then submit a draft order.
+- `Add customer Jane Doe, phone 0700000000, email jane@example.com` — prepare an editable customer proposal. Choose a workspace if needed, then press **Confirm & create customer**.
+- `Receive stock 12 for Maize Flour` — find matching active products and prepare a receipt proposal. Review the product and quantity, then press **Confirm stock receipt**.
+
+The customer and stock receipt operations are allowed only to workspace owners, admins, managers and staff. Viewers can read records but cannot perform those writes. The stock receipt action appends a positive stock movement for goods that have already arrived; it does not place an order or pay a supplier.
+
+The connected Supabase project already has baseline tables for profiles, organisations, memberships, customers, products, orders, inventory movements, order items and audit events. Row Level Security is enabled on those tables. This work does not recreate or overwrite that schema.
+
+**Still in development:** public customer checkout, customer accounts and order tracking; general-purpose AI reasoning/provider integration, purchase orders and supplier workflows, order fulfilment and stock reservation, customer messaging, MoMo/bank reconciliation, payments and finance automation. The current command routing is deterministic; no AI provider key is connected yet.
+
+## Getting started
+
+See [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) for Node.js requirements, Supabase environment variables, email callback configuration, local development, and deployment steps.
 
 ## Repository map
 
 - `docs/PRODUCT_VISION.md` — target users, problem, first use case, and scope.
-- `docs/ARCHITECTURE.md` — proposed technical structure and security boundaries.
+- `docs/ARCHITECTURE.md` — technical structure and security boundaries.
 - `docs/ROADMAP.md` — phased implementation plan.
+- `docs/DEVELOPMENT.md` — application setup and authentication flow.
+- `src/` — Next.js application source.
 
 ## Status
 
-Early foundation. No production business data or live integrations are connected yet.
+Application foundation and first approval-gated operations staged for review. The implementation does not create test customers or stock movements in the user's live business data.

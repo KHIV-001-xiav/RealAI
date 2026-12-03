@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" fill="none" role="img" aria-labelledby="title desc">
+<title id="title">XiAV</title><desc id="desc">A forward-moving blue and cyan X, orbit and African continent.</desc>
+<defs>
+<linearGradient id="bg" x1="20" y1="12" x2="235" y2="245"><stop stop-color="#102B52"/><stop offset="1" stop-color="#050D20"/></linearGradient>
+<linearGradient id="x" x1="30" y1="35" x2="220" y2="220"><stop stop-color="#23E0F2"/><stop offset=".5" stop-color="#168EF4"/><stop offset="1" stop-color="#1746C7"/></linearGradient>
+<linearGradient id="orbit" x1="24" y1="65" x2="238" y2="202"><stop stop-color="#23E3F2"/><stop offset=".5" stop-color="#148CF5"/><stop offset="1" stop-color="#2450D4"/></linearGradient>
+</defs>
+<rect x="5" y="5" width="246" height="246" rx="62" fill="url(#bg)" stroke="#2262A8" stroke-width="2"/>
+<path d="M47 55H91L211 201H168L47 55Z" fill="url(#x)"/><path d="M209 55H165L45 201H89L209 55Z" fill="url(#x)"/>
+<path d="M125 51L137 56L146 66L144 76L153 85L151 95L160 103L155 114L158 126L151 137L150 150L142 164L133 177L124 166L119 153L109 142L106 127L98 115L102 102L97 91L106 80L109 67L119 61L125 51Z" fill="#E6FCFF" stroke="#DDF9FF" stroke-width="2" stroke-linejoin="round"/>
+<path d="M137 165L145 177L143 192L135 202L129 190L132 176Z" fill="#E6FCFF"/>
+<path d="M24 162C54 91 118 43 179 43C217 43 239 62 232 88C225 116 185 147 142 165" stroke="url(#orbit)" stroke-width="10" stroke-linecap="round"/>
+<path d="M30 179C73 223 156 221 209 171" stroke="url(#orbit)" stroke-width="6" stroke-linecap="round"/>
+</svg>

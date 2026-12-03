@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 660 180" fill="none" role="img" aria-labelledby="title">
+<title id="title">XiAV — Intelligence, Innovation, Impact</title>
+<defs><linearGradient id="blue" x1="20" y1="15" x2="160" y2="150"><stop stop-color="#25E0F0"/><stop offset=".55" stop-color="#168AF4"/><stop offset="1" stop-color="#234DCB"/></linearGradient></defs>
+<g transform="translate(0 7)">
+<path d="M15 28H57L153 147H111L15 28Z" fill="url(#blue)"/><path d="M153 28H111L15 147H57L153 28Z" fill="url(#blue)"/>
+<path d="M76 30L85 34L91 42L90 49L97 55L95 63L101 69L97 77L99 85L93 94L89 103L82 113L75 105L72 96L65 87L63 77L57 68L60 59L56 51L63 44L65 35L72 31Z" fill="#DDF9FF"/>
+<path d="M7 91C31 38 91 9 138 29C161 39 153 58 130 74" stroke="url(#blue)" stroke-width="7" stroke-linecap="round"/>
+<path d="M142 97C110 139 47 153 13 125" stroke="url(#blue)" stroke-width="5" stroke-linecap="round"/>
+</g>
+<text x="187" y="124" fill="#F8FBFF" font-family="Arial,Helvetica,sans-serif" font-size="116" font-weight="800" letter-spacing="-8">XiAV</text>
+<path d="M187 147H631" stroke="#225A9D" stroke-width="1.5" opacity=".7"/>
+<text x="189" y="169" fill="#58B7F4" font-family="Arial,Helvetica,sans-serif" font-size="15" font-weight="700" letter-spacing="4.2">INTELLIGENCE • INNOVATION • IMPACT</text>
+</svg>

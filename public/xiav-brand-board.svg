@@ -1,0 +1,73 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 1000" fill="none" role="img" aria-labelledby="title desc">
+<title id="title">XiAV brand identity board</title>
+<desc id="desc">XiAV primary logo, app icon, wordmark, monochrome logo, colours and brand statement.</desc>
+<defs>
+  <linearGradient id="bg" x1="0" y1="0" x2="1600" y2="1000"><stop stop-color="#071A3B"/><stop offset="1" stop-color="#030A19"/></linearGradient>
+  <linearGradient id="electric" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#24E1F1"/><stop offset=".52" stop-color="#178DF4"/><stop offset="1" stop-color="#2149C9"/></linearGradient>
+  <linearGradient id="globe" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#0EA6FF" stop-opacity=".7"/><stop offset="1" stop-color="#173FC0" stop-opacity=".05"/></linearGradient>
+  <linearGradient id="africa" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#E4FCFF"/><stop offset="1" stop-color="#62C9FF"/></linearGradient>
+</defs>
+<rect width="1600" height="1000" fill="url(#bg)"/>
+<path d="M0 670H1600M1180 0V670" stroke="#1D4F8E" stroke-opacity=".55"/>
+<path d="M0 994H1600" stroke="#1D4F8E" stroke-opacity=".4"/>
+<circle cx="540" cy="280" r="280" fill="#0C4D9D" opacity=".08"/>
+<circle cx="540" cy="280" r="210" stroke="#2C7ECC" stroke-opacity=".12"/>
+<g transform="translate(185 85) scale(1.22)">
+  <path d="M20 30H118L352 342H254L20 30Z" fill="url(#electric)"/>
+  <path d="M352 30H254L20 342H118L352 30Z" fill="url(#electric)"/>
+  <path d="M183 48L205 59L218 81L214 101L233 119L228 142L246 161L237 183L242 206L226 231L213 257L194 282L174 260L164 236L144 214L138 185L121 160L127 135L117 111L135 91L140 65L163 53Z" fill="url(#africa)"/>
+  <path d="M206 254L225 279L221 312L205 333L193 307L198 276Z" fill="url(#africa)"/>
+  <path d="M2 223C59 94 188 21 310 35C382 44 407 82 377 125C352 161 304 190 260 207" stroke="url(#electric)" stroke-width="19" stroke-linecap="round"/>
+  <path d="M367 248C286 344 119 371 16 299" stroke="url(#electric)" stroke-width="12" stroke-linecap="round"/>
+</g>
+<text x="650" y="355" fill="#F8FBFF" font-family="Arial,Helvetica,sans-serif" font-size="230" font-weight="800" letter-spacing="-18">XiAV</text>
+<text x="670" y="432" fill="#F8FBFF" font-family="Arial,Helvetica,sans-serif" font-size="26" font-weight="600" letter-spacing="7">INTELLIGENCE  •  INNOVATION  •  IMPACT</text>
+<text x="670" y="490" fill="#3FB8F4" font-family="Arial,Helvetica,sans-serif" font-size="25" font-weight="700" letter-spacing="10">AFRICA  |  AND BEYOND</text>
+<g transform="translate(1225 70)">
+  <rect width="290" height="285" rx="34" fill="#0C2347" stroke="#1D66BC" stroke-width="2"/>
+  <g transform="translate(35 25) scale(.86)">
+    <path d="M20 30H118L352 342H254L20 30Z" fill="url(#electric)"/>
+    <path d="M352 30H254L20 342H118L352 30Z" fill="url(#electric)"/>
+    <path d="M183 48L205 59L218 81L214 101L233 119L228 142L246 161L237 183L242 206L226 231L213 257L194 282L174 260L164 236L144 214L138 185L121 160L127 135L117 111L135 91L140 65L163 53Z" fill="#DDF9FF"/>
+    <path d="M2 223C59 94 188 21 310 35C382 44 407 82 377 125C352 161 304 190 260 207" stroke="url(#electric)" stroke-width="19" stroke-linecap="round"/>
+    <path d="M367 248C286 344 119 371 16 299" stroke="url(#electric)" stroke-width="12" stroke-linecap="round"/>
+  </g>
+  <text x="145" y="265" fill="#8FB8E7" font-family="Arial,Helvetica,sans-serif" font-size="14" letter-spacing="4" text-anchor="middle">APP ICON</text>
+</g>
+<g transform="translate(1230 400)">
+  <text x="0" y="0" fill="#8DA9CD" font-family="Arial,Helvetica,sans-serif" font-size="17" font-weight="700" letter-spacing="5">BRAND COLOURS</text>
+  <circle cx="28" cy="62" r="22" fill="#23E0F2"/><circle cx="92" cy="62" r="22" fill="#168AF4"/>
+  <circle cx="156" cy="62" r="22" fill="#2149C9"/><circle cx="220" cy="62" r="22" fill="#102B52"/>
+  <circle cx="284" cy="62" r="22" fill="#F8FBFF"/>
+  <path d="M0 118V242" stroke="#159EF0" stroke-width="3"/>
+  <text x="26" y="145" fill="#DCEBFC" font-family="Arial,Helvetica,sans-serif" font-size="22" letter-spacing="4">SMART</text>
+  <text x="26" y="178" fill="#DCEBFC" font-family="Arial,Helvetica,sans-serif" font-size="22" letter-spacing="4">TECHNOLOGY.</text>
+  <text x="26" y="211" fill="#DCEBFC" font-family="Arial,Helvetica,sans-serif" font-size="22" letter-spacing="4">A STRONGER</text>
+  <text x="26" y="244" fill="#35C6F3" font-family="Arial,Helvetica,sans-serif" font-size="22" font-weight="700" letter-spacing="4">AFRICA.</text>
+</g>
+<g transform="translate(75 720)">
+  <g>
+    <path d="M0 0H250" stroke="#1D4F8E"/>
+    <text x="0" y="65" fill="#8EB7E8" font-family="Arial,Helvetica,sans-serif" font-size="17" letter-spacing="4">PRIMARY LOGO</text>
+    <text x="0" y="120" fill="#FFFFFF" font-family="Arial,Helvetica,sans-serif" font-size="54" font-weight="800">XiAV</text>
+  </g>
+  <g transform="translate(340 0)">
+    <path d="M0 0H250" stroke="#1D4F8E"/>
+    <text x="0" y="65" fill="#8EB7E8" font-family="Arial,Helvetica,sans-serif" font-size="17" letter-spacing="4">WORDMARK</text>
+    <text x="0" y="120" fill="#FFFFFF" font-family="Arial,Helvetica,sans-serif" font-size="54" font-weight="800" letter-spacing="-4">XiAV</text>
+  </g>
+  <g transform="translate(680 0)">
+    <path d="M0 0H250" stroke="#1D4F8E"/>
+    <text x="0" y="65" fill="#8EB7E8" font-family="Arial,Helvetica,sans-serif" font-size="17" letter-spacing="4">MONOCHROME</text>
+    <path d="M0 103H42L98 155H56L0 103ZM98 103H56L0 155H42L98 103Z" fill="#FFFFFF"/>
+  </g>
+  <g transform="translate(1035 0)">
+    <path d="M0 0H300" stroke="#1D4F8E"/>
+    <text x="0" y="65" fill="#8EB7E8" font-family="Arial,Helvetica,sans-serif" font-size="17" letter-spacing="4">FOCUS</text>
+    <text x="0" y="118" fill="#FFFFFF" font-family="Arial,Helvetica,sans-serif" font-size="20" letter-spacing="3">AI SOLUTIONS</text>
+    <text x="0" y="151" fill="#FFFFFF" font-family="Arial,Helvetica,sans-serif" font-size="20" letter-spacing="3">SMART FARMING</text>
+    <text x="0" y="184" fill="#FFFFFF" font-family="Arial,Helvetica,sans-serif" font-size="20" letter-spacing="3">CLOUD PLATFORMS</text>
+    <text x="0" y="217" fill="#FFFFFF" font-family="Arial,Helvetica,sans-serif" font-size="20" letter-spacing="3">AFRICA FOCUSED</text>
+  </g>
+</g>
+</svg>
