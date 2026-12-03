@@ -49,7 +49,7 @@ export function StorefrontCatalogue({
     [products, quantities],
   );
 
-  const productCount = selected.length;
+  const productCount = selected.length;\n  const itemCount = selected.reduce((sum, item) => sum + item.quantity, 0);
   const estimatedTotal = selected.reduce(
     (sum, item) => sum + item.quantity * Number(item.product.selling_price),
     0,
@@ -121,7 +121,7 @@ export function StorefrontCatalogue({
     <>
       <div className="public-store-product-grid">
         {products.map((product) => {
-          const quantity = quantities[product.id] ?? 0;
+          const quantity = Number(quantities[product.id] ?? "0");
           const inCart = Object.prototype.hasOwnProperty.call(quantities, product.id);
           return (
             <article className="public-store-product" key={product.id}>
