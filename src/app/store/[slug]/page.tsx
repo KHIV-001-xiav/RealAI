@@ -18,6 +18,7 @@ type StorefrontRow = {
 };
 
 type PublicProduct = {
+  id: string;
   name: string;
   category: string | null;
   unit: string;
@@ -60,15 +61,12 @@ export default async function PublicStorePage({
 
   const { data: productRows, error: productError } = await supabase
     .from("products")
-    .select("organization_id,name,category,unit,selling_price")
+    .select("id,organization_id,name,category,unit,selling_price")
     .eq("organization_id", store.organization_id)
     .order("name", { ascending: true })
     .limit(100);
 
-  const products = ((productRows ?? []) as PublicProduct[]).map((product, index) => ({
-    ...product,
-    key: product.name + "-" + index,
-  }));
+  const products = (productRows ?? []) as PublicProduct[];
   const whatsappMessage = "Hello, I found " + store.store_name + " on XiAV. Please help me with your products.";
   const whatsappLink = store.whatsapp_phone
     ? "https://wa.me/" + store.whatsapp_phone + "?text=" + encodeURIComponent(whatsappMessage)
@@ -126,7 +124,7 @@ export default async function PublicStorePage({
             products={products}
             currency={store.currency}
             storeName={store.store_name}
-            whatsappPhone={store.whatsapp_phone}
+            storeSlug={store.store_slug}
           />
         )}
       </section>
