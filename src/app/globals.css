@@ -1808,7 +1808,7 @@ body {
 .public-store-quantity { display: inline-flex; align-items: center; gap: 14px; }
 .public-store-quantity button { width: 36px; padding: 0; font-size: 1rem; }
 .public-store-quantity button:disabled { opacity: .45; cursor: not-allowed; }
-.public-store-quantity output { min-width: 20px; color: #eef7ff; text-align: center; font-size: .85rem; font-weight: 800; }
+.public-store-quantity-input { width: 68px; min-height: 36px; padding: 5px 4px; border: 1px solid rgba(136,166,209,.2); border-radius: 8px; color: #eef7ff; background: rgba(255,255,255,.045); text-align: center; font: inherit; font-size: .78rem; }\n.public-store-quantity-input:focus { outline: 1px solid #5799f7; }\n.public-store-remove-product { width: 27px; height: 27px; border: 0; border-radius: 7px; color: #8fa2bd; background: transparent; font: inherit; font-size: 1rem; cursor: pointer; }\n.public-store-remove-product:hover { color: #ffb7b7; background: rgba(255,100,100,.08); }
 .public-store-request-summary {
   position: sticky;
   bottom: 12px;
