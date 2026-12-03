@@ -6,6 +6,7 @@ import { BusinessModuleView } from "@/components/business-module-view";
 import { CommandCentre } from "@/components/command-centre";
 import { StorefrontSettings } from "@/components/storefront-settings";
 import { StorefrontOrderQueue, type StorefrontOrderRequest } from "@/components/storefront-order-queue";
+import { BusinessNetworkPanel, type BuyerMatchCard, type SupplierDemandCard } from "@/components/business-network-panel";
 
 export const dynamic = "force-dynamic";
 
@@ -31,18 +32,43 @@ type OrderItemRow = {
   unit_price: number;
 };
 type StorefrontOrderRequestRow = Omit<StorefrontOrderRequest, "workspace_name">;
+type NetworkProfileRow = {
+  organization_id: string; public_name: string; about: string; country_code: string;
+  district: string; city: string; operating_areas: string[]; is_published: boolean; accepts_demand: boolean;
+};
+type SupplyListingRow = {
+  id: string; organization_id: string; product_id: string; product_name: string;
+  product_category: string; product_unit: string; available_quantity: number;
+  minimum_order_quantity: number; asking_price: number; currency: string;
+  lead_time_days: number; is_active: boolean;
+};
+type DemandRequestRow = {
+  id: string; title: string; description: string; category: string; quantity: number;
+  unit: string; max_unit_price: number | null; currency: string; country_code: string;
+  district: string; city: string; needed_by: string | null; status: "open" | "closed";
+  created_at: string;
+};
+type DemandMatchRow = {
+  id: string; demand_id: string; listing_id: string; organization_id: string;
+  match_score: number; match_reasons: string[]; created_at: string;
+};
+type SupplierOfferRow = {
+  id: string; demand_match_id: string; demand_id: string; listing_id: string;
+  organization_id: string; offered_quantity: number; unit_price: number; currency: string;
+  lead_time_days: number; notes: string; status: "sent" | "withdrawn"; created_at: string;
+};
 
-const allowedSections = ["customers", "inventory", "orders", "ai-team", "approvals", "storefront"];
+const allowedSections = ["customers", "inventory", "orders", "ai-team", "approvals", "storefront", "network"];
 
 export default async function DashboardModulePage({
   params,
   searchParams,
 }: {
   params: Promise<{ section: string }>;
-  searchParams?: Promise<{ saved?: string; error?: string }>;
+  searchParams?: Promise<{ saved?: string; error?: string; demand?: string }>;
 }) {
   const { section } = await params;
-  const query = await (searchParams ?? Promise.resolve({ saved: undefined, error: undefined }));
+  const query = await (searchParams ?? Promise.resolve({ saved: undefined, error: undefined, demand: undefined }));
   if (!allowedSections.includes(section)) notFound();
   if (!isSupabaseConfigured()) redirect("/");
 
@@ -161,6 +187,153 @@ export default async function DashboardModulePage({
     items: Array.isArray(request.items) ? request.items : [],
     workspace_name: workspaceById.get(request.organization_id)?.name ?? "Business workspace",
   }));
+
+  const { data: ownDemandRows } = section === "network"
+    ? await supabase.rpc("list_my_demand_requests")
+    : { data: [] };
+  const buyerDemandRows = (ownDemandRows ?? []) as DemandRequestRow[];
+  const buyerDemandIds = buyerDemandRows.map((demand) => demand.id);
+
+  const [buyerMatchResult, supplierMatchResult, ownNetworkProfileResult, ownSupplyListingResult] =
+    section === "network"
+      ? await Promise.all([
+          buyerDemandIds.length > 0
+            ? supabase.from("demand_matches")
+                .select("id,demand_id,listing_id,organization_id,match_score,match_reasons,created_at")
+                .in("demand_id", buyerDemandIds)
+            : Promise.resolve({ data: [], error: null }),
+          organizationIds.length > 0
+            ? supabase.from("demand_matches")
+                .select("id,demand_id,listing_id,organization_id,match_score,match_reasons,created_at")
+                .in("organization_id", organizationIds)
+            : Promise.resolve({ data: [], error: null }),
+          organizationIds.length > 0
+            ? supabase.from("business_network_profiles")
+                .select("organization_id,public_name,about,country_code,district,city,operating_areas,is_published,accepts_demand")
+                .in("organization_id", organizationIds)
+            : Promise.resolve({ data: [], error: null }),
+          organizationIds.length > 0
+            ? supabase.from("business_supply_listings")
+                .select("id,organization_id,product_id,product_name,product_category,product_unit,available_quantity,minimum_order_quantity,asking_price,currency,lead_time_days,is_active")
+                .in("organization_id", organizationIds)
+                .order("created_at", { ascending: false })
+            : Promise.resolve({ data: [], error: null }),
+        ])
+      : [
+          { data: [], error: null },
+          { data: [], error: null },
+          { data: [], error: null },
+          { data: [], error: null },
+        ];
+
+  const buyerMatchRows = (buyerMatchResult.data ?? []) as DemandMatchRow[];
+  const supplierMatchRows = (supplierMatchResult.data ?? []) as DemandMatchRow[];
+  const allMatchRows = Array.from(new Map(
+    [...buyerMatchRows, ...supplierMatchRows].map((match) => [match.id, match]),
+  ).values());
+  const allMatchIds = allMatchRows.map((match) => match.id);
+  const allListingIds = Array.from(new Set(allMatchRows.map((match) => match.listing_id)));
+  const allMatchedOrganizationIds = Array.from(new Set(allMatchRows.map((match) => match.organization_id)));
+  const supplierDemandIds = Array.from(new Set(
+    supplierMatchRows.map((match) => match.demand_id).filter((id) => !buyerDemandIds.includes(id)),
+  ));
+
+  const [matchedListingResult, matchedProfileResult, supplierDemandResult, supplierOfferResult] =
+    section === "network"
+      ? await Promise.all([
+          allListingIds.length > 0
+            ? supabase.from("business_supply_listings")
+                .select("id,organization_id,product_id,product_name,product_category,product_unit,available_quantity,minimum_order_quantity,asking_price,currency,lead_time_days,is_active")
+                .in("id", allListingIds)
+            : Promise.resolve({ data: [], error: null }),
+          allMatchedOrganizationIds.length > 0
+            ? supabase.from("business_network_profiles")
+                .select("organization_id,public_name,about,country_code,district,city,operating_areas,is_published,accepts_demand")
+                .in("organization_id", allMatchedOrganizationIds)
+            : Promise.resolve({ data: [], error: null }),
+          supplierDemandIds.length > 0
+            ? supabase.from("demand_requests")
+                .select("id,title,description,category,quantity,unit,max_unit_price,currency,country_code,district,city,needed_by,status,created_at")
+                .in("id", supplierDemandIds)
+            : Promise.resolve({ data: [], error: null }),
+          allMatchIds.length > 0
+            ? supabase.from("supplier_offers")
+                .select("id,demand_match_id,demand_id,listing_id,organization_id,offered_quantity,unit_price,currency,lead_time_days,notes,status,created_at")
+                .in("demand_match_id", allMatchIds)
+            : Promise.resolve({ data: [], error: null }),
+        ])
+      : [
+          { data: [], error: null },
+          { data: [], error: null },
+          { data: [], error: null },
+          { data: [], error: null },
+        ];
+
+  const networkProfiles = [
+    ...((ownNetworkProfileResult.data ?? []) as NetworkProfileRow[]),
+    ...((matchedProfileResult.data ?? []) as NetworkProfileRow[]),
+  ];
+  const profileByOrganization = new Map(networkProfiles.map((profile) => [profile.organization_id, profile]));
+  const networkListings = Array.from(new Map(
+    [
+      ...((ownSupplyListingResult.data ?? []) as SupplyListingRow[]),
+      ...((matchedListingResult.data ?? []) as SupplyListingRow[]),
+    ].map((listing) => [listing.id, listing]),
+  ).values());
+  const listingById = new Map(networkListings.map((listing) => [listing.id, listing]));
+  const offers = (supplierOfferResult.data ?? []) as SupplierOfferRow[];
+  const offerByMatchId = new Map(offers.map((offer) => [offer.demand_match_id, offer]));
+  const buyerMatchCards: BuyerMatchCard[] = buyerMatchRows.flatMap((match) => {
+    const listing = listingById.get(match.listing_id);
+    const profile = profileByOrganization.get(match.organization_id);
+    if (!listing || !profile) return [];
+    const offer = offerByMatchId.get(match.id) ?? null;
+    return [{
+      id: match.id,
+      demand_id: match.demand_id,
+      listing_id: match.listing_id,
+      organization_id: match.organization_id,
+      match_score: Number(match.match_score),
+      match_reasons: Array.isArray(match.match_reasons) ? match.match_reasons : [],
+      product_name: listing.product_name,
+      product_category: listing.product_category,
+      product_unit: listing.product_unit,
+      available_quantity: Number(listing.available_quantity),
+      minimum_order_quantity: Number(listing.minimum_order_quantity),
+      asking_price: Number(listing.asking_price),
+      currency: listing.currency,
+      lead_time_days: Number(listing.lead_time_days),
+      business_name: profile.public_name,
+      city: profile.city,
+      district: profile.district,
+      about: profile.about,
+      offer,
+    }];
+  });
+  const supplierDemandById = new Map(
+    ((supplierDemandResult.data ?? []) as DemandRequestRow[]).map((demand) => [demand.id, demand]),
+  );
+  const supplierDemandCards: SupplierDemandCard[] = supplierMatchRows.flatMap((match) => {
+    const demand = supplierDemandById.get(match.demand_id);
+    const listing = listingById.get(match.listing_id);
+    if (!demand || !listing) return [];
+    const role = workspaceById.get(match.organization_id)?.role ?? "viewer";
+    return [{
+      match_id: match.id,
+      organization_id: match.organization_id,
+      listing_id: match.listing_id,
+      product_name: listing.product_name,
+      product_unit: listing.product_unit,
+      available_quantity: Number(listing.available_quantity),
+      asking_price: Number(listing.asking_price),
+      currency: listing.currency,
+      match_score: Number(match.match_score),
+      match_reasons: Array.isArray(match.match_reasons) ? match.match_reasons : [],
+      demand,
+      offer: offerByMatchId.get(match.id) ?? null,
+      can_submit: ["owner", "admin", "manager", "staff"].includes(role),
+    }];
+  });
   const displayName =
     profileResult.data?.display_name ||
     (email.includes("@") ? email.split("@")[0] : email);
@@ -203,6 +376,27 @@ export default async function DashboardModulePage({
           settings={storefrontSettings}
           saved={query.saved === "1"}
           error={query.error}
+        />
+      )}
+      {section === "network" && (
+        <BusinessNetworkPanel
+          workspaces={workspaces}
+          profiles={networkProfiles}
+          products={products.map((product) => ({
+            id: product.id,
+            organization_id: product.organization_id,
+            name: product.name,
+            category: product.category,
+            unit: product.unit,
+            selling_price: Number(product.selling_price),
+          }))}
+          listings={networkListings}
+          demands={buyerDemandRows}
+          buyerMatches={buyerMatchCards}
+          supplierDemands={supplierDemandCards}
+          saved={query.saved}
+          error={query.error}
+          focusedDemandId={query.demand}
         />
       )}
       {section === "approvals" && (
