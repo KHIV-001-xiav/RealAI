@@ -153,10 +153,8 @@ export function StorefrontCatalogue({
                     </button>
                     <input
                       className="public-store-quantity-input"
-                      type="number"
-                      min="0"
-                      max="1000000"
-                      step="0.001"
+                      type="text"
+                      inputMode="decimal"
                       value={quantities[product.id] ?? ""}
                       onChange={(event) => setQuantityText(product.id, event.target.value)}
                       aria-label={"Quantity of " + product.name}
