@@ -33,6 +33,19 @@
 - [ ] Add messaging and payment reconciliation only with appropriate permissions and safeguards.
 - [ ] Measure reliability, usefulness, and willingness to pay.
 
+## Phase 5 — Demand-driven Trade Network
+- [x] Business network profiles with explicit opt-in publication.
+- [x] Supply listings linked to business product records.
+- [x] Customer demand requests with quantity, budget and destination.
+- [x] Deterministic matching based on product/category, quantity, price and location.
+- [x] Matched supplier inbox and quotation submission.
+- [x] Buyer match results and quotation comparison.
+- [ ] Add a live end-to-end test with separate buyer and supplier accounts.
+- [ ] Add explicit contact-sharing consent and in-platform notifications.
+- [ ] Validate supplier stock and quotation freshness before order creation.
+- [ ] Add transaction, delivery and payment integrations only after trust and approval controls are proven.
+- [ ] Research and validate the first wholesale/agricultural product categories with real Ugandan businesses.
+
 ## Working rule
 
 Each milestone should be small enough to test. Do not mark a task complete until its implementation and verification evidence exist.
