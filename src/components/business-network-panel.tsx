@@ -140,7 +140,7 @@ function dateLabel(value: string | null): string {
 }
 
 function isManager(role: string): boolean {
-  return ["owner", "admin", "manager", "staff"].includes(role);
+  return ["owner", "admin", "manager"].includes(role);
 }
 
 export function BusinessNetworkPanel({
@@ -439,7 +439,7 @@ export function BusinessNetworkPanel({
                       <div className="network-form-footer"><p>Your business is visible to signed-in XiAV network users only when published.</p><button className="button button-primary" type="submit">Save network profile</button></div>
                     </form>
                   ) : (
-                    <p className="network-waiting-note">Your role is {workspace.role}. Ask a business owner, admin, manager or staff member to manage network supply.</p>
+                    <p className="network-waiting-note">Your role is {workspace.role}. Ask a business owner, admin or manager to manage network supply.</p>
                   )}
 
                   <div className="network-product-list">
