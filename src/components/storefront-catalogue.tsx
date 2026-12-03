@@ -49,7 +49,8 @@ export function StorefrontCatalogue({
     [products, quantities],
   );
 
-  const productCount = selected.length;\n  const itemCount = selected.reduce((sum, item) => sum + item.quantity, 0);
+  const productCount = selected.length;
+  const itemCount = selected.reduce((sum, item) => sum + item.quantity, 0);
   const estimatedTotal = selected.reduce(
     (sum, item) => sum + item.quantity * Number(item.product.selling_price),
     0,
@@ -65,7 +66,7 @@ export function StorefrontCatalogue({
   }
 
   function setQuantityText(id: string, value: string) {
-    if (value !== "" && !/^\\d{0,7}(?:\\.\\d{0,3})?$/.test(value)) return;
+    if (value !== "" && !/^\d{0,7}(?:\.\d{0,3})?$/.test(value)) return;
     if (value !== "" && Number(value) > 1_000_000) return;
     setResult(null);
     setQuantities((current) => ({ ...current, [id]: value }));
