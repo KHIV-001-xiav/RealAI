@@ -269,7 +269,7 @@ begin
   if v_user_id is null then
     raise exception 'Sign in to manage customer requests.' using errcode = '28000';
   end if;
-  if p_request_id is null or p_action not in ('accept', 'decline') then
+  if p_request_id is null or p_action is null or p_action not in ('accept', 'decline') then
     raise exception 'Choose a valid customer request action.' using errcode = '22023';
   end if;
 
