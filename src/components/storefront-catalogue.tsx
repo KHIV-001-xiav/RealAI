@@ -1,9 +1,10 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useState, type FormEvent } from "react";
+import { createStorefrontOrderRequest } from "@/app/store/order-actions";
 
 export type StorefrontProduct = {
-  key: string;
+  id: string;
   name: string;
   category: string | null;
   unit: string;
@@ -26,18 +27,24 @@ export function StorefrontCatalogue({
   products,
   currency,
   storeName,
-  whatsappPhone,
+  storeSlug,
 }: {
   products: StorefrontProduct[];
   currency: string;
   storeName: string;
-  whatsappPhone: string | null;
+  storeSlug: string;
 }) {
   const [quantities, setQuantities] = useState<Record<string, number>>({});
+  const [customerName, setCustomerName] = useState("");
+  const [customerPhone, setCustomerPhone] = useState("");
+  const [customerNote, setCustomerNote] = useState("");
+  const [requestKey, setRequestKey] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+  const [result, setResult] = useState<{ ok: boolean; message: string; requestNumber?: string } | null>(null);
 
   const selected = useMemo(
     () => products
-      .map((product) => ({ product, quantity: quantities[product.key] ?? 0 }))
+      .map((product) => ({ product, quantity: quantities[product.id] ?? 0 }))
       .filter((item) => item.quantity > 0),
     [products, quantities],
   );
@@ -48,42 +55,64 @@ export function StorefrontCatalogue({
     0,
   );
 
-  const whatsappMessage = [
-    "Hello, I would like to request these products from " + storeName + ":",
-    "",
-    ...selected.map(({ product, quantity }) =>
-      quantity + " × " + product.name + " (" + product.unit + ") — " +
-      formatPrice(quantity * Number(product.selling_price), currency),
-    ),
-    "",
-    "Estimated total: " + formatPrice(estimatedTotal, currency),
-    "Please confirm availability, quantities and final prices before I proceed.",
-  ].join("\n");
-
-  const whatsappLink = whatsappPhone && selected.length > 0
-    ? "https://wa.me/" + whatsappPhone + "?text=" + encodeURIComponent(whatsappMessage)
-    : null;
-
-  function changeQuantity(key: string, next: number) {
+  function changeQuantity(id: string, next: number) {
+    setResult(null);
     setQuantities((current) => {
       const quantity = Math.max(0, Math.min(999, Math.floor(next)));
       const updated = { ...current };
       if (quantity === 0) {
-        delete updated[key];
+        delete updated[id];
       } else {
-        updated[key] = quantity;
+        updated[id] = quantity;
       }
       return updated;
     });
+  }
+
+  async function submitRequest(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (submitting || selected.length === 0) return;
+
+    const key = requestKey || globalThis.crypto.randomUUID();
+    if (!requestKey) setRequestKey(key);
+    setSubmitting(true);
+    setResult(null);
+
+    try {
+      const response = await createStorefrontOrderRequest({
+        storeSlug,
+        requestKey: key,
+        customerName,
+        customerPhone,
+        customerNote,
+        lines: selected.map(({ product, quantity }) => ({
+          productId: product.id,
+          quantity,
+        })),
+      });
+      setResult(response);
+      if (response.ok) {
+        setQuantities({});
+        setRequestKey("");
+        setCustomerNote("");
+      }
+    } catch {
+      setResult({
+        ok: false,
+        message: "XiAV could not confirm the result. Retry using the same page; it will protect against duplicate requests.",
+      });
+    } finally {
+      setSubmitting(false);
+    }
   }
 
   return (
     <>
       <div className="public-store-product-grid">
         {products.map((product) => {
-          const quantity = quantities[product.key] ?? 0;
+          const quantity = quantities[product.id] ?? 0;
           return (
-            <article className="public-store-product" key={product.key}>
+            <article className="public-store-product" key={product.id}>
               <div className="public-store-product-mark" aria-hidden="true">◇</div>
               <div className="public-store-product-copy">
                 <span>{product.category || "Product"}</span>
@@ -96,7 +125,7 @@ export function StorefrontCatalogue({
                   <button
                     className="public-store-add-button"
                     type="button"
-                    onClick={() => changeQuantity(product.key, 1)}
+                    onClick={() => changeQuantity(product.id, 1)}
                     aria-label={"Add " + product.name + " to your request"}
                   >
                     Add to request <span aria-hidden="true">＋</span>
@@ -105,7 +134,7 @@ export function StorefrontCatalogue({
                   <div className="public-store-quantity" aria-label={"Quantity for " + product.name}>
                     <button
                       type="button"
-                      onClick={() => changeQuantity(product.key, quantity - 1)}
+                      onClick={() => changeQuantity(product.id, quantity - 1)}
                       aria-label={"Remove one " + product.name}
                     >
                       −
@@ -113,7 +142,7 @@ export function StorefrontCatalogue({
                     <output aria-live="polite">{quantity}</output>
                     <button
                       type="button"
-                      onClick={() => changeQuantity(product.key, quantity + 1)}
+                      onClick={() => changeQuantity(product.id, quantity + 1)}
                       aria-label={"Add one " + product.name}
                       disabled={quantity >= 999}
                     >
@@ -128,22 +157,83 @@ export function StorefrontCatalogue({
       </div>
 
       {itemCount > 0 && (
-        <aside className="public-store-request-summary" aria-live="polite">
-          <div className="public-store-request-total">
-            <span>{itemCount} item{itemCount === 1 ? "" : "s"} selected</span>
-            <strong>Estimated total: {formatPrice(estimatedTotal, currency)}</strong>
-            <small>The business must confirm availability and the final price.</small>
+        <section className="public-store-checkout">
+          <div className="public-store-request-summary" aria-live="polite">
+            <div className="public-store-request-total">
+              <span>{itemCount} item{itemCount === 1 ? "" : "s"} selected</span>
+              <strong>Estimated total: {formatPrice(estimatedTotal, currency)}</strong>
+              <small>The business will confirm product availability and the final price.</small>
+            </div>
+            <span className="public-store-checkout-business">{storeName}</span>
           </div>
-          {whatsappLink ? (
-            <a className="button button-primary" href={whatsappLink} target="_blank" rel="noreferrer">
-              Send request on WhatsApp <span aria-hidden="true">↗</span>
-            </a>
-          ) : (
-            <span className="public-store-contact-note">
-              This business has not added a WhatsApp number yet.
-            </span>
-          )}
-        </aside>
+
+          <form className="public-store-request-form" onSubmit={submitRequest}>
+            <div>
+              <p className="eyebrow">CUSTOMER DETAILS</p>
+              <h3>Where should the business contact you?</h3>
+              <p className="public-store-form-note">
+                Your name and phone number will be shared with this business to process your request.
+              </p>
+            </div>
+            <div className="public-store-request-fields">
+              <label className="field">
+                Your name
+                <input
+                  value={customerName}
+                  onChange={(event) => setCustomerName(event.target.value)}
+                  minLength={2}
+                  maxLength={120}
+                  autoComplete="name"
+                  required
+                  disabled={submitting}
+                />
+              </label>
+              <label className="field">
+                Phone number
+                <input
+                  type="tel"
+                  inputMode="tel"
+                  value={customerPhone}
+                  onChange={(event) => setCustomerPhone(event.target.value)}
+                  placeholder="256772123456"
+                  pattern="[+0-9() -]{8,24}"
+                  maxLength={24}
+                  autoComplete="tel"
+                  required
+                  disabled={submitting}
+                />
+                <span className="field-help">Include your country code, for example 256 for Uganda.</span>
+              </label>
+            </div>
+            <label className="field">
+              Note for the business (optional)
+              <textarea
+                value={customerNote}
+                onChange={(event) => setCustomerNote(event.target.value)}
+                rows={3}
+                maxLength={1000}
+                placeholder="Delivery area, preferred collection time or other details…"
+                disabled={submitting}
+              />
+            </label>
+            <label className="public-store-consent">
+              <input type="checkbox" required disabled={submitting} />
+              <span>I agree to share these details with the business so it can respond to my request.</span>
+            </label>
+            {result && (
+              <div className={result.ok ? "public-store-result public-store-result-success" : "public-store-result public-store-result-error"} role="status">
+                {result.ok && result.requestNumber && <strong>Request reference: {result.requestNumber}</strong>}
+                <p>{result.message}</p>
+              </div>
+            )}
+            <button className="button button-primary public-store-submit" type="submit" disabled={submitting}>
+              {submitting ? "Sending request…" : "Place order request"}
+            </button>
+            <p className="public-store-form-disclaimer">
+              This is a request, not a confirmed order. No payment is collected here.
+            </p>
+          </form>
+        </section>
       )}
     </>
   );
