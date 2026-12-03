@@ -1834,3 +1834,101 @@ body {
   .public-store-request-summary { bottom: 8px; flex-direction: column; align-items: stretch; gap: 12px; padding: 14px; }
   .public-store-request-summary .button { width: 100%; justify-content: center; }
 }
+
+
+/* Storefront customer order-request checkout */
+.public-store-checkout { margin-top: 18px; }
+.public-store-checkout .public-store-request-summary { margin-top: 0; }
+.public-store-checkout-business { color: #8399b8; font-size: .72rem; }
+.public-store-request-form {
+  display: grid;
+  gap: 16px;
+  margin-top: 14px;
+  padding: clamp(17px,3vw,25px);
+  border: 1px solid var(--line);
+  border-radius: 15px;
+  background: linear-gradient(145deg,rgba(19,34,57,.8),rgba(13,23,40,.9));
+}
+.public-store-request-form h3 { margin: 6px 0; font-size: 1.15rem; }
+.public-store-form-note, .public-store-form-disclaimer {
+  margin: 5px 0 0;
+  color: #8194b0;
+  font-size: .72rem;
+  line-height: 1.55;
+}
+.public-store-request-fields { display: grid; grid-template-columns: 1fr 1fr; gap: 13px; }
+.public-store-request-form input:not([type="checkbox"]),
+.public-store-request-form textarea {
+  width: 100%;
+  min-height: 45px;
+  padding: 10px 12px;
+  border: 1px solid rgba(136,166,209,.21);
+  border-radius: 9px;
+  color: var(--text);
+  background: rgba(255,255,255,.035);
+  font: inherit;
+  font-size: .84rem;
+}
+.public-store-request-form textarea { min-height: 86px; resize: vertical; }
+.public-store-request-form input:focus, .public-store-request-form textarea:focus {
+  outline: none;
+  border-color: #5799f7;
+  box-shadow: 0 0 0 3px rgba(70,133,230,.13);
+}
+.public-store-consent { display: flex; align-items: flex-start; gap: 10px; color: #9aacc6; font-size: .73rem; line-height: 1.5; }
+.public-store-consent input { width: 17px; height: 17px; flex: 0 0 auto; margin-top: 1px; accent-color: #5799f7; }
+.public-store-result { padding: 13px 14px; border-radius: 10px; font-size: .78rem; line-height: 1.55; }
+.public-store-result p { margin: 5px 0 0; }
+.public-store-result-success { border: 1px solid rgba(75,224,190,.24); color: #b9f3df; background: rgba(75,224,190,.07); }
+.public-store-result-error { border: 1px solid rgba(255,130,130,.22); color: #ffc1c1; background: rgba(255,100,100,.06); }
+.public-store-submit { width: 100%; justify-content: center; min-height: 48px; }
+.public-store-submit:disabled { opacity: .65; cursor: wait; }
+
+/* Owner-side queue for online storefront requests */
+.storefront-request-queue {
+  margin: 0 0 28px;
+  padding: clamp(16px,2.5vw,24px);
+  border: 1px solid rgba(88,164,230,.18);
+  border-radius: 16px;
+  background: linear-gradient(145deg,rgba(17,31,52,.72),rgba(12,22,38,.78));
+}
+.storefront-queue-heading { align-items: center; margin-bottom: 17px; }
+.storefront-queue-heading h2 { margin: 5px 0; font-size: 1.25rem; }
+.storefront-queue-count { padding: 7px 10px; border: 1px solid rgba(92,160,255,.22); border-radius: 99px; color: #a6d1ff; background: rgba(55,118,207,.1); font-size: .68rem; white-space: nowrap; }
+.storefront-request-list { display: grid; gap: 13px; }
+.storefront-request-card { padding: 17px; border: 1px solid var(--line); border-radius: 13px; background: rgba(7,16,29,.45); }
+.storefront-request-card-heading { display: flex; justify-content: space-between; align-items: flex-start; gap: 14px; }
+.storefront-request-card-heading h3 { margin: 7px 0 4px; font-size: 1rem; }
+.storefront-request-card-heading a { color: #8fbfff; font-size: .78rem; }
+.storefront-request-lines { display: grid; gap: 8px; margin-top: 16px; }
+.storefront-request-line { display: flex; justify-content: space-between; gap: 12px; padding-bottom: 7px; border-bottom: 1px solid rgba(136,166,209,.1); color: #9aacc6; font-size: .76rem; }
+.storefront-request-line strong { color: #dceeff; white-space: nowrap; }
+.storefront-request-estimate { display: flex; justify-content: space-between; gap: 10px; margin-top: 12px; color: #8ca3c2; font-size: .75rem; }
+.storefront-request-estimate strong { color: #dff7ff; font-size: .94rem; }
+.storefront-request-note { margin: 12px 0 0; padding: 10px 12px; border-radius: 9px; color: #a5b8d2; background: rgba(255,255,255,.035); font-size: .74rem; line-height: 1.55; }
+.storefront-request-date { margin: 11px 0; color: #748aa8; font-size: .66rem; }
+.storefront-request-actions { display: flex; justify-content: flex-end; gap: 9px; margin-top: 13px; }
+.storefront-request-actions .button { min-height: 40px; }
+.storefront-request-card > .module-helper { margin: 11px 0 0; }
+.storefront-request-history { margin-top: 16px; border-top: 1px solid var(--line); }
+.storefront-request-history > summary { padding: 14px 0 3px; color: #9db8d9; font-size: .78rem; font-weight: 700; cursor: pointer; }
+.storefront-request-history-list { display: grid; gap: 8px; margin-top: 10px; }
+.storefront-request-history-list article { display: flex; justify-content: space-between; align-items: center; gap: 14px; padding: 12px; border: 1px solid rgba(136,166,209,.12); border-radius: 9px; }
+.storefront-request-history-list article > div { display: grid; gap: 4px; }
+.storefront-request-history-list strong { color: #c5d9f1; font-size: .75rem; }
+.storefront-request-history-list article > div span { color: #758ba8; font-size: .67rem; }
+.storefront-queue-empty { padding: 19px; }
+.storefront-queue-empty h3 { margin: 0 0 6px; }
+.storefront-queue-empty p { margin: 0 0 8px; color: #8fa2bd; font-size: .78rem; }
+.storefront-queue-empty a { color: #8fbfff; font-size: .75rem; }
+@media (max-width: 640px) {
+  .public-store-request-fields { grid-template-columns: 1fr; }
+  .storefront-queue-heading, .storefront-request-card-heading { align-items: flex-start; }
+  .storefront-queue-heading { flex-direction: column; gap: 9px; }
+  .storefront-request-card-heading { flex-direction: column; }
+  .storefront-request-line { flex-direction: column; gap: 3px; }
+  .storefront-request-estimate { align-items: flex-start; flex-direction: column; gap: 4px; }
+  .storefront-request-actions { display: grid; grid-template-columns: 1fr; }
+  .storefront-request-actions .button { width: 100%; }
+  .storefront-request-history-list article { align-items: flex-start; flex-direction: column; }
+}
