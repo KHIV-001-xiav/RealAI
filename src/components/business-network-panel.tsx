@@ -105,6 +105,7 @@ export type BuyerMatchCard = {
 
 export type SupplierDemandCard = {
   match_id: string;
+  organization_id: string;
   listing_id: string;
   product_name: string;
   product_unit: string;
@@ -115,6 +116,7 @@ export type SupplierDemandCard = {
   match_reasons: string[];
   demand: DemandRequest;
   offer: SupplierOffer | null;
+  can_submit: boolean;
 };
 
 function money(value: number, currency: string): string {
@@ -516,7 +518,7 @@ export function BusinessNetworkPanel({
                   <div className="network-offer-card"><strong>Quotation submitted</strong><p>{Number(entry.offer.offered_quantity).toLocaleString("en-UG")} {entry.product_unit} at {money(entry.offer.unit_price, entry.offer.currency)} per unit · {entry.offer.lead_time_days} days</p></div>
                 ) : (
                   <form action={submitSupplierOffer} className="network-form network-offer-form">
-                    <input type="hidden" name="organization_id" value={entry.demand_id ? workspaces.find((workspace) => listings.some((listing) => listing.id === entry.listing_id && listing.organization_id === workspace.id))?.id ?? "" : ""} />
+                    <input type="hidden" name="organization_id" value={entry.organization_id} />
                     <input type="hidden" name="demand_match_id" value={entry.match_id} />
                     <div className="network-fields-grid">
                       <label className="field">Quantity you can offer
@@ -532,7 +534,8 @@ export function BusinessNetworkPanel({
                         <input name="notes" maxLength={1000} placeholder="Quality, packaging, delivery details..." />
                       </label>
                     </div>
-                    <div className="network-form-footer"><p>This is a quotation, not a confirmed order or payment.</p><button className="button button-primary" type="submit">Send quotation</button></div>
+                    <div className="network-form-footer"><p>This is a quotation, not a confirmed order or payment.</p><button className="button button-primary" type="submit" disabled={!entry.can_submit}>Send quotation</button></div>
+                    {!entry.can_submit && <p className="network-waiting-note">Your workspace role can view this request but cannot submit quotations.</p>}
                   </form>
                 )}
               </article>
