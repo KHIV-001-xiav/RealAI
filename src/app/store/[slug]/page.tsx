@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
+import { StorefrontCatalogue } from "@/components/storefront-catalogue";
 
 export const dynamic = "force-dynamic";
 
@@ -64,7 +65,10 @@ export default async function PublicStorePage({
     .order("name", { ascending: true })
     .limit(100);
 
-  const products = (productRows ?? []) as PublicProduct[];
+  const products = ((productRows ?? []) as PublicProduct[]).map((product, index) => ({
+    ...product,
+    key: product.name + "-" + index,
+  }));
   const whatsappMessage = "Hello, I found " + store.store_name + " on XiAV. Please help me with your products.";
   const whatsappLink = store.whatsapp_phone
     ? "https://wa.me/" + store.whatsapp_phone + "?text=" + encodeURIComponent(whatsappMessage)
@@ -118,19 +122,12 @@ export default async function PublicStorePage({
             <p>This business has not added any active products to its public catalogue yet.</p>
           </div>
         ) : (
-          <div className="public-store-product-grid">
-            {products.map((product, index) => (
-              <article className="public-store-product" key={product.name + "-" + index}>
-                <div className="public-store-product-mark" aria-hidden="true">◇</div>
-                <div className="public-store-product-copy">
-                  <span>{product.category || "Product"}</span>
-                  <h3>{product.name}</h3>
-                  <p>Sold per {product.unit}</p>
-                </div>
-                <strong>{formatPrice(product.selling_price, store.currency)}</strong>
-              </article>
-            ))}
-          </div>
+          <StorefrontCatalogue
+            products={products}
+            currency={store.currency}
+            storeName={store.store_name}
+            whatsappPhone={store.whatsapp_phone}
+          />
         )}
       </section>
 
