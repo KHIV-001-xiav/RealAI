@@ -59,6 +59,20 @@ The connected Supabase project already has baseline tables for profiles, organis
 
 **Still in development:** public customer checkout, customer accounts and order tracking; general-purpose AI reasoning/provider integration, purchase orders and supplier workflows, order fulfilment and stock reservation, customer messaging, MoMo/bank reconciliation, payments and finance automation. The current command routing is deterministic; no AI provider key is connected yet.
 
+## Demand-driven XiAV Trade Network
+
+XiAV is now being extended from a business operating system into a demand-driven commerce network. Customers describe the goods or services they need; businesses opt in by publishing what they can supply; XiAV ranks possible matches and routes matched demand into the supplier's workspace.
+
+The first Trade Network implementation includes:
+- Business network profiles with public name and supply location.
+- Supply listings connected to a business's existing product catalogue, with seller-entered available quantity, minimum order, asking price, currency and lead time.
+- Buyer demand requests with product/category, quantity, unit, budget, destination and requested date.
+- Automatic database-side matching using product/category similarity, listed quantity, budget and location signals.
+- Supplier request inbox and quotation submission.
+- Buyer match results and quotation comparison.
+
+The matching engine is deterministic at this stage; it is not a trained AI model. Matches and offers remain inside XiAV. Suppliers do not see buyer email or phone number. This release does not send WhatsApp/SMS messages, collect payments, verify businesses, reserve stock, book delivery or create confirmed orders. Those capabilities require separate integrations, consent flows and transaction safeguards.
+
 ## Getting started
 
 See [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) for Node.js requirements, Supabase environment variables, email callback configuration, local development, and deployment steps.
