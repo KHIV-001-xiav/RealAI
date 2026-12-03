@@ -49,22 +49,26 @@ export function StorefrontCatalogue({
     [products, quantities],
   );
 
-  const itemCount = selected.reduce((sum, item) => sum + item.quantity, 0);
+  const productCount = selected.length;
   const estimatedTotal = selected.reduce(
     (sum, item) => sum + item.quantity * Number(item.product.selling_price),
     0,
   );
 
   function changeQuantity(id: string, next: number) {
+    if (!Number.isFinite(next)) return;
+    setResult(null);
+    setQuantities((current) => ({
+      ...current,
+      [id]: Math.max(0, Math.min(1_000_000, Math.round(next * 1000) / 1000)),
+    }));
+  }
+
+  function removeProduct(id: string) {
     setResult(null);
     setQuantities((current) => {
-      const quantity = Math.max(0, Math.min(999, Math.floor(next)));
       const updated = { ...current };
-      if (quantity === 0) {
-        delete updated[id];
-      } else {
-        updated[id] = quantity;
-      }
+      delete updated[id];
       return updated;
     });
   }
@@ -111,6 +115,7 @@ export function StorefrontCatalogue({
       <div className="public-store-product-grid">
         {products.map((product) => {
           const quantity = quantities[product.id] ?? 0;
+          const inCart = Object.prototype.hasOwnProperty.call(quantities, product.id);
           return (
             <article className="public-store-product" key={product.id}>
               <div className="public-store-product-mark" aria-hidden="true">◇</div>
@@ -121,7 +126,7 @@ export function StorefrontCatalogue({
               </div>
               <strong>{formatPrice(Number(product.selling_price), currency)}</strong>
               <div className="public-store-product-controls">
-                {quantity === 0 ? (
+                {!inCart ? (
                   <button
                     className="public-store-add-button"
                     type="button"
@@ -139,14 +144,31 @@ export function StorefrontCatalogue({
                     >
                       −
                     </button>
-                    <output aria-live="polite">{quantity}</output>
+                    <input
+                      className="public-store-quantity-input"
+                      type="number"
+                      min="0"
+                      max="1000000"
+                      step="0.001"
+                      value={quantity}
+                      onChange={(event) => changeQuantity(product.id, event.target.value === "" ? 0 : Number(event.target.value))}
+                      aria-label={"Quantity of " + product.name}
+                    />
                     <button
                       type="button"
                       onClick={() => changeQuantity(product.id, quantity + 1)}
                       aria-label={"Add one " + product.name}
-                      disabled={quantity >= 999}
+                      disabled={quantity >= 1_000_000}
                     >
                       ＋
+                    </button>
+                    <button
+                      className="public-store-remove-product"
+                      type="button"
+                      onClick={() => removeProduct(product.id)}
+                      aria-label={"Remove " + product.name + " from request"}
+                    >
+                      ×
                     </button>
                   </div>
                 )}
@@ -160,7 +182,7 @@ export function StorefrontCatalogue({
         <section className="public-store-checkout">
           <div className="public-store-request-summary" aria-live="polite">
             <div className="public-store-request-total">
-              <span>{itemCount} item{itemCount === 1 ? "" : "s"} selected</span>
+              <span>{productCount} product{productCount === 1 ? "" : "s"} selected</span>
               <strong>Estimated total: {formatPrice(estimatedTotal, currency)}</strong>
               <small>The business will confirm product availability and the final price.</small>
             </div>
