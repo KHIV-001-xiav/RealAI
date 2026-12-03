@@ -1777,3 +1777,60 @@ body {
   .storefront-fields-grid, .storefront-publish-row { grid-template-columns: 1fr; }
   .storefront-publish-row .button { width: 100%; }
 }
+
+
+/* Customer product request builder */
+.public-store-product-controls {
+  grid-column: 1 / -1;
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 5px;
+  padding-top: 11px;
+  border-top: 1px solid rgba(136,166,209,.12);
+}
+.public-store-add-button, .public-store-quantity button {
+  min-height: 36px;
+  padding: 7px 12px;
+  border: 1px solid rgba(92,160,255,.28);
+  border-radius: 9px;
+  color: #c4e2ff;
+  background: rgba(49,112,190,.13);
+  font: inherit;
+  font-size: .74rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+.public-store-add-button { display: inline-flex; align-items: center; gap: 9px; }
+.public-store-add-button:hover, .public-store-quantity button:hover:not(:disabled) {
+  border-color: rgba(92,184,255,.65);
+  background: rgba(49,132,220,.22);
+}
+.public-store-quantity { display: inline-flex; align-items: center; gap: 14px; }
+.public-store-quantity button { width: 36px; padding: 0; font-size: 1rem; }
+.public-store-quantity button:disabled { opacity: .45; cursor: not-allowed; }
+.public-store-quantity output { min-width: 20px; color: #eef7ff; text-align: center; font-size: .85rem; font-weight: 800; }
+.public-store-request-summary {
+  position: sticky;
+  bottom: 12px;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  margin-top: 20px;
+  padding: 15px 17px;
+  border: 1px solid rgba(75,177,220,.3);
+  border-radius: 14px;
+  background: rgba(10,19,33,.96);
+  box-shadow: 0 12px 36px rgba(0,0,0,.28);
+  backdrop-filter: blur(18px);
+}
+.public-store-request-total { display: grid; gap: 4px; }
+.public-store-request-total > span { color: #8ebcff; font-size: .68rem; font-weight: 800; text-transform: uppercase; letter-spacing: .08em; }
+.public-store-request-total strong { color: #e6f7ff; font-size: .94rem; }
+.public-store-request-total small { color: #8194b0; font-size: .67rem; line-height: 1.45; }
+.public-store-request-summary .button { flex: 0 0 auto; }
+@media (max-width: 640px) {
+  .public-store-request-summary { bottom: 8px; flex-direction: column; align-items: stretch; gap: 12px; padding: 14px; }
+  .public-store-request-summary .button { width: 100%; justify-content: center; }
+}
