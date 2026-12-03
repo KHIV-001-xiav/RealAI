@@ -279,6 +279,23 @@ revoke all on function private.is_network_workspace_member(uuid) from public, an
 revoke all on function private.can_view_demand(uuid) from public, anon, authenticated;
 grant execute on function private.is_network_workspace_member(uuid) to authenticated;
 grant execute on function private.can_view_demand(uuid) to authenticated;
+create or replace function private.is_demand_owner(p_demand_id uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $function$
+  select exists (
+    select 1
+    from public.demand_requests dr
+    where dr.id = p_demand_id
+      and dr.user_id = (select auth.uid())
+  );
+$function$;
+
+revoke all on function private.is_demand_owner(uuid) from public, anon, authenticated;
+grant execute on function private.is_demand_owner(uuid) to authenticated;
 
 create or replace function private.can_manage_network_workspace(p_organization_id uuid)
 returns boolean
@@ -326,7 +343,7 @@ create policy demand_matches_buyer_or_supplier_read
 on public.demand_matches
 for select to authenticated
 using (
-  private.can_view_demand(demand_id)
+  private.is_demand_owner(demand_id)
   or private.is_network_workspace_member(organization_id)
 );
 
@@ -337,7 +354,7 @@ create policy supplier_offers_buyer_or_supplier_read
 on public.supplier_offers
 for select to authenticated
 using (
-  private.can_view_demand(demand_id)
+  private.is_demand_owner(demand_id)
   or private.is_network_workspace_member(organization_id)
 );
 
