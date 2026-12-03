@@ -34,7 +34,7 @@ export function StorefrontCatalogue({
   storeName: string;
   storeSlug: string;
 }) {
-  const [quantities, setQuantities] = useState<Record<string, number>>({});
+  const [quantities, setQuantities] = useState<Record<string, string>>({});
   const [customerName, setCustomerName] = useState("");
   const [customerPhone, setCustomerPhone] = useState("");
   const [customerNote, setCustomerNote] = useState("");
@@ -44,8 +44,8 @@ export function StorefrontCatalogue({
 
   const selected = useMemo(
     () => products
-      .map((product) => ({ product, quantity: quantities[product.id] ?? 0 }))
-      .filter((item) => item.quantity > 0),
+      .map((product) => ({ product, quantity: Number(quantities[product.id] ?? "0") }))
+      .filter((item) => Number.isFinite(item.quantity) && item.quantity > 0),
     [products, quantities],
   );
 
@@ -60,8 +60,15 @@ export function StorefrontCatalogue({
     setResult(null);
     setQuantities((current) => ({
       ...current,
-      [id]: Math.max(0, Math.min(1_000_000, Math.round(next * 1000) / 1000)),
+      [id]: String(Math.max(0, Math.min(1_000_000, Math.round(next * 1000) / 1000))),
     }));
+  }
+
+  function setQuantityText(id: string, value: string) {
+    if (value !== "" && !/^\\d{0,7}(?:\\.\\d{0,3})?$/.test(value)) return;
+    if (value !== "" && Number(value) > 1_000_000) return;
+    setResult(null);
+    setQuantities((current) => ({ ...current, [id]: value }));
   }
 
   function removeProduct(id: string) {
@@ -150,8 +157,8 @@ export function StorefrontCatalogue({
                       min="0"
                       max="1000000"
                       step="0.001"
-                      value={quantity}
-                      onChange={(event) => changeQuantity(product.id, event.target.value === "" ? 0 : Number(event.target.value))}
+                      value={quantities[product.id] ?? ""}
+                      onChange={(event) => setQuantityText(product.id, event.target.value)}
                       aria-label={"Quantity of " + product.name}
                     />
                     <button
