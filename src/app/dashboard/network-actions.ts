@@ -27,6 +27,7 @@ async function requireWorkspaceManager(
   supabase: Awaited<ReturnType<typeof createClient>>,
   organizationId: string,
   userId: string,
+  allowStaff = false,
 ) {
   const { data, error } = await supabase
     .from("organization_members")
@@ -36,7 +37,8 @@ async function requireWorkspaceManager(
     .maybeSingle();
 
   if (error || !data) fail("workspace-access");
-  if (!["owner", "admin", "manager", "staff"].includes(data.role)) fail("role");
+  const permittedRoles = allowStaff ? ["owner", "admin", "manager", "staff"] : ["owner", "admin", "manager"];
+  if (!permittedRoles.includes(data.role)) fail("role");
 }
 
 export async function saveBusinessNetworkProfile(formData: FormData): Promise<void> {
@@ -221,7 +223,7 @@ export async function submitSupplierOffer(formData: FormData): Promise<void> {
     fail("offer-details");
   }
 
-  await requireWorkspaceManager(supabase, organizationId, userId);
+  await requireWorkspaceManager(supabase, organizationId, userId, true);
 
   const { data: match, error: matchError } = await supabase
     .from("demand_matches")
