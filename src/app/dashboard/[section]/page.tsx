@@ -5,6 +5,7 @@ import { DashboardShell } from "@/components/dashboard-shell";
 import { BusinessModuleView } from "@/components/business-module-view";
 import { CommandCentre } from "@/components/command-centre";
 import { StorefrontSettings } from "@/components/storefront-settings";
+import { StorefrontOrderQueue, type StorefrontOrderRequest } from "@/components/storefront-order-queue";
 
 export const dynamic = "force-dynamic";
 
@@ -29,6 +30,7 @@ type OrderItemRow = {
   quantity: number;
   unit_price: number;
 };
+type StorefrontOrderRequestRow = Omit<StorefrontOrderRequest, "workspace_name">;
 
 const allowedSections = ["customers", "inventory", "orders", "ai-team", "approvals", "storefront"];
 
@@ -94,6 +96,16 @@ export default async function DashboardModulePage({
         .in("organization_id", organizationIds)
     : { data: [] };
   const storefrontSettings = (storefrontRows ?? []) as StorefrontSetting[];
+  const { data: storefrontRequestRows, error: storefrontRequestError } =
+    section === "orders" && organizationIds.length > 0
+      ? await supabase
+          .from("storefront_order_requests")
+          .select("id,organization_id,request_number,customer_name,customer_phone,customer_note,items,estimated_total,currency,status,order_id,created_at")
+          .in("organization_id", organizationIds)
+          .order("created_at", { ascending: false })
+          .limit(200)
+      : { data: [], error: null };
+
 
   const customers = (customerResult.data ?? []) as Customer[];
   const productRows = (productResult.data ?? []) as ProductRow[];
@@ -144,6 +156,11 @@ export default async function DashboardModulePage({
       unit_price: Number(item.unit_price),
     })),
   }));
+  const storefrontRequests = ((storefrontRequestRows ?? []) as StorefrontOrderRequestRow[]).map((request) => ({
+    ...request,
+    items: Array.isArray(request.items) ? request.items : [],
+    workspace_name: workspaceById.get(request.organization_id)?.name ?? "Business workspace",
+  }));
   const displayName =
     profileResult.data?.display_name ||
     (email.includes("@") ? email.split("@")[0] : email);
@@ -155,6 +172,12 @@ export default async function DashboardModulePage({
       )}
       {section === "inventory" && (
         <BusinessModuleView section="inventory" workspaces={workspaces} customers={customers} products={products} orders={orders} />
+      )}
+      {section === "orders" && (
+        <StorefrontOrderQueue
+          requests={storefrontRequests}
+          loadError={Boolean(storefrontRequestError)}
+        />
       )}
       {section === "orders" && (
         <BusinessModuleView section="orders" workspaces={workspaces} customers={customers} products={products} orders={orders} />
