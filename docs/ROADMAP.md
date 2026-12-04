@@ -54,6 +54,10 @@
 - [x] Release a reservation when a permitted pre-dispatch cancellation occurs.
 - [x] Notify the buyer and supplier workspace members about trade-agreement state changes.
 - [x] Test the complete workflow under the authenticated database role with separate buyer/supplier identities in a rolled-back transaction.
+- [x] Create a linked supplier-side sales order when the buyer confirms a quotation; show it in the normal Orders register.
+- [x] Mark the linked supplier order fulfilled only after buyer-confirmed receipt; keep payment status separate and unpaid.
+- [x] Preserve buyer contact privacy by avoiding an automatic supplier customer record; scope order reads to supplier workspace members.
+- [x] Verify supplier order creation, order-row privacy, generated line totals, fulfilment and stock deduction in a rolled-back two-identity integration test.
 - [ ] Complete a full interactive browser test with two real signed-in buyer and supplier accounts.
 - [ ] Add automatic expiry/release for stale supplier or buyer approvals.
 - [ ] Add explicit buyer contact-sharing consent and external messaging integrations.
