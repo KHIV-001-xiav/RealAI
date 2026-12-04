@@ -4,6 +4,7 @@ import {
   saveBusinessNetworkProfile,
   saveSupplyListing,
   submitSupplierOffer,
+  markNetworkNotificationRead,
 } from "@/app/dashboard/network-actions";
 
 type Workspace = {
@@ -63,6 +64,19 @@ type DemandRequest = {
   city: string;
   needed_by: string | null;
   status: "open" | "closed";
+  created_at: string;
+};
+
+
+type NetworkNotification = {
+  id: string;
+  event_type: "demand_matched" | "supplier_quotation_received";
+  title: string;
+  message: string;
+  demand_id: string;
+  match_id: string | null;
+  offer_id: string | null;
+  read_at: string | null;
   created_at: string;
 };
 
@@ -152,6 +166,7 @@ export function BusinessNetworkPanel({
   demands,
   buyerMatches,
   supplierDemands,
+  notifications,
   saved,
   error,
   focusedDemandId,
@@ -163,6 +178,7 @@ export function BusinessNetworkPanel({
   demands: DemandRequest[];
   buyerMatches: BuyerMatchCard[];
   supplierDemands: SupplierDemandCard[];
+  notifications: NetworkNotification[];
   saved?: string;
   error?: string;
   focusedDemandId?: string;
@@ -216,6 +232,50 @@ export function BusinessNetworkPanel({
         <article><span>02</span><strong>Automatic matching</strong><p>XiAV ranks opted-in suppliers using product, stock, price and location signals.</p></article>
         <article><span>03</span><strong>Compare offers</strong><p>Suppliers respond with quotations. Customers compare before making a decision.</p></article>
       </div>
+
+      <section className="network-section network-notifications" id="notifications">
+        <div className="network-section-heading">
+          <div>
+            <p className="eyebrow">LIVE NETWORK ACTIVITY</p>
+            <h2>Notifications</h2>
+            <p className="muted">XiAV alerts suppliers when a customer need matches their supply and alerts buyers when a quotation arrives.</p>
+          </div>
+          <span className="network-count">{notifications.filter((item) => !item.read_at).length} new</span>
+        </div>
+        {notifications.length === 0 ? (
+          <div className="network-empty">
+            <strong>No network notifications yet</strong>
+            <p>When a customer need matches your business or a supplier sends you a quotation, XiAV will show the update here.</p>
+          </div>
+        ) : (
+          <div className="network-notification-list">
+            {notifications.map((notification) => {
+              const destination = notification.event_type === "demand_matched"
+                ? "/dashboard/network#supplier-requests"
+                : "/dashboard/network#demand-" + notification.demand_id;
+              return (
+                <article className={notification.read_at ? "network-notification-card" : "network-notification-card network-notification-unread"} key={notification.id}>
+                  <div className="network-notification-copy">
+                    <div className="network-notification-meta">
+                      <span className={notification.read_at ? "network-status" : "network-status network-status-open"}>{notification.read_at ? "Read" : "New"}</span>
+                      <time dateTime={notification.created_at}>{new Date(notification.created_at).toLocaleString("en-UG", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}</time>
+                    </div>
+                    <strong>{notification.title}</strong>
+                    <p>{notification.message}</p>
+                    <Link href={destination}>Open in Trade Network <span aria-hidden="true">→</span></Link>
+                  </div>
+                  {!notification.read_at && (
+                    <form action={markNetworkNotificationRead}>
+                      <input type="hidden" name="notification_id" value={notification.id} />
+                      <button className="button button-secondary" type="submit">Mark read</button>
+                    </form>
+                  )}
+                </article>
+              );
+            })}
+          </div>
+        )}
+      </section>
 
       <section className="network-section network-demand-section">
         <div className="network-section-heading">
@@ -497,7 +557,7 @@ export function BusinessNetworkPanel({
         <div className="network-section-heading">
           <div>
             <p className="eyebrow">MATCHED CUSTOMER DEMAND</p>
-            <h2>Requests for your business</h2>
+            <h2 id="supplier-requests">Requests for your business</h2>
             <p className="muted">XiAV sends a demand card to a business only when its published supply is matched. Customer contact details stay private at this stage.</p>
           </div>
           <span className="network-count">{supplierDemands.length} matched requests</span>
