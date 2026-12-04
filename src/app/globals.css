@@ -2178,6 +2178,5 @@ body {
 .product-photo-row-action:hover { background: rgba(49,116,187,.2); }
 .product-photo-row-action:focus-visible { outline: 2px solid #8fc5ff; outline-offset: 2px; }
 
-.product-photo-link { display: block; width: fit-content; max-width: 100%; line-height: 0; }
+.product-photo-link { display: block; width: 100%; max-width: 100%; line-height: 0; }
 .product-photo-link:focus-visible { outline: 2px solid #8fc5ff; outline-offset: 3px; border-radius: 9px; }
-.public-store-product-photo + .product-photo-link { width: 100%; }
