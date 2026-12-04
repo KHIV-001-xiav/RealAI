@@ -415,6 +415,96 @@ export async function createProductWithApproval(
 }
 
 
+export type ProductPhotoUpdateInput = {
+  productId: string;
+  imagePath: string;
+  imageHash: string;
+};
+
+/** Replace or add a seller-owned original product photograph for an existing product. */
+export async function updateProductPhotoWithApproval(
+  input: ProductPhotoUpdateInput,
+): Promise<AgentReply> {
+  const productId = typeof input?.productId === "string" ? input.productId.trim() : "";
+  const imagePath = typeof input?.imagePath === "string" ? input.imagePath.trim() : "";
+  const imageHash = typeof input?.imageHash === "string" ? input.imageHash.trim().toLowerCase() : "";
+
+  if (!productId || !imagePath || !/^[a-f0-9]{64}$/.test(imageHash)) {
+    return { ok: false, message: "Choose a valid product photo and try again." };
+  }
+  if (!isSupabaseConfigured()) {
+    return { ok: false, message: "XiAV is not connected to its business database." };
+  }
+
+  const supabase = await createClient();
+  const { data: auth, error: authError } = await supabase.auth.getClaims();
+  const userId = auth?.claims?.sub;
+  if (authError || !userId) {
+    return { ok: false, message: "Your session has expired. Sign in again before updating this photo." };
+  }
+
+  const { data: product, error: productError } = await supabase
+    .from("products")
+    .select("id,organization_id,name,image_path")
+    .eq("id", productId)
+    .maybeSingle();
+
+  if (productError || !product) {
+    return { ok: false, message: "XiAV could not find that product in your workspace." };
+  }
+  const organizationId = product.organization_id as string;
+  if (!imagePath.startsWith(organizationId + "/")) {
+    return { ok: false, message: "That photo does not belong to this business workspace." };
+  }
+
+  const { data: membership, error: membershipError } = await supabase
+    .from("organization_members")
+    .select("role")
+    .eq("organization_id", organizationId)
+    .eq("user_id", userId)
+    .maybeSingle();
+
+  if (membershipError || !membership || !["owner", "admin", "manager"].includes(membership.role)) {
+    return { ok: false, message: "Only workspace owners, admins or managers can change product photos." };
+  }
+
+  const { data: duplicate, error: duplicateError } = await supabase
+    .from("products")
+    .select("id,name")
+    .eq("organization_id", organizationId)
+    .eq("image_hash", imageHash)
+    .neq("id", productId)
+    .maybeSingle();
+
+  if (duplicateError) {
+    return { ok: false, message: "XiAV could not check whether this photo is already used by another product." };
+  }
+  if (duplicate) {
+    return { ok: false, message: `This exact photo is already attached to ${duplicate.name}. Use that product record or take another photo.` };
+  }
+
+  const { error: updateError } = await supabase
+    .from("products")
+    .update({ image_path: imagePath, image_hash: imageHash })
+    .eq("id", productId)
+    .eq("organization_id", organizationId);
+
+  if (updateError) {
+    if (updateError.code === "23505") {
+      return { ok: false, message: "This exact photo is already attached to another product in this business." };
+    }
+    return { ok: false, message: "XiAV could not attach the photo to the product. Please retry." };
+  }
+
+  const oldPath = typeof product.image_path === "string" ? product.image_path : "";
+  if (oldPath && oldPath !== imagePath && oldPath.startsWith(organizationId + "/")) {
+    await supabase.storage.from("product-images").remove([oldPath]);
+  }
+
+  return { ok: true, message: `Photo updated for ${product.name}.` };
+}
+
+
 export type OrderCreationInput = {
   organizationId: string;
   requestKey: string;
