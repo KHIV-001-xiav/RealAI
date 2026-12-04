@@ -25,13 +25,21 @@ export function ProductPhoto({
   }
 
   return (
-    <img
-      className={className}
-      src={publicUrl}
-      alt={`Real product photo: ${name}`}
-      loading={loading}
-      decoding="async"
-      onError={() => setFailed(true)}
-    />
+    <a
+      className="product-photo-link"
+      href={publicUrl}
+      target="_blank"
+      rel="noreferrer"
+      aria-label={`Open the full original photo of ${name}`
+    >
+      <img
+        className={className}
+        src={publicUrl}
+        alt={`Real product photo: ${name}`}
+        loading={loading}
+        decoding="async"
+        onError={() => setFailed(true)}
+      />
+    </a>
   );
 }
