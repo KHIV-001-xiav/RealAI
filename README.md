@@ -57,7 +57,7 @@ The customer and stock receipt operations are allowed only to workspace owners, 
 
 The connected Supabase project already has baseline tables for profiles, organisations, memberships, customers, products, orders, inventory movements, order items and audit events. Row Level Security is enabled on those tables. This work does not recreate or overwrite that schema.
 
-**Still in development:** public customer checkout, customer accounts and order tracking; general-purpose AI reasoning/provider integration, purchase orders and supplier workflows, order fulfilment and stock reservation, customer messaging, MoMo/bank reconciliation, payments and finance automation. The current command routing is deterministic; no AI provider key is connected yet.
+**Still in development:** public customer checkout, customer accounts and order tracking; general-purpose AI reasoning/provider integration; WhatsApp/SMS or email messaging; MoMo/bank reconciliation and payments; courier booking, delivery verification and logistics integrations; and automated expiry for stale trade reservations. The current command routing and Trade Network matching are deterministic; no AI provider key is connected yet.
 
 ## Demand-driven XiAV Trade Network
 
@@ -75,9 +75,15 @@ The first Trade Network implementation includes:
 
 The matching engine is deterministic; it is not a trained AI model. Unit names must match exactly in this first version (for example, `bags` matches `bags`, not `tonnes`). A buyer does not match their own business workspace. Buyer email and phone details are not disclosed to suppliers.
 
-Notifications are currently in-app only. XiAV does not yet send WhatsApp/SMS messages, collect payments, verify businesses, reserve stock, book delivery or create confirmed orders. A match or quotation is not an order or payment. These capabilities require separate integrations, customer consent and transaction safeguards.
+Notifications are in-app only. XiAV does not send WhatsApp/SMS/email messages, collect or settle payments, verify businesses, book transport or arrange delivery. These require separate integrations, explicit consent and transaction safeguards.
 
-The live database has the network schema and policies applied. Automated transaction tests exercised reverse matching, unit filtering, supplier/buyer notifications and inventory reconciliation inside rolled-back transactions; no test listings, demands, offers, notifications or stock movements were left in business data. A full interactive test with separate real buyer and supplier accounts remains outstanding.
+### Buyer/supplier trade agreements
+
+A buyer can select a supplier quotation to open a trade agreement. The supplier's owner, admin or manager can accept or decline it. On acceptance, XiAV rechecks recorded inventory and reserves the quoted quantity; the buyer then confirms the agreement. The supplier can mark dispatch, and the buyer must confirm physical receipt. Only after receipt confirmation does XiAV record a sale movement in the supplier's inventory ledger and reduce or pause the listing. Cancellations before final confirmation release the reservation.
+
+Trade agreements are visible only to the buyer and members of the supplying business. State changes generate recipient-only in-app notifications. The database enforces participant and role checks, stock reservation checks, and the allowed state transitions. No money moves through this workflow, and dispatch marking is not proof of delivery.
+
+The live database has the network schema and policies applied. A rollback-only integration test used separate buyer and supplier identities under the authenticated database role and completed the quotation-selection, supplier-acceptance, buyer-confirmation, dispatch and receipt lifecycle. It verified status notifications and the inventory ledger/listing decrement, then rolled back all test records. A full interactive browser test using two real signed-in accounts remains outstanding.
 ## Getting started
 
 See [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) for Node.js requirements, Supabase environment variables, email callback configuration, local development, and deployment steps.
