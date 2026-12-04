@@ -288,3 +288,90 @@ export async function markNetworkNotificationRead(formData: FormData): Promise<v
   revalidatePath("/dashboard/network");
   redirect("/dashboard/network#notifications");
 }
+
+
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+function tradeFailureCode(message: string): string {
+  const value = message.toLowerCase();
+  if (value.includes("trade-stock") || value.includes("reserved-stock") || value.includes("reservation-no-longer")) return "trade-stock";
+  if (value.includes("trade-demand-already-selected")) return "trade-already-selected";
+  if (value.includes("trade-not-awaiting-supplier") || value.includes("trade-not-awaiting-buyer")) return "trade-state";
+  if (value.includes("trade-supplier-manager-required")) return "trade-role";
+  if (value.includes("trade-supplier-unavailable") || value.includes("trade-supply-no-longer-active") || value.includes("trade-supplier-paused")) return "trade-unavailable";
+  if (value.includes("trade-offer-unavailable")) return "trade-offer-unavailable";
+  if (value.includes("trade-cannot-cancel-current-state")) return "trade-cancel-state";
+  if (value.includes("trade-buyer-only")) return "trade-buyer-only";
+  return "trade-action";
+}
+
+async function runTradeAction(
+  rpcName: string,
+  args: Record<string, string | boolean>,
+  success: string,
+): Promise<void> {
+  const { supabase } = await requireUser();
+  const { error } = await supabase.rpc(rpcName, args);
+  if (error) fail(tradeFailureCode(error.message));
+  revalidatePath("/dashboard/network");
+  redirect("/dashboard/network?saved=" + encodeURIComponent(success));
+}
+
+function readAgreementId(formData: FormData): string {
+  const agreementId = readText(formData, "agreement_id");
+  if (!UUID_PATTERN.test(agreementId)) fail("trade-id");
+  return agreementId;
+}
+
+export async function selectTradeOffer(formData: FormData): Promise<void> {
+  const offerId = readText(formData, "offer_id");
+  if (!UUID_PATTERN.test(offerId)) fail("trade-id");
+  await runTradeAction("select_trade_offer", { p_offer_id: offerId }, "trade-selected");
+}
+
+export async function respondToTradeAgreement(formData: FormData): Promise<void> {
+  const agreementId = readAgreementId(formData);
+  const accept = readText(formData, "accept") === "true";
+  const note = readText(formData, "note");
+  if (note.length > 500) fail("trade-note");
+  await runTradeAction(
+    "respond_trade_agreement",
+    { p_agreement_id: agreementId, p_accept: accept, p_note: note },
+    accept ? "trade-accepted" : "trade-declined",
+  );
+}
+
+export async function confirmTradeAgreement(formData: FormData): Promise<void> {
+  await runTradeAction(
+    "confirm_trade_agreement",
+    { p_agreement_id: readAgreementId(formData) },
+    "trade-confirmed",
+  );
+}
+
+export async function dispatchTradeAgreement(formData: FormData): Promise<void> {
+  await runTradeAction(
+    "dispatch_trade_agreement",
+    { p_agreement_id: readAgreementId(formData) },
+    "trade-dispatched",
+  );
+}
+
+export async function confirmTradeReceipt(formData: FormData): Promise<void> {
+  await runTradeAction(
+    "confirm_trade_receipt",
+    { p_agreement_id: readAgreementId(formData) },
+    "trade-completed",
+  );
+}
+
+export async function cancelTradeAgreement(formData: FormData): Promise<void> {
+  const agreementId = readAgreementId(formData);
+  const note = readText(formData, "note");
+  if (note.length > 500) fail("trade-note");
+  await runTradeAction(
+    "cancel_trade_agreement",
+    { p_agreement_id: agreementId, p_note: note },
+    "trade-cancelled",
+  );
+}
