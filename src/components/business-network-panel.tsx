@@ -90,6 +90,7 @@ type NetworkNotification = {
 type TradeAgreement = {
   id: string;
   agreement_number: string;
+  order_number: string | null;
   demand_id: string;
   demand_match_id: string;
   offer_id: string;
@@ -517,6 +518,12 @@ export function BusinessNetworkPanel({
                                     <span className="network-status network-status-open">{tradeStatusLabel(match.agreement.status)}</span>
                                   </div>
                                   <p>{tradeStatusHelp(match.agreement.status)}</p>
+                                  {match.agreement.order_number && (
+                                    <div className="network-order-reference">
+                                      <strong>Supplier Orders register: {match.agreement.order_number}</strong>
+                                      <span>The sales order is confirmed. Payment is tracked separately in the supplier workspace.</span>
+                                    </div>
+                                  )}
                                   {match.agreement.status === "awaiting_buyer" && (
                                     <div className="network-trade-actions">
                                       <form action={confirmTradeAgreement}>
@@ -724,6 +731,13 @@ export function BusinessNetworkPanel({
                     </div>
                     <p>{Number(entry.agreement.quantity).toLocaleString("en-UG")} {entry.agreement.unit} of {entry.agreement.product_name_snapshot} at {money(entry.agreement.unit_price, entry.agreement.currency)} per unit · {entry.agreement.lead_time_days} days.</p>
                     <p>{tradeStatusHelp(entry.agreement.status)}</p>
+                    {entry.agreement.order_number && (
+                      <div className="network-order-reference">
+                        <strong>Sales order created: {entry.agreement.order_number}</strong>
+                        <span>It appears in your Orders register. Payment remains a separate business record.</span>
+                        <Link href="/dashboard/orders">Open Orders →</Link>
+                      </div>
+                    )}
                     {entry.agreement.status === "awaiting_supplier" && (
                       <>
                         <form action={respondToTradeAgreement} className="network-trade-form">
