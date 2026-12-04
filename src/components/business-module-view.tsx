@@ -22,6 +22,7 @@ type Product = {
 type Order = {
   id: string; organization_id: string; order_number: string; status: string;
   payment_status: string; total_amount: number; currency: string; created_at: string;
+  trade_agreement_id: string | null;
   customer_name: string;
   lines: Array<{ product_name_snapshot: string; quantity: number; unit_price: number }>;
 };
@@ -75,7 +76,7 @@ export function BusinessModuleView({
   ), [products, query]);
   const productWorkspaceAllowed = ["owner", "admin", "manager"].includes(workspaces.find((w) => w.id === workspaceId)?.role ?? "");
   const filteredOrders = useMemo(() => orders.filter((item) =>
-    [item.order_number, item.status, item.payment_status, item.customer_name].join(" ").toLowerCase().includes(query.toLowerCase())
+    [item.order_number, item.status, item.payment_status, item.customer_name, item.trade_agreement_id ? "Trade Network" : "Manual order"].join(" ").toLowerCase().includes(query.toLowerCase())
   ), [orders, query]);
 
   async function submitCustomer(event: FormEvent<HTMLFormElement>) {
@@ -367,8 +368,8 @@ export function BusinessModuleView({
       )}
 
       {section === "orders" && (
-        orders.length === 0 ? <div className="module-empty"><h2>No orders recorded yet</h2><p>Create your first draft order from an existing product catalogue. XiAV will calculate the total using current product prices.</p><button type="button" className="button button-primary" onClick={() => setOrderFormOpen(true)} disabled={products.length === 0}>Create first order</button>{products.length === 0 && <small className="module-helper">Add at least one product in Inventory before creating an order.</small>}</div> :
-        <div className="module-table-wrap"><table className="module-table"><thead><tr><th>Order</th><th>Customer</th><th>Items</th><th>Date</th><th>Order status</th><th>Payment</th><th>Total</th></tr></thead><tbody>{filteredOrders.map((row) => <tr key={row.id}><td><strong>{row.order_number}</strong></td><td>{row.customer_name || "Walk-in"}</td><td><details className="order-item-details"><summary>{row.lines.length} line(s)</summary><div className="order-item-popover">{row.lines.map((line,index) => <div key={`${row.id}-${index}`}><span>{line.product_name_snapshot} × {line.quantity}</span><strong>{currencyFormat(line.quantity * line.unit_price,row.currency)}</strong></div>)}</div></details></td><td>{new Date(row.created_at).toLocaleDateString("en-UG")}</td><td><span className="module-status">{row.status}</span></td><td><span className={row.payment_status.toLowerCase() === "paid" ? "module-status module-status-active" : "module-status module-status-warning"}>{row.payment_status}</span></td><td><strong>{currencyFormat(Number(row.total_amount),row.currency)}</strong></td></tr>)}</tbody></table></div>
+        orders.length === 0 ? <div className="module-empty"><h2>No orders recorded yet</h2><p>Orders you create here and confirmed Trade Network agreements will appear in this register. Draft orders use the current catalogue prices.</p><button type="button" className="button button-primary" onClick={() => setOrderFormOpen(true)} disabled={products.length === 0}>Create first order</button>{products.length === 0 && <small className="module-helper">Add at least one product in Inventory before creating a manual order.</small>}</div> :
+        <div className="module-table-wrap"><table className="module-table"><thead><tr><th>Order</th><th>Source</th><th>Customer</th><th>Items</th><th>Date</th><th>Order status</th><th>Payment</th><th>Total</th></tr></thead><tbody>{filteredOrders.map((row) => <tr key={row.id}><td><strong>{row.order_number}</strong></td><td>{row.trade_agreement_id ? <span className="module-status module-status-active">Trade Network</span> : <span className="module-status">Manual</span>}</td><td>{row.trade_agreement_id ? "Network buyer (details private)" : row.customer_name || "Walk-in"}</td><td><details className="order-item-details"><summary>{row.lines.length} line(s)</summary><div className="order-item-popover">{row.lines.map((line,index) => <div key={`${row.id}-${index}`}><span>{line.product_name_snapshot} × {line.quantity}</span><strong>{currencyFormat(line.quantity * line.unit_price,row.currency)}</strong></div>)}</div></details></td><td>{new Date(row.created_at).toLocaleDateString("en-UG")}</td><td><span className="module-status">{row.status}</span></td><td><span className={row.payment_status.toLowerCase() === "paid" ? "module-status module-status-active" : "module-status module-status-warning"}>{row.payment_status}</span></td><td><strong>{currencyFormat(Number(row.total_amount),row.currency)}</strong></td></tr>)}</tbody></table></div>
       )}
     </section>
   );
