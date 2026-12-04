@@ -2023,3 +2023,36 @@ body {
   .network-section-heading { flex-direction: column; }
   .network-listing-form .network-form-footer { flex-wrap: wrap; }
 }
+
+
+/* In-app notifications for automatic network matching and quotations */
+.network-notifications { scroll-margin-top: 20px; }
+.network-notification-list { display: grid; gap: 10px; }
+.network-notification-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 14px 15px;
+  border: 1px solid rgba(122,160,210,.15);
+  border-radius: 11px;
+  background: rgba(7,16,29,.35);
+}
+.network-notification-unread {
+  border-color: rgba(74,162,231,.29);
+  background: linear-gradient(120deg,rgba(50,111,180,.1),rgba(7,16,29,.43));
+}
+.network-notification-copy { display: grid; gap: 6px; min-width: 0; }
+.network-notification-meta { display: flex; align-items: center; gap: 9px; }
+.network-notification-meta time { color: #7f95b2; font-size: .65rem; }
+.network-notification-copy > strong { color: #e2efff; font-size: .82rem; }
+.network-notification-copy > p { margin: 0; color: #94a8c4; font-size: .74rem; line-height: 1.55; }
+.network-notification-copy > a { display: inline-flex; align-items: center; gap: 6px; width: fit-content; color: #91c1ff; font-size: .7rem; font-weight: 700; }
+.network-notification-card form { flex: 0 0 auto; }
+.network-notification-card form .button { min-height: 37px; padding: 7px 10px; font-size: .68rem; }
+#supplier-requests { scroll-margin-top: 22px; }
+
+@media (max-width: 640px) {
+  .network-notification-card { align-items: flex-start; flex-direction: column; }
+  .network-notification-card form, .network-notification-card form .button { width: 100%; }
+}
