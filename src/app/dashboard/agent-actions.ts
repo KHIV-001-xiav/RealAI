@@ -310,6 +310,7 @@ export type ProductCreationInput = {
   sellingPrice: number;
   reorderLevel?: number;
   imagePath?: string | null;
+  imageHash?: string | null;
 };
 
 /** Create a product after the owner/admin/manager explicitly submits the form. */
@@ -327,9 +328,14 @@ export async function createProductWithApproval(
   const sellingPrice = Number(input.sellingPrice);
   const costPrice = input.costPrice == null || input.costPrice === ("" as unknown as number) ? null : Number(input.costPrice);
   const reorderLevel = input.reorderLevel == null ? 0 : Number(input.reorderLevel);
+  const imagePath = typeof input.imagePath === "string" ? input.imagePath.trim() : "";
+  const imageHash = typeof input.imageHash === "string" ? input.imageHash.trim().toLowerCase() : "";
 
   if (!organizationId || !name || name.length > 160 || !sku || sku.length > 80) {
     return { ok: false, message: "Enter a business workspace, product name and SKU." };
+  }
+  if ((imagePath && !imagePath.startsWith(organizationId + "/")) || (imageHash && !/^[a-f0-9]{64}$/.test(imageHash))) {
+    return { ok: false, message: "The product photo could not be verified. Please select it again." };
   }
   if (category.length > 100 || unit.length > 24) {
     return { ok: false, message: "Category or unit is too long." };
@@ -364,6 +370,17 @@ export async function createProductWithApproval(
     return { ok: false, message: "Only workspace owners, admins or managers can add products." };
   }
 
+  if (imageHash) {
+    const { data: duplicatePhoto, error: duplicateError } = await supabase
+      .from("products")
+      .select("id,name")
+      .eq("organization_id", organizationId)
+      .eq("image_hash", imageHash)
+      .maybeSingle();
+    if (duplicateError) return { ok: false, message: "XiAV could not check whether this product photo is already in use." };
+    if (duplicatePhoto) return { ok: false, message: `This exact photo is already attached to ${duplicatePhoto.name}. Use that product record or take a new photo.` };
+  }
+
   const { data, error } = await supabase
     .from("products")
     .insert({
@@ -375,7 +392,8 @@ export async function createProductWithApproval(
       cost_price: costPrice,
       selling_price: sellingPrice,
       reorder_level: reorderLevel,
-      image_path: input.imagePath ?? null,
+      image_path: imagePath || null,
+      image_hash: imageHash || null,
       is_active: true,
     })
     .select("id,name,sku")
