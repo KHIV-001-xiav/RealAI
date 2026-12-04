@@ -110,6 +110,7 @@ export type SupplierDemandCard = {
   product_name: string;
   product_unit: string;
   available_quantity: number;
+  minimum_order_quantity: number;
   asking_price: number;
   currency: string;
   match_score: number;
@@ -236,7 +237,8 @@ export function BusinessNetworkPanel({
             </label>
             <label className="field">
               Unit
-              <input name="unit" required maxLength={24} placeholder="tonnes, bags, cartons..." />
+              <input name="unit" required maxLength={24} placeholder="Use the supplier's exact unit: kg, bags, cartons..." />
+              <span className="field-help">XiAV compares units exactly in this first version. For example, use “bags” if the supplier lists bags.</span>
             </label>
             <label className="field">
               Maximum price per unit (optional)
@@ -436,7 +438,7 @@ export function BusinessNetworkPanel({
                           </select>
                         </label>
                       </div>
-                      <div className="network-form-footer"><p>Your business is visible to signed-in XiAV network users only when published.</p><button className="button button-primary" type="submit">Save network profile</button></div>
+                      <div className="network-form-footer"><p>Your business is visible to signed-in XiAV network users only when published. New buyer needs will be matched when you publish or update supply.</p><button className="button button-primary" type="submit">Save network profile</button></div>
                     </form>
                   ) : (
                     <p className="network-waiting-note">Your role is {workspace.role}. Ask a business owner, admin or manager to manage network supply.</p>
@@ -522,7 +524,7 @@ export function BusinessNetworkPanel({
                     <input type="hidden" name="demand_match_id" value={entry.match_id} />
                     <div className="network-fields-grid">
                       <label className="field">Quantity you can offer
-                        <input name="offered_quantity" type="number" min="0.001" step="0.001" max={entry.available_quantity} defaultValue={Math.min(Number(entry.demand.quantity), Number(entry.available_quantity))} required />
+                        <input name="offered_quantity" type="number" min={entry.minimum_order_quantity} step="0.001" max={entry.available_quantity} defaultValue={Math.max(Number(entry.minimum_order_quantity), Math.min(Number(entry.demand.quantity), Number(entry.available_quantity)))} required />
                       </label>
                       <label className="field">Your quoted price per unit ({entry.currency})
                         <input name="unit_price" type="number" min="0" step="0.01" defaultValue={entry.asking_price} required />
@@ -545,7 +547,7 @@ export function BusinessNetworkPanel({
       </section>
 
       <p className="module-helper network-disclaimer">
-        This is the first demand-matching release. Matches use product/category similarity, listed quantity, price and city/district/country signals — not a trained AI model. Businesses must keep supply accurate. XiAV does not yet send WhatsApp/SMS messages, collect payments, reserve stock, verify businesses or arrange delivery.
+        This first matching engine uses product/category similarity, exact unit and currency, stock-ledger-backed availability, minimum order, price and location signals — not a trained AI model. Businesses must keep product stock and business details accurate. XiAV does not yet send WhatsApp/SMS messages, collect payments, reserve stock, verify businesses or arrange delivery.
       </p>
     </section>
   );
