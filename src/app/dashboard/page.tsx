@@ -143,6 +143,11 @@ export default async function DashboardPage({ searchParams }: DashboardProps) {
               We could not create that workspace. Try another business name.
             </div>
           )}
+          {params.issue === "duplicate" && (
+            <div className="inline-notice error-notice" role="alert">
+              A business with that name already exists in your active workspaces. Open the existing workspace instead of creating another duplicate.
+            </div>
+          )}
 
           <section className="section-heading">
             <div>
