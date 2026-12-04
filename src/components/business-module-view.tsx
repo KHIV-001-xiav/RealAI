@@ -2,6 +2,8 @@
 
 import { useMemo, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
+import Image from "next/image";
+import { createClient as createBrowserSupabaseClient } from "@/lib/supabase/client";
 import {
   createCustomerWithApproval,
   createOrderWithApproval,
@@ -17,7 +19,7 @@ type Customer = {
 type Product = {
   id: string; organization_id: string; name: string; sku: string; category: string | null;
   unit: string; cost_price: number | null; selling_price: number; reorder_level: number;
-  quantity: number; is_active: boolean; workspace_name: string; currency: string;
+  quantity: number; image_path: string | null; is_active: boolean; workspace_name: string; currency: string;
 };
 type Order = {
   id: string; organization_id: string; order_number: string; status: string;
@@ -58,6 +60,7 @@ export function BusinessModuleView({
   const [costPrice, setCostPrice] = useState("");
   const [sellingPrice, setSellingPrice] = useState("0");
   const [reorderLevel, setReorderLevel] = useState("0");
+  const [productPhoto, setProductPhoto] = useState<File | null>(null);
   const [productId, setProductId] = useState("");
   const [receiptQuantity, setReceiptQuantity] = useState("1");
   const [receiptNote, setReceiptNote] = useState("");
@@ -100,17 +103,31 @@ export function BusinessModuleView({
     event.preventDefault();
     if (!workspaceId || !productName.trim() || !sku.trim() || saving) return;
     setSaving(true);
-    setNotice("Saving product…");
+    setNotice("Saving product photo and details…");
     try {
+      let imagePath: string | null = null;
+      if (productPhoto) {
+        const allowed = ["image/jpeg", "image/png", "image/webp"];
+        if (!allowed.includes(productPhoto.type) || productPhoto.size > 5 * 1024 * 1024) {
+          setNotice("Use a JPG, PNG or WebP photo smaller than 5 MB.");
+          setSaving(false);
+          return;
+        }
+        const supabase = createBrowserSupabaseClient();
+        const extension = productPhoto.type === "image/jpeg" ? "jpg" : productPhoto.type.split("/")[1];
+        imagePath = `${workspaceId}/${crypto.randomUUID()}.${extension}`;
+        const { error: uploadError } = await supabase.storage.from("product-images").upload(imagePath, productPhoto, { contentType: productPhoto.type, upsert: false });
+        if (uploadError) throw uploadError;
+      }
       const result = await createProductWithApproval({
         organizationId: workspaceId, sku, name: productName, category, unit,
         costPrice: costPrice.trim() ? Number(costPrice) : null,
-        sellingPrice: Number(sellingPrice), reorderLevel: Number(reorderLevel),
+        sellingPrice: Number(sellingPrice), reorderLevel: Number(reorderLevel), imagePath,
       });
       setNotice(result.message);
       if (result.ok) {
         setSku(""); setProductName(""); setCategory(""); setUnit("unit");
-        setCostPrice(""); setSellingPrice("0"); setReorderLevel("0");
+        setCostPrice(""); setSellingPrice("0"); setReorderLevel("0"); setProductPhoto(null);
         setProductFormOpen(false); router.refresh();
       }
     } catch {
@@ -336,6 +353,7 @@ export function BusinessModuleView({
             <label className="field"><span>Cost price</span><input type="number" min="0" step="any" value={costPrice} onChange={(e) => setCostPrice(e.target.value)} /></label>
             <label className="field"><span>Selling price</span><input type="number" min="0" step="any" value={sellingPrice} onChange={(e) => setSellingPrice(e.target.value)} required /></label>
             <label className="field"><span>Low-stock alert level</span><input type="number" min="0" step="any" value={reorderLevel} onChange={(e) => setReorderLevel(e.target.value)} /></label>
+            <label className="field product-photo-field"><span>Real product photo (optional)</span><input type="file" accept="image/jpeg,image/png,image/webp" capture="environment" onChange={(e) => setProductPhoto(e.target.files?.[0] ?? null)} /><small>Take a new photo of the actual item or choose one from your phone. JPG, PNG or WebP · up to 5 MB.</small>{productPhoto && <span className="product-photo-selected">Selected: {productPhoto.name}</span>}</label>
           </div>
           <p className="module-helper">Adding a product creates its catalogue record. To enter its opening quantity, use Receive stock after saving. Only workspace owners, admins and managers can add products.</p>
           <div className="module-form-actions"><button className="button button-secondary" type="button" onClick={() => setProductFormOpen(false)} disabled={saving}>Cancel</button><button className="button button-primary" type="submit" disabled={saving || !workspaceId || !productWorkspaceAllowed}>{saving ? "Saving…" : "Save product"}</button></div>
@@ -364,7 +382,7 @@ export function BusinessModuleView({
 
       {section === "inventory" && (
         products.length === 0 ? <div className="module-empty"><h2>Your product catalogue is empty</h2><p>Add a product, then record its opening stock or a delivery that has arrived.</p><button type="button" className="button button-primary" onClick={() => setProductFormOpen(true)}>Add first product</button></div> :
-        <div className="module-table-wrap"><table className="module-table"><thead><tr><th>Product</th><th>SKU</th><th>Workspace</th><th>On hand</th><th>Reorder at</th><th>Price</th><th>Status</th></tr></thead><tbody>{filteredProducts.map((row) => { const low = row.quantity <= row.reorder_level; return <tr key={row.id}><td><strong>{row.name}</strong><small>{row.category || row.unit}</small></td><td>{row.sku}</td><td>{row.workspace_name}</td><td><strong>{row.quantity.toLocaleString("en-UG")} {row.unit}</strong></td><td>{row.reorder_level} {row.unit}</td><td>{currencyFormat(Number(row.selling_price),row.currency)}</td><td><span className={low ? "module-status module-status-warning" : "module-status module-status-active"}>{low ? "Low stock" : "In stock"}</span></td></tr>; })}</tbody></table><p className="module-helper">*Total units combines quantities across products; different units may not be directly comparable.</p></div>
+        <div className="module-table-wrap"><table className="module-table"><thead><tr><th>Photo</th><th>Product</th><th>SKU</th><th>Workspace</th><th>On hand</th><th>Reorder at</th><th>Price</th><th>Status</th></tr></thead><tbody>{filteredProducts.map((row) => { const low = row.quantity <= row.reorder_level; return <tr key={row.id}><td>{row.image_path ? <img className="inventory-product-photo" src={createBrowserSupabaseClient().storage.from("product-images").getPublicUrl(row.image_path).data.publicUrl} alt={`Photo of ${row.name}`} loading="lazy" /> : <span className="inventory-product-photo-placeholder">No photo</span>}</td><td><strong>{row.name}</strong><small>{row.category || row.unit}</small></td><td>{row.sku}</td><td>{row.workspace_name}</td><td><strong>{row.quantity.toLocaleString("en-UG")} {row.unit}</strong></td><td>{row.reorder_level} {row.unit}</td><td>{currencyFormat(Number(row.selling_price),row.currency)}</td><td><span className={low ? "module-status module-status-warning" : "module-status module-status-active"}>{low ? "Low stock" : "In stock"}</span></td></tr>; })}</tbody></table><p className="module-helper">*Total units combines quantities across products; different units may not be directly comparable.</p></div>
       )}
 
       {section === "orders" && (
