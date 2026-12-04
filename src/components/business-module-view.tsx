@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, type FormEvent } from "react";
+import { useMemo, useRef, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { createClient as createBrowserSupabaseClient } from "@/lib/supabase/client";
 import {
@@ -60,6 +60,8 @@ export function BusinessModuleView({
   const [sellingPrice, setSellingPrice] = useState("0");
   const [reorderLevel, setReorderLevel] = useState("0");
   const [productPhoto, setProductPhoto] = useState<File | null>(null);
+  const cameraInputRef = useRef<HTMLInputElement>(null);
+  const galleryInputRef = useRef<HTMLInputElement>(null);
   const [productId, setProductId] = useState("");
   const [receiptQuantity, setReceiptQuantity] = useState("1");
   const [receiptNote, setReceiptNote] = useState("");
@@ -358,7 +360,17 @@ export function BusinessModuleView({
             <label className="field"><span>Cost price</span><input type="number" min="0" step="any" value={costPrice} onChange={(e) => setCostPrice(e.target.value)} /></label>
             <label className="field"><span>Selling price</span><input type="number" min="0" step="any" value={sellingPrice} onChange={(e) => setSellingPrice(e.target.value)} required /></label>
             <label className="field"><span>Low-stock alert level</span><input type="number" min="0" step="any" value={reorderLevel} onChange={(e) => setReorderLevel(e.target.value)} /></label>
-            <label className="field product-photo-field"><span>Real product photo (optional)</span><input type="file" accept="image/jpeg,image/png,image/webp" capture="environment" onChange={(e) => setProductPhoto(e.target.files?.[0] ?? null)} /><small>Take a new photo of the actual item or choose one from your phone. JPG, PNG or WebP · up to 5 MB.</small>{productPhoto && <span className="product-photo-selected">Selected: {productPhoto.name}</span>}</label>
+            <div className="field product-photo-field">
+              <span>Real product photo (optional)</span>
+              <div className="product-photo-actions">
+                <button className="button button-primary" type="button" onClick={() => cameraInputRef.current?.click()} disabled={saving}>📷 Take a photo</button>
+                <button className="button button-secondary" type="button" onClick={() => galleryInputRef.current?.click()} disabled={saving}>Choose from gallery</button>
+              </div>
+              <input ref={cameraInputRef} className="product-photo-hidden-input" type="file" accept="image/*" capture="environment" onChange={(e) => setProductPhoto(e.target.files?.[0] ?? null)} aria-label="Take a new product photo" />
+              <input ref={galleryInputRef} className="product-photo-hidden-input" type="file" accept="image/jpeg,image/png,image/webp" onChange={(e) => setProductPhoto(e.target.files?.[0] ?? null)} aria-label="Choose an existing product photo" />
+              <small>Use your camera to photograph the actual item, or select a genuine photo already on your phone. JPG, PNG or WebP · up to 5 MB.</small>
+              {productPhoto && <div className="product-photo-selection"><span className="product-photo-selected">Selected: {productPhoto.name}</span><button className="product-photo-clear" type="button" onClick={() => { setProductPhoto(null); if (cameraInputRef.current) cameraInputRef.current.value = ""; if (galleryInputRef.current) galleryInputRef.current.value = ""; }}>Remove photo</button></div>}
+            </div>
           </div>
           <p className="module-helper">Adding a product creates its catalogue record. To enter its opening quantity, use Receive stock after saving. Only workspace owners, admins and managers can add products.</p>
           <div className="module-form-actions"><button className="button button-secondary" type="button" onClick={() => setProductFormOpen(false)} disabled={saving}>Cancel</button><button className="button button-primary" type="submit" disabled={saving || !workspaceId || !productWorkspaceAllowed}>{saving ? "Saving…" : "Save product"}</button></div>
