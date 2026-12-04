@@ -2,6 +2,7 @@
 
 import { useMemo, useState, type FormEvent } from "react";
 import { createStorefrontOrderRequest } from "@/app/store/order-actions";
+import { createClient as createBrowserSupabaseClient } from "@/lib/supabase/client";
 
 export type StorefrontProduct = {
   id: string;
@@ -9,6 +10,7 @@ export type StorefrontProduct = {
   category: string | null;
   unit: string;
   selling_price: number | string;
+  image_path: string | null;
 };
 
 function formatPrice(value: number, currency: string): string {
@@ -126,7 +128,7 @@ export function StorefrontCatalogue({
           const inCart = Object.prototype.hasOwnProperty.call(quantities, product.id);
           return (
             <article className="public-store-product" key={product.id}>
-              <div className="public-store-product-mark" aria-hidden="true">◇</div>
+              {product.image_path ? <img className="public-store-product-photo" src={createBrowserSupabaseClient().storage.from("product-images").getPublicUrl(product.image_path).data.publicUrl} alt={`Photo of ${product.name}`} loading="lazy" /> : <div className="public-store-product-mark" aria-hidden="true">◇</div>}
               <div className="public-store-product-copy">
                 <span>{product.category || "Product"}</span>
                 <h3>{product.name}</h3>
