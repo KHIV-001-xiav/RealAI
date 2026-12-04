@@ -57,6 +57,17 @@ type SupplierOfferRow = {
   organization_id: string; offered_quantity: number; unit_price: number; currency: string;
   lead_time_days: number; notes: string; status: "sent" | "withdrawn"; created_at: string;
 };
+type NetworkNotificationRow = {
+  id: string;
+  event_type: "demand_matched" | "supplier_quotation_received";
+  title: string;
+  message: string;
+  demand_id: string;
+  match_id: string | null;
+  offer_id: string | null;
+  read_at: string | null;
+  created_at: string;
+};
 
 const allowedSections = ["customers", "inventory", "orders", "ai-team", "approvals", "storefront", "network"];
 
@@ -191,6 +202,14 @@ export default async function DashboardModulePage({
   const { data: ownDemandRows } = section === "network"
     ? await supabase.rpc("list_my_demand_requests")
     : { data: [] };
+  const { data: notificationRows } = section === "network"
+    ? await supabase
+        .from("network_notifications")
+        .select("id,event_type,title,message,demand_id,match_id,offer_id,read_at,created_at")
+        .order("created_at", { ascending: false })
+        .limit(50)
+    : { data: [] };
+  const networkNotifications = (notificationRows ?? []) as NetworkNotificationRow[];
   const buyerDemandRows = (ownDemandRows ?? []) as DemandRequestRow[];
   const buyerDemandIds = buyerDemandRows.map((demand) => demand.id);
 
@@ -395,6 +414,7 @@ export default async function DashboardModulePage({
           demands={buyerDemandRows}
           buyerMatches={buyerMatchCards}
           supplierDemands={supplierDemandCards}
+          notifications={networkNotifications}
           saved={query.saved}
           error={query.error}
           focusedDemandId={query.demand}
