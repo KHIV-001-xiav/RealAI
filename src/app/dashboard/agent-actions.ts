@@ -400,7 +400,16 @@ export async function createProductWithApproval(
     .single();
 
   if (error || !data) {
-    return { ok: false, message: "XiAV could not save the product. Check that its SKU is not already in use." };
+    if (error?.code === "23505") {
+      return { ok: false, message: "That SKU or exact product photo is already registered in this business. Use the existing product or change the SKU/photo." };
+    }
+    if (error?.code === "42501") {
+      return { ok: false, message: "XiAV was blocked from adding the product. Check that you are an owner, admin or manager of this workspace, then sign in again." };
+    }
+    if (error?.code === "23514") {
+      return { ok: false, message: "One of the product details is outside the allowed range. Check the name, SKU, unit, category and prices." };
+    }
+    return { ok: false, message: "XiAV could not save this product. Please check the details and try again." };
   }
   return { ok: true, message: `Product added: ${data.name} (SKU ${data.sku}).` };
 }
