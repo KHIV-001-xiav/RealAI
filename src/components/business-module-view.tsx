@@ -2,7 +2,6 @@
 
 import { useMemo, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
-import Image from "next/image";
 import { createClient as createBrowserSupabaseClient } from "@/lib/supabase/client";
 import {
   createCustomerWithApproval,
@@ -125,6 +124,9 @@ export function BusinessModuleView({
         sellingPrice: Number(sellingPrice), reorderLevel: Number(reorderLevel), imagePath,
       });
       setNotice(result.message);
+      if (!result.ok && imagePath) {
+        await createBrowserSupabaseClient().storage.from("product-images").remove([imagePath]);
+      }
       if (result.ok) {
         setSku(""); setProductName(""); setCategory(""); setUnit("unit");
         setCostPrice(""); setSellingPrice("0"); setReorderLevel("0"); setProductPhoto(null);
