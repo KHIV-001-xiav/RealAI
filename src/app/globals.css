@@ -2167,3 +2167,6 @@ body {
 .product-photo-selection { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; }
 .product-photo-clear { border: 0; color: #ffb6b6; background: transparent; font: inherit; font-size: .72rem; font-weight: 700; cursor: pointer; }
 @media (max-width: 480px) { .product-photo-actions { grid-template-columns: 1fr; } }
+
+.product-photo-form-preview { display: block; width: min(100%, 280px); max-height: 200px; aspect-ratio: 4 / 3; object-fit: contain; object-position: left center; border-radius: 10px; border: 1px solid rgba(105,171,232,.22); background: rgba(7,19,38,.6); }
+.product-photo-unavailable { display: grid; place-items: center; padding: 5px; color: #aab7c9; background: rgba(24,38,57,.9); border: 1px dashed rgba(150,170,198,.35); font-size: .62rem; text-align: center; }
