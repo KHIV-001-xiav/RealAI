@@ -483,14 +483,16 @@ export async function updateProductPhotoWithApproval(
     return { ok: false, message: `This exact photo is already attached to ${duplicate.name}. Use that product record or take another photo.` };
   }
 
-  const { error: updateError } = await supabase
+  const { data: updatedProduct, error: updateError } = await supabase
     .from("products")
     .update({ image_path: imagePath, image_hash: imageHash })
     .eq("id", productId)
-    .eq("organization_id", organizationId);
+    .eq("organization_id", organizationId)
+    .select("id")
+    .single();
 
-  if (updateError) {
-    if (updateError.code === "23505") {
+  if (updateError || !updatedProduct) {
+    if (updateError?.code === "23505") {
       return { ok: false, message: "This exact photo is already attached to another product in this business." };
     }
     return { ok: false, message: "XiAV could not attach the photo to the product. Please retry." };
