@@ -96,14 +96,15 @@ export default async function DashboardModulePage({
   ]);
 
   const memberships = (membershipResult.data ?? []) as Membership[];
-  const organizationIds = memberships.map((entry) => entry.organization_id);
+  const membershipOrganizationIds = memberships.map((entry) => entry.organization_id);
   let workspaces: Workspace[] = [];
 
-  if (organizationIds.length > 0) {
+  if (membershipOrganizationIds.length > 0) {
     const { data } = await supabase
       .from("organizations")
       .select("id,name,slug,default_currency")
-      .in("id", organizationIds);
+      .in("id", membershipOrganizationIds)
+      .eq("is_archived", false);
     const roleById = new Map(memberships.map((entry) => [entry.organization_id, entry.role]));
     workspaces = (data ?? []).map((row) => ({
       ...row,
@@ -111,6 +112,7 @@ export default async function DashboardModulePage({
     }));
   }
 
+  const organizationIds = workspaces.map((workspace) => workspace.id);
   const [customerResult, productResult, orderResult, movementResult] = await Promise.all([
     organizationIds.length > 0
       ? supabase.from("customers").select("id,organization_id,name,business_name,phone,email,is_active,created_at").in("organization_id", organizationIds).order("created_at", { ascending: false }).limit(500)
