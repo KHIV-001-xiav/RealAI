@@ -137,8 +137,11 @@ export function BusinessModuleView({
         setCostPrice(""); setSellingPrice("0"); setReorderLevel("0"); setProductPhoto(null);
         setProductFormOpen(false); router.refresh();
       }
-    } catch {
-      setNotice("XiAV could not confirm the product was saved. Please try again.");
+    } catch (error) {
+      const message = error instanceof Error ? error.message.toLowerCase() : "";
+      setNotice(message.includes("row-level security") || message.includes("permission")
+        ? "XiAV could not upload the photo with this account's permissions. Try saving without a photo, or contact the workspace owner."
+        : "The product could not be saved. Check your connection and photo size, then try again.");
     } finally { setSaving(false); }
   }
 
