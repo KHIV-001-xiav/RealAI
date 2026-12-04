@@ -24,6 +24,20 @@ export async function createWorkspaceAction(formData: FormData): Promise<void> {
     redirect("/login");
   }
 
+  const { data: existingWorkspaces, error: duplicateCheckError } = await supabase
+    .from("organizations")
+    .select("id")
+    .eq("name", name)
+    .eq("is_archived", false)
+    .limit(1);
+
+  if (duplicateCheckError) {
+    redirect("/dashboard?issue=workspace");
+  }
+  if (existingWorkspaces && existingWorkspaces.length > 0) {
+    redirect("/dashboard?issue=duplicate");
+  }
+
   const baseSlug =
     name
       .normalize("NFKD")
