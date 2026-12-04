@@ -61,18 +61,23 @@ The connected Supabase project already has baseline tables for profiles, organis
 
 ## Demand-driven XiAV Trade Network
 
-XiAV is now being extended from a business operating system into a demand-driven commerce network. Customers describe the goods or services they need; businesses opt in by publishing what they can supply; XiAV ranks possible matches and routes matched demand into the supplier's workspace.
+XiAV is being extended from a business operating system into a demand-driven commerce network. Buyers describe what they need; businesses opt in by publishing what they can supply; XiAV ranks relevant matches and routes each match into the supplier workspace.
 
 The first Trade Network implementation includes:
-- Business network profiles with public name and supply location.
-- Supply listings connected to a business's existing product catalogue, with seller-entered available quantity, minimum order, asking price, currency and lead time.
-- Buyer demand requests with product/category, quantity, unit, budget, destination and requested date.
-- Automatic database-side matching using product/category similarity, listed quantity, budget and location signals.
-- Supplier request inbox and quotation submission.
-- Buyer match results and quotation comparison.
+- Business network profiles with explicit opt-in publication, location and operating areas.
+- Supply listings connected to the business product catalogue, with available quantity, minimum order, asking price, currency and lead time.
+- Buyer demand requests with product/category, quantity, exact unit, budget, destination and requested date.
+- Bidirectional matching: new buyer requests are matched against existing supply, and newly published/updated supply is matched against existing open requests.
+- Deterministic ranking using product/category similarity, exact unit and currency, quantity, minimum order, budget and location signals.
+- Supply quantities capped by the business's recorded inventory movements. New stock can be advertised after it is recorded in Inventory; reductions in recorded stock trim advertised availability, and zero stock pauses an active listing.
+- Supplier notifications when new customer demand matches their supply, and buyer notifications when a supplier submits a quotation.
+- A matched supplier inbox, in-app notifications and buyer quotation comparison.
 
-The matching engine is deterministic at this stage; it is not a trained AI model. Matches and offers remain inside XiAV. Suppliers do not see buyer email or phone number. This release does not send WhatsApp/SMS messages, collect payments, verify businesses, reserve stock, book delivery or create confirmed orders. Those capabilities require separate integrations, consent flows and transaction safeguards.
+The matching engine is deterministic; it is not a trained AI model. Unit names must match exactly in this first version (for example, `bags` matches `bags`, not `tonnes`). A buyer does not match their own business workspace. Buyer email and phone details are not disclosed to suppliers.
 
+Notifications are currently in-app only. XiAV does not yet send WhatsApp/SMS messages, collect payments, verify businesses, reserve stock, book delivery or create confirmed orders. A match or quotation is not an order or payment. These capabilities require separate integrations, customer consent and transaction safeguards.
+
+The live database has the network schema and policies applied. Automated transaction tests exercised reverse matching, unit filtering, supplier/buyer notifications and inventory reconciliation inside rolled-back transactions; no test listings, demands, offers, notifications or stock movements were left in business data. A full interactive test with separate real buyer and supplier accounts remains outstanding.
 ## Getting started
 
 See [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) for Node.js requirements, Supabase environment variables, email callback configuration, local development, and deployment steps.
