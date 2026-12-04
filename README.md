@@ -101,3 +101,8 @@ See [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) for Node.js requirements, Supabas
 ## Status
 
 The feat/xiav-demand-matching branch includes the business workspace, voice-first assistant foundation, storefront/order requests, bidirectional demand matching, quotations, supplier/buyer trade agreements, and supplier-side Orders register integration. The branch has a successful GitHub Actions check and a READY Vercel Preview deployment. It remains under review and has not been merged into the production branch.
+
+
+## Seller-owned product photographs
+
+Business owners and managers can photograph actual stock from a phone or select an existing real image. Product photos are original seller uploads stored in Supabase Storage; XiAV does not generate replacement product pictures. The inventory form and the existing-product photo editor both support camera capture and gallery selection. Owners, admins and managers can add or replace photos without recreating the product, and the public storefront displays the same real product image. Exact-image fingerprints prevent the same file from being attached to multiple products within one business. Similar-but-edited images are not yet covered by that exact-match check. Photo upload and product-photo replacement rely on workspace-scoped Storage policies and the products table's manager RLS policies.
