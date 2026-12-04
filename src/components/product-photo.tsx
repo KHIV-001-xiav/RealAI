@@ -30,7 +30,7 @@ export function ProductPhoto({
       href={publicUrl}
       target="_blank"
       rel="noreferrer"
-      aria-label={`Open the full original photo of ${name}`
+      aria-label={`Open the full original photo of ${name}`}
     >
       <img
         className={className}
