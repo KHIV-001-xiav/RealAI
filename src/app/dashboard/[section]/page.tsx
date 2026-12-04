@@ -286,7 +286,7 @@ export default async function DashboardModulePage({
   const buyerMatchCards: BuyerMatchCard[] = buyerMatchRows.flatMap((match) => {
     const listing = listingById.get(match.listing_id);
     const profile = profileByOrganization.get(match.organization_id);
-    if (!listing || !profile) return [];
+    if (!listing || !listing.is_active || !profile || !profile.is_published || !profile.accepts_demand) return [];
     const offer = offerByMatchId.get(match.id) ?? null;
     return [{
       id: match.id,
@@ -316,7 +316,7 @@ export default async function DashboardModulePage({
   const supplierDemandCards: SupplierDemandCard[] = supplierMatchRows.flatMap((match) => {
     const demand = supplierDemandById.get(match.demand_id);
     const listing = listingById.get(match.listing_id);
-    if (!demand || !listing) return [];
+    if (!demand || demand.status !== "open" || !listing || !listing.is_active) return [];
     const role = workspaceById.get(match.organization_id)?.role ?? "viewer";
     return [{
       match_id: match.id,
@@ -325,6 +325,7 @@ export default async function DashboardModulePage({
       product_name: listing.product_name,
       product_unit: listing.product_unit,
       available_quantity: Number(listing.available_quantity),
+      minimum_order_quantity: Number(listing.minimum_order_quantity),
       asking_price: Number(listing.asking_price),
       currency: listing.currency,
       match_score: Number(match.match_score),
