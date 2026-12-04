@@ -2159,3 +2159,11 @@ body {
 .inventory-product-photo-placeholder { display: grid; place-items: center; width: 68px; height: 58px; border: 1px dashed rgba(130,165,205,.3); border-radius: 8px; color: #8097b7; font-size: .62rem; }
 
 .public-store-product-photo { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 12px; border: 1px solid rgba(105,171,232,.18); background: rgba(7,19,38,.6); }
+
+/* Clear camera and gallery controls on mobile product forms */
+.product-photo-actions { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px; }
+.product-photo-actions .button { min-height: 48px; justify-content: center; white-space: normal; text-align: center; }
+.product-photo-hidden-input { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }
+.product-photo-selection { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; }
+.product-photo-clear { border: 0; color: #ffb6b6; background: transparent; font: inherit; font-size: .72rem; font-weight: 700; cursor: pointer; }
+@media (max-width: 480px) { .product-photo-actions { grid-template-columns: 1fr; } }
