@@ -2170,3 +2170,10 @@ body {
 
 .product-photo-form-preview { display: block; width: min(100%, 280px); max-height: 200px; aspect-ratio: 4 / 3; object-fit: contain; object-position: left center; border-radius: 10px; border: 1px solid rgba(105,171,232,.22); background: rgba(7,19,38,.6); }
 .product-photo-unavailable { display: grid; place-items: center; padding: 5px; color: #aab7c9; background: rgba(24,38,57,.9); border: 1px dashed rgba(150,170,198,.35); font-size: .62rem; text-align: center; }
+
+.product-photo-edit-card { gap: 14px; }
+.product-photo-current { display: grid; gap: 8px; }
+.product-photo-current > span { color: #91a7c4; font-size: .72rem; font-weight: 700; }
+.product-photo-row-action { border: 1px solid rgba(75,155,225,.35); border-radius: 8px; padding: 8px 10px; color: #a9d1ff; background: rgba(49,116,187,.1); font: inherit; font-size: .68rem; font-weight: 700; cursor: pointer; white-space: nowrap; }
+.product-photo-row-action:hover { background: rgba(49,116,187,.2); }
+.product-photo-row-action:focus-visible { outline: 2px solid #8fc5ff; outline-offset: 2px; }
