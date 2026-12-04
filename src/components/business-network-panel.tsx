@@ -716,8 +716,54 @@ export function BusinessNetworkPanel({
                 </div>
                 {entry.demand.description && <p className="network-demand-description">{entry.demand.description}</p>}
                 <div className="network-reason-list">{entry.match_reasons.map((reason) => <span key={reason}>{reason}</span>)}</div>
-                {entry.offer ? (
-                  <div className="network-offer-card"><strong>Quotation submitted</strong><p>{Number(entry.offer.offered_quantity).toLocaleString("en-UG")} {entry.product_unit} at {money(entry.offer.unit_price, entry.offer.currency)} per unit · {entry.offer.lead_time_days} days</p></div>
+                {entry.agreement ? (
+                  <div className="network-trade-panel" id={"trade-" + entry.agreement.id}>
+                    <div className="network-trade-heading">
+                      <strong>{entry.agreement.agreement_number}</strong>
+                      <span className="network-status network-status-open">{tradeStatusLabel(entry.agreement.status)}</span>
+                    </div>
+                    <p>{Number(entry.agreement.quantity).toLocaleString("en-UG")} {entry.agreement.unit} of {entry.agreement.product_name_snapshot} at {money(entry.agreement.unit_price, entry.agreement.currency)} per unit · {entry.agreement.lead_time_days} days.</p>
+                    <p>{tradeStatusHelp(entry.agreement.status)}</p>
+                    {entry.agreement.status === "awaiting_supplier" && (
+                      <>
+                        <form action={respondToTradeAgreement} className="network-trade-form">
+                          <input type="hidden" name="agreement_id" value={entry.agreement.id} />
+                          <input type="hidden" name="accept" value="true" />
+                          <label className="field">Supplier note (optional)
+                            <input name="note" maxLength={500} placeholder="Confirm quality, packaging or preparation details." />
+                          </label>
+                          <button className="button button-primary" type="submit" disabled={!entry.can_manage}>Accept quotation and reserve stock</button>
+                        </form>
+                        <form action={respondToTradeAgreement} className="network-trade-actions">
+                          <input type="hidden" name="agreement_id" value={entry.agreement.id} />
+                          <input type="hidden" name="accept" value="false" />
+                          <button className="button button-secondary" type="submit" disabled={!entry.can_manage}>Decline quotation</button>
+                        </form>
+                        {!entry.can_manage && <p className="network-waiting-note">Only a business owner, admin or manager can approve this request.</p>}
+                      </>
+                    )}
+                    {entry.agreement.status === "awaiting_buyer" && (
+                      <>
+                        <p className="network-waiting-note">XiAV is holding {Number(entry.agreement.quantity).toLocaleString("en-UG")} {entry.agreement.unit} while the buyer confirms. The stock ledger has not been deducted.</p>
+                        <form action={cancelTradeAgreement} className="network-trade-actions">
+                          <input type="hidden" name="agreement_id" value={entry.agreement.id} />
+                          <input type="hidden" name="note" value="Supplier cannot proceed with the accepted quotation." />
+                          <button className="button button-secondary" type="submit" disabled={!entry.can_manage}>Cancel acceptance and release reservation</button>
+                        </form>
+                      </>
+                    )}
+                    {entry.agreement.status === "confirmed" && (
+                      <form action={dispatchTradeAgreement} className="network-trade-actions">
+                        <input type="hidden" name="agreement_id" value={entry.agreement.id} />
+                        <button className="button button-primary" type="submit" disabled={!entry.can_manage}>Mark goods as dispatched</button>
+                        {!entry.can_manage && <p className="network-waiting-note">Only a business owner, admin or manager can mark dispatch.</p>}
+                      </form>
+                    )}
+                    {entry.agreement.status === "dispatched" && <p className="network-waiting-note">Waiting for the buyer to confirm physical receipt. Stock remains reserved until receipt is confirmed.</p>}
+                    {entry.agreement.status === "completed" && <p className="network-waiting-note">Receipt confirmed; XiAV has deducted the completed quantity from your inventory.</p>}
+                  </div>
+                ) : entry.offer ? (
+                  <div className="network-offer-card"><strong>Quotation submitted</strong><p>{Number(entry.offer.offered_quantity).toLocaleString("en-UG")} {entry.product_unit} at {money(entry.offer.unit_price, entry.offer.currency)} per unit · {entry.offer.lead_time_days} days</p><p>The buyer has not selected this quotation yet.</p></div>
                 ) : (
                   <form action={submitSupplierOffer} className="network-form network-offer-form">
                     <input type="hidden" name="organization_id" value={entry.organization_id} />
@@ -747,7 +793,7 @@ export function BusinessNetworkPanel({
       </section>
 
       <p className="module-helper network-disclaimer">
-        This first matching engine uses product/category similarity, exact unit and currency, stock-ledger-backed availability, minimum order, price and location signals — not a trained AI model. Businesses must keep product stock and business details accurate. XiAV does not yet send WhatsApp/SMS messages, collect payments, reserve stock, verify businesses or arrange delivery.
+        Matching currently uses product/category similarity, exact unit and currency, stock-ledger-backed availability, minimum order, price and location signals — not a trained AI model. A trade agreement needs buyer selection, supplier approval and buyer confirmation. Stock is reserved after supplier acceptance and deducted only after buyer-confirmed receipt. Payments, mobile-money collection and courier booking remain external; XiAV does not move money or arrange transport.
       </p>
     </section>
   );
