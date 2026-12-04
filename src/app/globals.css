@@ -2150,3 +2150,10 @@ body {
   font-size: .69rem;
   font-weight: 700;
 }
+
+
+/* Seller-provided product photography */
+.product-photo-field small { color: #91a7c4; font-size: .7rem; line-height: 1.5; }
+.product-photo-selected { color: #83d8bb; font-size: .72rem; overflow-wrap: anywhere; }
+.inventory-product-photo { display: block; width: 68px; height: 58px; border-radius: 8px; object-fit: cover; border: 1px solid rgba(100,170,230,.22); }
+.inventory-product-photo-placeholder { display: grid; place-items: center; width: 68px; height: 58px; border: 1px dashed rgba(130,165,205,.3); border-radius: 8px; color: #8097b7; font-size: .62rem; }
