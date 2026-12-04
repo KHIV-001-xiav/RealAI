@@ -105,6 +105,7 @@ export function BusinessModuleView({
     setNotice("Saving product photo and details…");
     try {
       let imagePath: string | null = null;
+      let imageHash: string | null = null;
       if (productPhoto) {
         const allowed = ["image/jpeg", "image/png", "image/webp"];
         if (!allowed.includes(productPhoto.type) || productPhoto.size > 5 * 1024 * 1024) {
@@ -112,6 +113,8 @@ export function BusinessModuleView({
           setSaving(false);
           return;
         }
+        const digest = await crypto.subtle.digest("SHA-256", await productPhoto.arrayBuffer());
+        imageHash = Array.from(new Uint8Array(digest)).map((byte) => byte.toString(16).padStart(2, "0")).join("");
         const supabase = createBrowserSupabaseClient();
         const extension = productPhoto.type === "image/jpeg" ? "jpg" : productPhoto.type.split("/")[1];
         imagePath = `${workspaceId}/${crypto.randomUUID()}.${extension}`;
@@ -121,7 +124,7 @@ export function BusinessModuleView({
       const result = await createProductWithApproval({
         organizationId: workspaceId, sku, name: productName, category, unit,
         costPrice: costPrice.trim() ? Number(costPrice) : null,
-        sellingPrice: Number(sellingPrice), reorderLevel: Number(reorderLevel), imagePath,
+        sellingPrice: Number(sellingPrice), reorderLevel: Number(reorderLevel), imagePath, imageHash,
       });
       setNotice(result.message);
       if (!result.ok && imagePath) {
