@@ -145,7 +145,12 @@ export async function saveSupplyListing(formData: FormData): Promise<void> {
     { onConflict: "organization_id,product_id" },
   );
 
-  if (error) fail("listing-save");
+  if (error) {
+    if (error.code === "23514" && error.message.toLowerCase().includes("recorded inventory")) {
+      fail("listing-stock");
+    }
+    fail("listing-save");
+  }
   revalidatePath("/dashboard/network");
   redirect("/dashboard/network?saved=listing");
 }
@@ -236,13 +241,16 @@ export async function submitSupplierOffer(formData: FormData): Promise<void> {
 
   const { data: listing, error: listingError } = await supabase
     .from("business_supply_listings")
-    .select("available_quantity,currency")
+    .select("available_quantity,minimum_order_quantity,currency")
     .eq("id", match.listing_id)
     .eq("organization_id", organizationId)
     .maybeSingle();
 
   if (listingError || !listing || offeredQuantity > Number(listing.available_quantity)) {
     fail("offer-quantity");
+  }
+  if (offeredQuantity < Number(listing.minimum_order_quantity)) {
+    fail("offer-minimum");
   }
 
   const { error } = await supabase.from("supplier_offers").insert({
