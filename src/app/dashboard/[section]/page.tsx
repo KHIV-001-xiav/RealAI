@@ -23,6 +23,7 @@ type ProductRow = {
 };
 type OrderRow = {
   id: string; organization_id: string; order_number: string; customer_id: string | null;
+  trade_agreement_id: string | null;
   status: string; payment_status: string; total_amount: number; currency: string; created_at: string;
 };
 type OrderItemRow = {
@@ -73,6 +74,7 @@ type NetworkNotificationRow = {
 type TradeAgreementRow = {
   id: string;
   agreement_number: string;
+  order_number: string | null;
   demand_id: string;
   demand_match_id: string;
   offer_id: string;
@@ -147,7 +149,7 @@ export default async function DashboardModulePage({
       ? supabase.from("products").select("id,organization_id,name,sku,category,unit,cost_price,selling_price,reorder_level,is_active").in("organization_id", organizationIds).eq("is_active", true).order("name", { ascending: true }).limit(500)
       : Promise.resolve({ data: [], error: null }),
     organizationIds.length > 0
-      ? supabase.from("orders").select("id,organization_id,order_number,customer_id,status,payment_status,total_amount,currency,created_at").in("organization_id", organizationIds).order("created_at", { ascending: false }).limit(500)
+      ? supabase.from("orders").select("id,organization_id,order_number,customer_id,trade_agreement_id,status,payment_status,total_amount,currency,created_at").in("organization_id", organizationIds).order("created_at", { ascending: false }).limit(500)
       : Promise.resolve({ data: [], error: null }),
     organizationIds.length > 0
       ? supabase.from("stock_movements").select("product_id,quantity_delta").in("organization_id", organizationIds)
@@ -310,7 +312,7 @@ export default async function DashboardModulePage({
             : Promise.resolve({ data: [], error: null }),
           allMatchIds.length > 0
             ? supabase.from("trade_agreements")
-                .select("id,agreement_number,demand_id,demand_match_id,offer_id,listing_id,supplier_organization_id,product_name_snapshot,quantity,unit,unit_price,currency,lead_time_days,status,buyer_note,supplier_note,created_at,updated_at,supplier_responded_at,buyer_confirmed_at,dispatched_at,received_at")
+                .select("id,agreement_number,order_number,demand_id,demand_match_id,offer_id,listing_id,supplier_organization_id,product_name_snapshot,quantity,unit,unit_price,currency,lead_time_days,status,buyer_note,supplier_note,created_at,updated_at,supplier_responded_at,buyer_confirmed_at,dispatched_at,received_at")
                 .in("demand_match_id", allMatchIds)
             : Promise.resolve({ data: [], error: null }),
         ])
