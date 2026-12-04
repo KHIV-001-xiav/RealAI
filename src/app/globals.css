@@ -2177,3 +2177,7 @@ body {
 .product-photo-row-action { border: 1px solid rgba(75,155,225,.35); border-radius: 8px; padding: 8px 10px; color: #a9d1ff; background: rgba(49,116,187,.1); font: inherit; font-size: .68rem; font-weight: 700; cursor: pointer; white-space: nowrap; }
 .product-photo-row-action:hover { background: rgba(49,116,187,.2); }
 .product-photo-row-action:focus-visible { outline: 2px solid #8fc5ff; outline-offset: 2px; }
+
+.product-photo-link { display: block; width: fit-content; max-width: 100%; line-height: 0; }
+.product-photo-link:focus-visible { outline: 2px solid #8fc5ff; outline-offset: 3px; border-radius: 9px; }
+.public-store-product-photo + .product-photo-link { width: 100%; }
