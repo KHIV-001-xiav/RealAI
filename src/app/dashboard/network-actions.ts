@@ -272,7 +272,7 @@ export async function submitSupplierOffer(formData: FormData): Promise<void> {
 
 
 export async function markNetworkNotificationRead(formData: FormData): Promise<void> {
-  const { supabase, userId } = await requireUser();
+  const { supabase } = await requireUser();
   const notificationId = readText(formData, "notification_id");
 
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(notificationId)) {
@@ -282,8 +282,7 @@ export async function markNetworkNotificationRead(formData: FormData): Promise<v
   const { error } = await supabase
     .from("network_notifications")
     .update({ read_at: new Date().toISOString() })
-    .eq("id", notificationId)
-    .eq("recipient_user_id", userId);
+    .eq("id", notificationId);
 
   if (error) fail("notification-read");
   revalidatePath("/dashboard/network");
