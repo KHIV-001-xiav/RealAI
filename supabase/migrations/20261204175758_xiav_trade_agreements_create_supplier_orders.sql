@@ -128,8 +128,7 @@ begin
     product_id,
     product_name_snapshot,
     quantity,
-    unit_price,
-    line_total
+    unit_price
   )
   values (
     v_agreement.supplier_organization_id,
@@ -137,8 +136,7 @@ begin
     v_listing.product_id,
     v_agreement.product_name_snapshot,
     v_agreement.quantity,
-    v_agreement.unit_price,
-    v_order_total
+    v_agreement.unit_price
   );
 
   update public.trade_agreements
