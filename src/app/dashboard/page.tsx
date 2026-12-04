@@ -79,18 +79,20 @@ export default async function DashboardPage({ searchParams }: DashboardProps) {
   ]);
 
   const memberships = (membershipResult.data ?? []) as Membership[];
-  const organizationIds = memberships.map((item) => item.organization_id);
+  const membershipOrganizationIds = memberships.map((item) => item.organization_id);
   let organizations: Organization[] = [];
 
-  if (organizationIds.length > 0) {
+  if (membershipOrganizationIds.length > 0) {
     const { data } = await supabase
       .from("organizations")
       .select("id, name, slug, country_code, default_currency")
-      .in("id", organizationIds);
+      .in("id", membershipOrganizationIds)
+      .eq("is_archived", false);
 
     organizations = (data ?? []) as Organization[];
   }
 
+  const organizationIds = organizations.map((organization) => organization.id);
   let agentProducts: AgentProduct[] = [];
 
   if (organizationIds.length > 0) {
