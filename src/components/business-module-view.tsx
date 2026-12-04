@@ -1,8 +1,9 @@
 "use client";
 
-import { useMemo, useRef, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { createClient as createBrowserSupabaseClient } from "@/lib/supabase/client";
+import { ProductPhoto } from "@/components/product-photo";
 import {
   createCustomerWithApproval,
   createOrderWithApproval,
@@ -60,8 +61,19 @@ export function BusinessModuleView({
   const [sellingPrice, setSellingPrice] = useState("0");
   const [reorderLevel, setReorderLevel] = useState("0");
   const [productPhoto, setProductPhoto] = useState<File | null>(null);
+  const [productPhotoPreview, setProductPhotoPreview] = useState<string | null>(null);
   const cameraInputRef = useRef<HTMLInputElement>(null);
   const galleryInputRef = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (!productPhoto) {
+      setProductPhotoPreview(null);
+      return;
+    }
+    const previewUrl = URL.createObjectURL(productPhoto);
+    setProductPhotoPreview(previewUrl);
+    return () => URL.revokeObjectURL(previewUrl);
+  }, [productPhoto]);
+
   const [productId, setProductId] = useState("");
   const [receiptQuantity, setReceiptQuantity] = useState("1");
   const [receiptNote, setReceiptNote] = useState("");
@@ -372,7 +384,11 @@ export function BusinessModuleView({
               <input ref={cameraInputRef} className="product-photo-hidden-input" type="file" accept="image/*" capture="environment" onChange={(e) => setProductPhoto(e.target.files?.[0] ?? null)} aria-label="Take a new product photo" />
               <input ref={galleryInputRef} className="product-photo-hidden-input" type="file" accept="image/jpeg,image/png,image/webp" onChange={(e) => setProductPhoto(e.target.files?.[0] ?? null)} aria-label="Choose an existing product photo" />
               <small>Use your camera to photograph the actual item, or select a genuine photo already on your phone. JPG, PNG or WebP · up to 5 MB.</small>
-              {productPhoto && <div className="product-photo-selection"><span className="product-photo-selected">Selected: {productPhoto.name}</span><button className="product-photo-clear" type="button" onClick={() => { setProductPhoto(null); if (cameraInputRef.current) cameraInputRef.current.value = ""; if (galleryInputRef.current) galleryInputRef.current.value = ""; }}>Remove photo</button></div>}
+              {productPhoto && <div className="product-photo-selection">
+                {productPhotoPreview && <img className="product-photo-form-preview" src={productPhotoPreview} alt="Preview of the actual product photo you selected" />}
+                <span className="product-photo-selected">Selected: {productPhoto.name}</span>
+                <button className="product-photo-clear" type="button" onClick={() => { setProductPhoto(null); if (cameraInputRef.current) cameraInputRef.current.value = ""; if (galleryInputRef.current) galleryInputRef.current.value = ""; }}>Remove photo</button>
+              </div>}
             </div>
           </div>
           <p className="module-helper">Adding a product creates its catalogue record. To enter its opening quantity, use Receive stock after saving. Only workspace owners, admins and managers can add products.</p>
@@ -402,7 +418,7 @@ export function BusinessModuleView({
 
       {section === "inventory" && (
         products.length === 0 ? <div className="module-empty"><h2>Your product catalogue is empty</h2><p>Add a product, then record its opening stock or a delivery that has arrived.</p><button type="button" className="button button-primary" onClick={() => setProductFormOpen(true)}>Add first product</button></div> :
-        <div className="module-table-wrap"><table className="module-table"><thead><tr><th>Photo</th><th>Product</th><th>SKU</th><th>Workspace</th><th>On hand</th><th>Reorder at</th><th>Price</th><th>Status</th></tr></thead><tbody>{filteredProducts.map((row) => { const low = row.quantity <= row.reorder_level; return <tr key={row.id}><td>{row.image_path ? <img className="inventory-product-photo" src={createBrowserSupabaseClient().storage.from("product-images").getPublicUrl(row.image_path).data.publicUrl} alt={`Photo of ${row.name}`} loading="lazy" /> : <span className="inventory-product-photo-placeholder">No photo</span>}</td><td><strong>{row.name}</strong><small>{row.category || row.unit}</small></td><td>{row.sku}</td><td>{row.workspace_name}</td><td><strong>{row.quantity.toLocaleString("en-UG")} {row.unit}</strong></td><td>{row.reorder_level} {row.unit}</td><td>{currencyFormat(Number(row.selling_price),row.currency)}</td><td><span className={low ? "module-status module-status-warning" : "module-status module-status-active"}>{low ? "Low stock" : "In stock"}</span></td></tr>; })}</tbody></table><p className="module-helper">*Total units combines quantities across products; different units may not be directly comparable.</p></div>
+        <div className="module-table-wrap"><table className="module-table"><thead><tr><th>Photo</th><th>Product</th><th>SKU</th><th>Workspace</th><th>On hand</th><th>Reorder at</th><th>Price</th><th>Status</th></tr></thead><tbody>{filteredProducts.map((row) => { const low = row.quantity <= row.reorder_level; return <tr key={row.id}><td>{row.image_path ? <ProductPhoto path={row.image_path} name={row.name} className="inventory-product-photo" loading="eager" /> : <span className="inventory-product-photo-placeholder">No photo</span>}</td><td><strong>{row.name}</strong><small>{row.category || row.unit}</small></td><td>{row.sku}</td><td>{row.workspace_name}</td><td><strong>{row.quantity.toLocaleString("en-UG")} {row.unit}</strong></td><td>{row.reorder_level} {row.unit}</td><td>{currencyFormat(Number(row.selling_price),row.currency)}</td><td><span className={low ? "module-status module-status-warning" : "module-status module-status-active"}>{low ? "Low stock" : "In stock"}</span></td></tr>; })}</tbody></table><p className="module-helper">*Total units combines quantities across products; different units may not be directly comparable.</p></div>
       )}
 
       {section === "orders" && (
