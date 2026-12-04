@@ -23,6 +23,7 @@ type PublicProduct = {
   category: string | null;
   unit: string;
   selling_price: number | string;
+  image_path: string | null;
 };
 
 function formatPrice(value: number | string, currency: string): string {
@@ -61,7 +62,7 @@ export default async function PublicStorePage({
 
   const { data: productRows, error: productError } = await supabase
     .from("products")
-    .select("id,organization_id,name,category,unit,selling_price")
+    .select("id,organization_id,name,category,unit,selling_price,image_path")
     .eq("organization_id", store.organization_id)
     .order("name", { ascending: true })
     .limit(100);
