@@ -177,15 +177,19 @@ export function BusinessNetworkPanel({
         ? "Check the business name and location details."
         : error === "listing-details"
           ? "Check the available quantity, minimum order, price and lead time."
-          : error === "demand-details"
-            ? "Check the demand description, quantity, unit, currency and delivery location."
-            : error === "offer-quantity"
-              ? "The offered quantity cannot exceed the amount listed as available."
-              : error === "offer-exists"
-                ? "A quotation has already been submitted for this match."
-                : error
-                  ? "XiAV could not save that information. Check the details and try again."
-                  : null;
+          : error === "listing-stock"
+            ? "You cannot list more than the stock recorded in Inventory. Record stock received first, or lower the supply quantity."
+            : error === "demand-details"
+              ? "Check the demand description, quantity, unit, currency and delivery location."
+              : error === "offer-quantity"
+                ? "The offer quantity cannot exceed the amount listed as available."
+                : error === "offer-minimum"
+                  ? "Your quotation must meet the supplier's minimum order quantity."
+                  : error === "offer-exists"
+                    ? "A quotation has already been submitted for this match."
+                    : error
+                      ? "XiAV could not save that information. Check the details and try again."
+                      : null;
 
   return (
     <section className="module-page network-page">
@@ -445,7 +449,7 @@ export function BusinessNetworkPanel({
                   )}
 
                   <div className="network-product-list">
-                    <div className="network-section-heading"><div><p className="eyebrow">SUPPLY LISTINGS</p><h4>Products this business can supply</h4></div></div>
+                    <div className="network-section-heading"><div><p className="eyebrow">SUPPLY LISTINGS</p><h4>Products this business can supply</h4><p className="muted">Active supply cannot exceed the quantity recorded in Inventory. XiAV pauses an active listing automatically if recorded stock reaches zero.</p></div></div>
                     {workspaceProducts.length === 0 ? (
                       <div className="network-empty"><p>Add active products in Inventory before publishing supply.</p><Link href="/dashboard/inventory">Open Inventory →</Link></div>
                     ) : (
@@ -459,6 +463,7 @@ export function BusinessNetworkPanel({
                             <div className="network-fields-grid network-listing-fields">
                               <label className="field">Available quantity ({product.unit})
                                 <input name="available_quantity" type="number" min="0.001" step="0.001" required defaultValue={listing?.available_quantity ?? ""} />
+                                <span className="field-help">Enter no more than the current stock recorded in Inventory.</span>
                               </label>
                               <label className="field">Minimum order
                                 <input name="minimum_order_quantity" type="number" min="0.001" step="0.001" required defaultValue={listing?.minimum_order_quantity ?? "1"} />
