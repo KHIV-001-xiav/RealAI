@@ -40,9 +40,15 @@
 - [x] Deterministic matching based on product/category, quantity, price and location.
 - [x] Matched supplier inbox and quotation submission.
 - [x] Buyer match results and quotation comparison.
-- [ ] Add a live end-to-end test with separate buyer and supplier accounts.
-- [ ] Add explicit contact-sharing consent and in-platform notifications.
-- [ ] Validate supplier stock and quotation freshness before order creation.
+- [x] Match new demand to existing supply and newly published supply to existing demand.
+- [x] Require exact unit and currency matches.
+- [x] Cap advertised supply by recorded Inventory stock and reconcile availability after stock movements.
+- [x] Notify supplier workspace members when a match is created.
+- [x] Notify buyers when a supplier quotation arrives; show recipient-only in-app notifications.
+- [ ] Add a full interactive end-to-end test with separate real buyer and supplier accounts.
+- [ ] Add explicit buyer contact-sharing consent and external messaging integrations.
+- [ ] Add quotation selection, order agreement and buyer/supplier transaction workflow.
+- [ ] Validate supplier stock and quotation freshness again before any order creation.
 - [ ] Add transaction, delivery and payment integrations only after trust and approval controls are proven.
 - [ ] Research and validate the first wholesale/agricultural product categories with real Ugandan businesses.
 
