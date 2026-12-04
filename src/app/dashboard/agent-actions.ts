@@ -309,6 +309,7 @@ export type ProductCreationInput = {
   costPrice?: number | null;
   sellingPrice: number;
   reorderLevel?: number;
+  imagePath?: string | null;
 };
 
 /** Create a product after the owner/admin/manager explicitly submits the form. */
@@ -374,6 +375,7 @@ export async function createProductWithApproval(
       cost_price: costPrice,
       selling_price: sellingPrice,
       reorder_level: reorderLevel,
+      image_path: input.imagePath ?? null,
       is_active: true,
     })
     .select("id,name,sku")
