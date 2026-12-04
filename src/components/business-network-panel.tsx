@@ -510,6 +510,51 @@ export function BusinessNetworkPanel({
                               <strong>{match.offer.status === "sent" ? "Quotation received" : "Quotation withdrawn"}</strong>
                               <p>{Number(match.offer.offered_quantity).toLocaleString("en-UG")} {match.product_unit} at {money(match.offer.unit_price, match.offer.currency)} per unit · {match.offer.lead_time_days} days</p>
                               {match.offer.notes && <p>{match.offer.notes}</p>}
+                              {match.agreement ? (
+                                <div className="network-trade-panel" id={"trade-" + match.agreement.id}>
+                                  <div className="network-trade-heading">
+                                    <strong>{match.agreement.agreement_number}</strong>
+                                    <span className="network-status network-status-open">{tradeStatusLabel(match.agreement.status)}</span>
+                                  </div>
+                                  <p>{tradeStatusHelp(match.agreement.status)}</p>
+                                  {match.agreement.status === "awaiting_buyer" && (
+                                    <div className="network-trade-actions">
+                                      <form action={confirmTradeAgreement}>
+                                        <input type="hidden" name="agreement_id" value={match.agreement.id} />
+                                        <button className="button button-primary" type="submit">Confirm order agreement</button>
+                                      </form>
+                                      <form action={cancelTradeAgreement}>
+                                        <input type="hidden" name="agreement_id" value={match.agreement.id} />
+                                        <button className="button button-secondary" type="submit">Cancel selection</button>
+                                      </form>
+                                    </div>
+                                  )}
+                                  {match.agreement.status === "awaiting_supplier" && (
+                                    <form action={cancelTradeAgreement} className="network-trade-actions">
+                                      <input type="hidden" name="agreement_id" value={match.agreement.id} />
+                                      <button className="button button-secondary" type="submit">Cancel selection</button>
+                                    </form>
+                                  )}
+                                  {match.agreement.status === "dispatched" && (
+                                    <form action={confirmTradeReceipt} className="network-trade-actions">
+                                      <input type="hidden" name="agreement_id" value={match.agreement.id} />
+                                      <button className="button button-primary" type="submit">Confirm goods received</button>
+                                    </form>
+                                  )}
+                                  {match.agreement.status === "confirmed" && (
+                                    <p className="network-waiting-note">Waiting for the supplier to mark dispatch.</p>
+                                  )}
+                                  {match.agreement.status === "completed" && (
+                                    <p className="network-waiting-note">Completed on {match.agreement.received_at ? new Date(match.agreement.received_at).toLocaleDateString("en-UG") : "the recorded receipt date"}.</p>
+                                  )}
+                                </div>
+                              ) : match.offer.status === "sent" && demand.status === "open" ? (
+                                <form action={selectTradeOffer} className="network-trade-select">
+                                  <input type="hidden" name="offer_id" value={match.offer.id} />
+                                  <p>Selecting asks this supplier to approve the quotation. It does not move money or create an immediate order.</p>
+                                  <button className="button button-primary" type="submit">Select this quotation</button>
+                                </form>
+                              ) : null}
                             </div>
                           ) : (
                             <p className="network-waiting-note">This business has been matched. Its team can review your request and send a quotation here.</p>
