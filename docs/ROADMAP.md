@@ -45,11 +45,19 @@
 - [x] Cap advertised supply by recorded Inventory stock and reconcile availability after stock movements.
 - [x] Notify supplier workspace members when a match is created.
 - [x] Notify buyers when a supplier quotation arrives; show recipient-only in-app notifications.
-- [ ] Add a full interactive end-to-end test with separate real buyer and supplier accounts.
+- [x] Let a buyer select a supplier quotation and request a trade agreement.
+- [x] Let supplier owners, admins or managers accept or decline a selected quotation.
+- [x] Revalidate inventory and reserve the quoted quantity when the supplier accepts.
+- [x] Require buyer confirmation before the agreement is confirmed.
+- [x] Let the supplier mark dispatch and require the buyer to confirm physical receipt.
+- [x] Deduct stock from the supplier ledger only after buyer-confirmed receipt; reduce or pause the supply listing.
+- [x] Release a reservation when a permitted pre-dispatch cancellation occurs.
+- [x] Notify the buyer and supplier workspace members about trade-agreement state changes.
+- [x] Test the complete workflow under the authenticated database role with separate buyer/supplier identities in a rolled-back transaction.
+- [ ] Complete a full interactive browser test with two real signed-in buyer and supplier accounts.
+- [ ] Add automatic expiry/release for stale supplier or buyer approvals.
 - [ ] Add explicit buyer contact-sharing consent and external messaging integrations.
-- [ ] Add quotation selection, order agreement and buyer/supplier transaction workflow.
-- [ ] Validate supplier stock and quotation freshness again before any order creation.
-- [ ] Add transaction, delivery and payment integrations only after trust and approval controls are proven.
+- [ ] Add payments, MoMo/bank settlement and courier/delivery integrations only after trust and approval controls are proven.
 - [ ] Research and validate the first wholesale/agricultural product categories with real Ugandan businesses.
 
 ## Working rule
