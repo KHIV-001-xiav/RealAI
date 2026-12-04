@@ -59,14 +59,40 @@ type SupplierOfferRow = {
 };
 type NetworkNotificationRow = {
   id: string;
-  event_type: "demand_matched" | "supplier_quotation_received";
+  event_type: "demand_matched" | "supplier_quotation_received" | "trade_agreement_update";
   title: string;
   message: string;
   demand_id: string;
   match_id: string | null;
   offer_id: string | null;
+  trade_agreement_id: string | null;
   read_at: string | null;
   created_at: string;
+};
+
+type TradeAgreementRow = {
+  id: string;
+  agreement_number: string;
+  demand_id: string;
+  demand_match_id: string;
+  offer_id: string;
+  listing_id: string;
+  supplier_organization_id: string;
+  product_name_snapshot: string;
+  quantity: number;
+  unit: string;
+  unit_price: number;
+  currency: string;
+  lead_time_days: number;
+  status: "awaiting_supplier" | "awaiting_buyer" | "confirmed" | "dispatched" | "completed" | "supplier_declined" | "buyer_cancelled" | "supplier_cancelled";
+  buyer_note: string;
+  supplier_note: string;
+  created_at: string;
+  updated_at: string;
+  supplier_responded_at: string | null;
+  buyer_confirmed_at: string | null;
+  dispatched_at: string | null;
+  received_at: string | null;
 };
 
 const allowedSections = ["customers", "inventory", "orders", "ai-team", "approvals", "storefront", "network"];
@@ -207,7 +233,7 @@ export default async function DashboardModulePage({
   const { data: notificationRows } = section === "network"
     ? await supabase
         .from("network_notifications")
-        .select("id,event_type,title,message,demand_id,match_id,offer_id,read_at,created_at")
+        .select("id,event_type,title,message,demand_id,match_id,offer_id,trade_agreement_id,read_at,created_at")
         .order("created_at", { ascending: false })
         .limit(50)
     : { data: [] };
@@ -259,7 +285,7 @@ export default async function DashboardModulePage({
     supplierMatchRows.map((match) => match.demand_id).filter((id) => !buyerDemandIds.includes(id)),
   ));
 
-  const [matchedListingResult, matchedProfileResult, supplierDemandResult, supplierOfferResult] =
+  const [matchedListingResult, matchedProfileResult, supplierDemandResult, supplierOfferResult, tradeAgreementResult] =
     section === "network"
       ? await Promise.all([
           allListingIds.length > 0
@@ -282,8 +308,14 @@ export default async function DashboardModulePage({
                 .select("id,demand_match_id,demand_id,listing_id,organization_id,offered_quantity,unit_price,currency,lead_time_days,notes,status,created_at")
                 .in("demand_match_id", allMatchIds)
             : Promise.resolve({ data: [], error: null }),
+          allMatchIds.length > 0
+            ? supabase.from("trade_agreements")
+                .select("id,agreement_number,demand_id,demand_match_id,offer_id,listing_id,supplier_organization_id,product_name_snapshot,quantity,unit,unit_price,currency,lead_time_days,status,buyer_note,supplier_note,created_at,updated_at,supplier_responded_at,buyer_confirmed_at,dispatched_at,received_at")
+                .in("demand_match_id", allMatchIds)
+            : Promise.resolve({ data: [], error: null }),
         ])
       : [
+          { data: [], error: null },
           { data: [], error: null },
           { data: [], error: null },
           { data: [], error: null },
@@ -304,10 +336,14 @@ export default async function DashboardModulePage({
   const listingById = new Map(networkListings.map((listing) => [listing.id, listing]));
   const offers = (supplierOfferResult.data ?? []) as SupplierOfferRow[];
   const offerByMatchId = new Map(offers.map((offer) => [offer.demand_match_id, offer]));
+  const tradeAgreements = (tradeAgreementResult.data ?? []) as TradeAgreementRow[];
+  const agreementByMatchId = new Map(tradeAgreements.map((agreement) => [agreement.demand_match_id, agreement]));
   const buyerMatchCards: BuyerMatchCard[] = buyerMatchRows.flatMap((match) => {
     const listing = listingById.get(match.listing_id);
     const profile = profileByOrganization.get(match.organization_id);
-    if (!listing || !listing.is_active || !profile || !profile.is_published || !profile.accepts_demand) return [];
+    const agreement = agreementByMatchId.get(match.id) ?? null;
+    if (!listing || !profile) return [];
+    if (!agreement && (!listing.is_active || !profile.is_published || !profile.accepts_demand)) return [];
     const offer = offerByMatchId.get(match.id) ?? null;
     return [{
       id: match.id,
@@ -329,6 +365,7 @@ export default async function DashboardModulePage({
       district: profile.district,
       about: profile.about,
       offer,
+      agreement,
     }];
   });
   const supplierDemandById = new Map(
@@ -337,7 +374,8 @@ export default async function DashboardModulePage({
   const supplierDemandCards: SupplierDemandCard[] = supplierMatchRows.flatMap((match) => {
     const demand = supplierDemandById.get(match.demand_id);
     const listing = listingById.get(match.listing_id);
-    if (!demand || demand.status !== "open" || !listing || !listing.is_active) return [];
+    const agreement = agreementByMatchId.get(match.id) ?? null;
+    if (!demand || (!agreement && demand.status !== "open") || !listing || (!agreement && !listing.is_active)) return [];
     const role = workspaceById.get(match.organization_id)?.role ?? "viewer";
     return [{
       match_id: match.id,
@@ -353,7 +391,9 @@ export default async function DashboardModulePage({
       match_reasons: Array.isArray(match.match_reasons) ? match.match_reasons : [],
       demand,
       offer: offerByMatchId.get(match.id) ?? null,
+      agreement,
       can_submit: ["owner", "admin", "manager", "staff"].includes(role),
+      can_manage: ["owner", "admin", "manager"].includes(role),
     }];
   });
   const displayName =
