@@ -2124,3 +2124,29 @@ body {
   .network-trade-actions .button { width: 100%; flex-basis: auto; }
   .network-trade-heading { flex-direction: column; }
 }
+
+
+.network-order-reference {
+  display: grid;
+  gap: 5px;
+  margin-top: 10px;
+  padding: 10px 12px;
+  border: 1px solid rgba(68,194,157,.2);
+  border-radius: 9px;
+  background: rgba(39,151,119,.07);
+}
+.network-order-reference strong {
+  color: #a8ead4;
+  font-size: .72rem;
+}
+.network-order-reference span {
+  color: #96b9b0;
+  font-size: .67rem;
+  line-height: 1.5;
+}
+.network-order-reference a {
+  width: fit-content;
+  color: #a5d1ff;
+  font-size: .69rem;
+  font-weight: 700;
+}
