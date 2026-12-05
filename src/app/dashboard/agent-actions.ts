@@ -139,7 +139,7 @@ export async function runBusinessCommand(command: string): Promise<AgentReply> {
   }
 
   if (/order|sales/.test(request)) {
-    const todayRange = /\\btoday(?:'s)?\\b/.test(request) ? getKampalaDayRange() : null;
+    const todayRange = /\btoday(?:'s)?\b/.test(request) ? getKampalaDayRange() : null;
     let orderQuery = supabase
       .from("orders")
       .select("order_number, status, payment_status, total_amount, currency, created_at", { count: "exact" })
@@ -167,7 +167,7 @@ export async function runBusinessCommand(command: string): Promise<AgentReply> {
     const detail = orders.slice(0, 6).map((order) => {
       const currency = (order.currency || "UGX").trim().toUpperCase();
       return `• ${order.order_number}: ${order.status}, ${order.payment_status}, ${formatAmount(Number(order.total_amount), currency)}`;
-    }).join("\\n");
+    }).join("\n");
 
     if (orders.length === 0) {
       return {
@@ -183,7 +183,7 @@ export async function runBusinessCommand(command: string): Promise<AgentReply> {
       : `Latest orders: showing ${orders.length} of ${count ?? orders.length} total order(s).`;
     return {
       ok: true,
-      message: `${scopeSummary} Combined value of the displayed orders: ${totalsSummary}.\\n\\n${detail}`,
+      message: `${scopeSummary} Combined value of the displayed orders: ${totalsSummary}.\n\n${detail}`,
     };
   }
 
@@ -198,7 +198,7 @@ export async function runBusinessCommand(command: string): Promise<AgentReply> {
   }
 
   if (/business|today|summary|brief|overview|report/.test(request)) {
-    const todayRange = /\\btoday(?:'s)?\\b/.test(request) ? getKampalaDayRange() : null;
+    const todayRange = /\btoday(?:'s)?\b/.test(request) ? getKampalaDayRange() : null;
     let orderCountQuery = supabase
       .from("orders")
       .select("id", { count: "exact", head: true })
