@@ -20,6 +20,30 @@ function formatAmount(value: number, currency: string): string {
 }
 
 /**
+ * Returns the current calendar day in Uganda as an inclusive UTC start and
+ * exclusive UTC end. Uganda uses UTC+03:00 year-round.
+ */
+function getKampalaDayRange(now: Date = new Date()): { start: Date; end: Date; label: string } {
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Africa/Kampala",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(now);
+  const values = Object.fromEntries(parts.map((part) => [part.type, part.value]));
+  const year = Number(values.year);
+  const month = Number(values.month);
+  const day = Number(values.day);
+  const start = new Date(Date.UTC(year, month - 1, day, -3));
+  const end = new Date(Date.UTC(year, month - 1, day + 1, -3));
+  return {
+    start,
+    end,
+    label: `${values.year}-${values.month}-${values.day}`,
+  };
+}
+
+/**
  * First XiAV agent execution slice.
  * Supports authenticated, organisation-scoped read-only operational queries.
  * Mutations remain disabled until explicit confirmation and audit workflows exist.
@@ -115,10 +139,19 @@ export async function runBusinessCommand(command: string): Promise<AgentReply> {
   }
 
   if (/order|sales/.test(request)) {
-    const { data, error } = await supabase
+    const todayRange = /\\btoday(?:'s)?\\b/.test(request) ? getKampalaDayRange() : null;
+    let orderQuery = supabase
       .from("orders")
-      .select("order_number, status, payment_status, total_amount, currency, created_at")
-      .in("organization_id", organizationIds)
+      .select("order_number, status, payment_status, total_amount, currency, created_at", { count: "exact" })
+      .in("organization_id", organizationIds);
+
+    if (todayRange) {
+      orderQuery = orderQuery
+        .gte("created_at", todayRange.start.toISOString())
+        .lt("created_at", todayRange.end.toISOString());
+    }
+
+    const { data, error, count } = await orderQuery
       .order("created_at", { ascending: false })
       .limit(10);
     if (error) return { ok: false, message: "I couldn't read your orders. Try again in a moment." };
@@ -134,12 +167,23 @@ export async function runBusinessCommand(command: string): Promise<AgentReply> {
     const detail = orders.slice(0, 6).map((order) => {
       const currency = (order.currency || "UGX").trim().toUpperCase();
       return `• ${order.order_number}: ${order.status}, ${order.payment_status}, ${formatAmount(Number(order.total_amount), currency)}`;
-    }).join("\n");
+    }).join("\\n");
+
+    if (orders.length === 0) {
+      return {
+        ok: true,
+        message: todayRange
+          ? `No orders were created on ${todayRange.label} (Uganda time).`
+          : "There are no orders in your workspace yet.",
+      };
+    }
+
+    const scopeSummary = todayRange
+      ? `Orders created on ${todayRange.label} (Uganda time): ${count ?? orders.length}.`
+      : `Latest orders: showing ${orders.length} of ${count ?? orders.length} total order(s).`;
     return {
       ok: true,
-      message: orders.length
-        ? `Latest orders: ${orders.length} shown. Total by currency: ${totalsSummary}.\n\n${detail}`
-        : "There are no orders in your workspace yet.",
+      message: `${scopeSummary} Combined value of the displayed orders: ${totalsSummary}.\\n\\n${detail}`,
     };
   }
 
@@ -154,17 +198,31 @@ export async function runBusinessCommand(command: string): Promise<AgentReply> {
   }
 
   if (/business|today|summary|brief|overview|report/.test(request)) {
+    const todayRange = /\\btoday(?:'s)?\\b/.test(request) ? getKampalaDayRange() : null;
+    let orderCountQuery = supabase
+      .from("orders")
+      .select("id", { count: "exact", head: true })
+      .in("organization_id", organizationIds);
+    if (todayRange) {
+      orderCountQuery = orderCountQuery
+        .gte("created_at", todayRange.start.toISOString())
+        .lt("created_at", todayRange.end.toISOString());
+    }
+
     const [productResult, orderResult, customerResult] = await Promise.all([
       supabase.from("products").select("id", { count: "exact", head: true }).in("organization_id", organizationIds).eq("is_active", true),
-      supabase.from("orders").select("id", { count: "exact", head: true }).in("organization_id", organizationIds),
+      orderCountQuery,
       supabase.from("customers").select("id", { count: "exact", head: true }).in("organization_id", organizationIds).eq("is_active", true),
     ]);
     if (productResult.error || orderResult.error || customerResult.error) {
       return { ok: false, message: "I couldn't complete your business summary. Please try again." };
     }
+    const orderCountLabel = todayRange
+      ? `${orderResult.count ?? 0} order(s) created on ${todayRange.label} (Uganda time)`
+      : `${orderResult.count ?? 0} total order(s)`;
     return {
       ok: true,
-      message: `Your business snapshot: ${organizationIds.length} workspace(s), ${productResult.count ?? 0} active product(s), ${customerResult.count ?? 0} active customer(s), and ${orderResult.count ?? 0} order(s). Ask me about inventory, customers, or orders for more detail.`,
+      message: `Your business snapshot: ${organizationIds.length} workspace(s), ${productResult.count ?? 0} active product(s), ${customerResult.count ?? 0} active customer(s), and ${orderCountLabel}. Ask me about inventory, customers, or orders for more detail.`,
     };
   }
 
