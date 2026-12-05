@@ -225,7 +225,12 @@ export function BusinessModuleView({
       const result = await updateProductPhotoWithApproval({ productId: target.id, imagePath, imageHash });
       setNotice(result.message);
       if (!result.ok) {
-        await supabase.storage.from("product-images").remove([imagePath]);
+        try {
+          await supabase.storage.from("product-images").remove([imagePath]);
+          imagePath = null;
+        } catch {
+          // Preserve the product-photo update result if orphan cleanup also fails.
+        }
         return;
       }
       setPhotoEditProductId("");
@@ -234,7 +239,13 @@ export function BusinessModuleView({
       if (editGalleryInputRef.current) editGalleryInputRef.current.value = "";
       router.refresh();
     } catch (error) {
-      if (imagePath) await supabase.storage.from("product-images").remove([imagePath]);
+      if (imagePath) {
+        try {
+          await supabase.storage.from("product-images").remove([imagePath]);
+        } catch {
+          // Preserve the original update error; cleanup can be retried separately.
+        }
+      }
       const message = error instanceof Error ? error.message.toLowerCase() : "";
       setNotice(message.includes("row-level security") || message.includes("permission")
         ? "XiAV could not upload this photo with your current permissions. Sign in again or check your workspace role."
@@ -519,7 +530,7 @@ export function BusinessModuleView({
         <form className="module-form-card" onSubmit={submitReceipt}>
           <div><p className="eyebrow">INVENTORY MOVEMENT</p><h2>Record received stock</h2><p className="module-helper">Use this only for goods that have already arrived. It will increase the stock ledger.</p></div>
           <label className="field"><span>Product</span><select value={productId} onChange={(e) => setProductId(e.target.value)} required><option value="">Choose a product</option>{products.map((p) => <option key={p.id} value={p.id}>{p.name} · {p.sku} · {p.workspace_name}</option>)}</select></label>
-          <label className="field"><span>Quantity received</span><input type="number" min="0.000001" step="any" value={receiptQuantity} onChange={(e) => setReceiptQuantity(e.target.value)} required /></label>
+          <label className="field"><span>Quantity received</span><input type="number" min="0.001" step="0.001" value={receiptQuantity} onChange={(e) => setReceiptQuantity(e.target.value)} required /></label>
           <label className="field"><span>Note (optional)</span><input value={receiptNote} onChange={(e) => setReceiptNote(e.target.value)} maxLength={1000} placeholder="Delivery note or supplier reference" /></label>
           <div className="module-form-actions"><button className="button button-secondary" type="button" onClick={() => setReceiptFormOpen(false)} disabled={saving}>Cancel</button><button className="button button-primary" type="submit" disabled={saving || !productId}>{saving ? "Recording…" : "Confirm stock receipt"}</button></div>
         </form>

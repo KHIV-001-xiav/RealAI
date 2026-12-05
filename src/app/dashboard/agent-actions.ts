@@ -271,8 +271,9 @@ export async function recordReceivedStockWithApproval(
   const quantity = Number(input.quantity);
   const note = typeof input.note === "string" ? input.note.trim() : "";
 
-  if (!productId || !Number.isFinite(quantity) || quantity <= 0 || quantity > 1_000_000_000) {
-    return { ok: false, message: "Enter a valid positive quantity before recording received stock." };
+  if (!productId || !Number.isFinite(quantity) || quantity <= 0 || quantity > 1_000_000_000 ||
+      Math.round(quantity * 1000) !== quantity * 1000) {
+    return { ok: false, message: "Enter a valid positive quantity with no more than three decimal places." };
   }
   if (note.length > 1000) {
     return { ok: false, message: "The stock receipt note is too long." };
