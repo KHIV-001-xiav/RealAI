@@ -100,7 +100,7 @@ type TradeAgreementRow = {
 const allowedSections = ["customers", "inventory", "orders", "ai-team", "approvals", "storefront", "network"];
 
 async function loadAllRows<T>(
-  fetchPage: (from: number, to: number) => Promise<{ data: T[] | null; error: unknown | null }>,
+  fetchPage: (from: number, to: number) => PromiseLike<{ data: T[] | null; error: unknown | null }>,
 ): Promise<{ rows: T[]; error: unknown | null }> {
   const rows: T[] = [];
   const pageSize = 500;
