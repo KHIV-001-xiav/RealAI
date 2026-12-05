@@ -2,6 +2,7 @@
 
 import { createClient } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
+import { hasMoreThanDecimalPlaces } from "@/lib/number-validation";
 
 export type AgentReply = { ok: boolean; message: string };
 
@@ -51,16 +52,24 @@ export async function runBusinessCommand(command: string): Promise<AgentReply> {
   }
 
   if (/inventory|stock|product|reorder|low.?stock/.test(request)) {
-    const { data: products, error } = await supabase
-      .from("products")
-      .select("id, name, sku, unit, reorder_level, selling_price")
-      .in("organization_id", organizationIds)
-      .eq("is_active", true)
-      .order("name")
-      .limit(100);
-    if (error) return { ok: false, message: "I couldn't read your inventory. Check your workspace access and try again." };
+    const products: Array<{ id: string; name: string; sku: string; unit: string; reorder_level: number | null; selling_price: number }> = [];
+    const productPageSize = 500;
+    for (let offset = 0; ; offset += productPageSize) {
+      const { data: page, error } = await supabase
+        .from("products")
+        .select("id,name,sku,unit,reorder_level,selling_price")
+        .in("organization_id", organizationIds)
+        .eq("is_active", true)
+        .order("name", { ascending: true })
+        .order("id", { ascending: true })
+        .range(offset, offset + productPageSize - 1);
+      if (error) return { ok: false, message: "I couldn't read your complete inventory. Check your workspace access and try again." };
+      const pageRows = page ?? [];
+      products.push(...pageRows);
+      if (pageRows.length < productPageSize) break;
+    }
 
-    const ids = (products ?? []).map((product) => product.id);
+    const ids = products.map((product) => product.id);
     const movements: Array<{ product_id: string; quantity_delta: number | string }> = [];
     if (ids.length > 0) {
       const pageSize = 1000;
@@ -86,7 +95,7 @@ export async function runBusinessCommand(command: string): Promise<AgentReply> {
     for (const movement of movements) {
       stockByProduct.set(movement.product_id, (stockByProduct.get(movement.product_id) ?? 0) + Number(movement.quantity_delta));
     }
-    if (!products?.length) return { ok: true, message: "Your inventory is empty. Add products and record opening stock to start tracking quantities." };
+    if (products.length === 0) return { ok: true, message: "Your inventory is empty. Add products and record opening stock to start tracking quantities." };
 
     const rows = products.map((product) => ({
       name: product.name,
@@ -96,13 +105,12 @@ export async function runBusinessCommand(command: string): Promise<AgentReply> {
       reorder: Number(product.reorder_level ?? 0),
     }));
     const low = rows.filter((row) => row.quantity <= row.reorder);
-    const totalUnits = rows.reduce((sum, row) => sum + row.quantity, 0);
     const details = rows.slice(0, 8).map((row) =>
       `• ${row.name} (${row.sku}): ${row.quantity} ${row.unit}${row.quantity <= row.reorder ? " — LOW STOCK" : ""}`
     ).join("\n");
     return {
       ok: true,
-      message: `Inventory report: ${rows.length} active product(s), ${totalUnits} total units across them. ${low.length} product(s) are at or below their reorder level.\n\n${details}${rows.length > 8 ? `\n…and ${rows.length - 8} more.` : ""}`,
+      message: `Inventory report: ${rows.length} active product(s). ${low.length} product(s) are at or below their reorder level. Quantities are shown separately by product because different units cannot be added together.\n\n${details}${rows.length > 8 ? `\n…and ${rows.length - 8} more.` : ""}`,
     };
   }
 
@@ -272,7 +280,7 @@ export async function recordReceivedStockWithApproval(
   const note = typeof input.note === "string" ? input.note.trim() : "";
 
   if (!productId || !Number.isFinite(quantity) || quantity <= 0 || quantity > 1_000_000_000 ||
-      Math.round(quantity * 1000) !== quantity * 1000) {
+      hasMoreThanDecimalPlaces(quantity, 3)) {
     return { ok: false, message: "Enter a valid positive quantity with no more than three decimal places." };
   }
   if (note.length > 1000) {
@@ -377,10 +385,15 @@ export async function createProductWithApproval(
   if (category.length > 100 || unit.length > 24) {
     return { ok: false, message: "Category or unit is too long." };
   }
-  if (!Number.isFinite(sellingPrice) || sellingPrice < 0 ||
-      (costPrice !== null && (!Number.isFinite(costPrice) || costPrice < 0)) ||
-      !Number.isFinite(reorderLevel) || reorderLevel < 0) {
-    return { ok: false, message: "Prices and reorder level must be valid non-negative numbers." };
+  if (!Number.isFinite(sellingPrice) || sellingPrice < 0 || sellingPrice > 999999999999.99 ||
+      hasMoreThanDecimalPlaces(sellingPrice, 2) ||
+      (costPrice !== null && (
+        !Number.isFinite(costPrice) || costPrice < 0 || costPrice > 999999999999.99 ||
+        hasMoreThanDecimalPlaces(costPrice, 2)
+      )) ||
+      !Number.isFinite(reorderLevel) || reorderLevel < 0 || reorderLevel > 99999999999.999 ||
+      hasMoreThanDecimalPlaces(reorderLevel, 3)) {
+    return { ok: false, message: "Prices must have at most two decimal places, reorder levels at most three, and all values must fit the allowed range." };
   }
   if (!isSupabaseConfigured()) {
     return { ok: false, message: "XiAV is not connected to its business database." };
@@ -592,7 +605,7 @@ export async function createOrderWithApproval(
     const productId = typeof line?.productId === "string" ? line.productId.trim() : "";
     const quantity = Number(line?.quantity);
     if (!productId || !Number.isFinite(quantity) || quantity <= 0 || quantity > 1_000_000_000 ||
-        Math.round(quantity * 1000) !== quantity * 1000) {
+        hasMoreThanDecimalPlaces(quantity, 3)) {
       return { ok: false, message: "Each order line needs a product and a positive quantity with no more than three decimal places." };
     }
     validatedLines.push({ product_id: productId, quantity });

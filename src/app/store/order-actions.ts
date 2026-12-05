@@ -2,6 +2,7 @@
 
 import { createClient as createSupabaseClient } from "@supabase/supabase-js";
 import { getSupabasePublicConfig, isSupabaseConfigured } from "@/lib/supabase/env";
+import { hasMoreThanDecimalPlaces } from "@/lib/number-validation";
 
 export type StorefrontRequestLineInput = {
   productId: string;
@@ -64,7 +65,7 @@ export async function createStorefrontOrderRequest(input: {
     if (!line || typeof line.productId !== "string" ||
         !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(line.productId) ||
         !Number.isFinite(line.quantity) || line.quantity <= 0 || line.quantity > 1_000_000 ||
-        Math.round(line.quantity * 1000) !== line.quantity * 1000 ||
+        hasMoreThanDecimalPlaces(line.quantity, 3) ||
         seenProducts.has(line.productId)) {
       return { ok: false, message: "Review the selected products and quantities, then try again." };
     }

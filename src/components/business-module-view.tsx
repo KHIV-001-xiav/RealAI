@@ -502,9 +502,9 @@ export function BusinessModuleView({
             <label className="field"><span>SKU / product code</span><input value={sku} onChange={(e) => setSku(e.target.value)} maxLength={80} required /></label>
             <label className="field"><span>Category (optional)</span><input value={category} onChange={(e) => setCategory(e.target.value)} maxLength={100} /></label>
             <label className="field"><span>Unit</span><input value={unit} onChange={(e) => setUnit(e.target.value)} maxLength={24} required placeholder="kg, bag, box, unit…" /></label>
-            <label className="field"><span>Cost price</span><input type="number" min="0" step="any" value={costPrice} onChange={(e) => setCostPrice(e.target.value)} /></label>
-            <label className="field"><span>Selling price</span><input type="number" min="0" step="any" value={sellingPrice} onChange={(e) => setSellingPrice(e.target.value)} required /></label>
-            <label className="field"><span>Low-stock alert level</span><input type="number" min="0" step="any" value={reorderLevel} onChange={(e) => setReorderLevel(e.target.value)} /></label>
+            <label className="field"><span>Cost price</span><input type="number" min="0" step="0.01" max="999999999999.99" value={costPrice} onChange={(e) => setCostPrice(e.target.value)} /></label>
+            <label className="field"><span>Selling price</span><input type="number" min="0" step="0.01" max="999999999999.99" value={sellingPrice} onChange={(e) => setSellingPrice(e.target.value)} required /></label>
+            <label className="field"><span>Low-stock alert level</span><input type="number" min="0" step="0.001" max="99999999999.999" value={reorderLevel} onChange={(e) => setReorderLevel(e.target.value)} /></label>
             <div className="field product-photo-field">
               <span>Real product photo (optional)</span>
               <div className="product-photo-actions">

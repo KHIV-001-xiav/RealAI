@@ -95,21 +95,33 @@ export default async function DashboardPage({ searchParams }: DashboardProps) {
 
   const organizationIds = organizations.map((organization) => organization.id);
   let agentProducts: AgentProduct[] = [];
+  let agentProductsLoadFailed = false;
 
   if (organizationIds.length > 0) {
-    const { data: productRows } = await supabase
-      .from("products")
-      .select("id, organization_id, name, sku, unit")
-      .in("organization_id", organizationIds)
-      .eq("is_active", true)
-      .order("name", { ascending: true })
-      .limit(250);
-
     const workspaceNameById = new Map(organizations.map((organization) => [organization.id, organization.name]));
-    agentProducts = (productRows ?? []).map((product) => ({
-      ...product,
-      workspace_name: workspaceNameById.get(product.organization_id) ?? "Business workspace",
-    }));
+    const pageSize = 500;
+    for (let offset = 0; ; offset += pageSize) {
+      const { data: productRows, error: productsError } = await supabase
+        .from("products")
+        .select("id, organization_id, name, sku, unit")
+        .in("organization_id", organizationIds)
+        .eq("is_active", true)
+        .order("name", { ascending: true })
+        .order("id", { ascending: true })
+        .range(offset, offset + pageSize - 1);
+
+      if (productsError) {
+        agentProducts = [];
+        agentProductsLoadFailed = true;
+        break;
+      }
+      const pageRows = productRows ?? [];
+      agentProducts.push(...pageRows.map((product) => ({
+        ...product,
+        workspace_name: workspaceNameById.get(product.organization_id) ?? "Business workspace",
+      })));
+      if (pageRows.length < pageSize) break;
+    }
   }
 
   const roleByOrganization = new Map(
@@ -190,6 +202,11 @@ export default async function DashboardPage({ searchParams }: DashboardProps) {
             </div>
           )}
 
+          {agentProductsLoadFailed && (
+            <p className="inline-notice error-notice" role="alert">
+              XiAV could not load the full product list. Product selection for voice stock receipts is temporarily unavailable; refresh the page to retry.
+            </p>
+          )}
           <CommandCentre workspaces={organizations.map((organization) => ({ id: organization.id, name: organization.name }))} products={agentProducts} />
 
           <details

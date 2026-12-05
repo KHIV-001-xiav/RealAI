@@ -2,6 +2,7 @@
 
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
+import { hasMoreThanDecimalPlaces } from "@/lib/number-validation";
 import { createClient } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
 
@@ -105,8 +106,11 @@ export async function saveSupplyListing(formData: FormData): Promise<void> {
     !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(organizationId) ||
     !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(productId) ||
     !Number.isFinite(availableQuantity) || availableQuantity <= 0 || availableQuantity > 100000000 ||
+    hasMoreThanDecimalPlaces(availableQuantity, 3) ||
     !Number.isFinite(minimumOrderQuantity) || minimumOrderQuantity <= 0 || minimumOrderQuantity > availableQuantity ||
-    !Number.isFinite(askingPrice) || askingPrice < 0 || askingPrice > 1000000000000 ||
+    hasMoreThanDecimalPlaces(minimumOrderQuantity, 3) ||
+    !Number.isFinite(askingPrice) || askingPrice < 0 || askingPrice > 999999999999.99 ||
+    hasMoreThanDecimalPlaces(askingPrice, 2) ||
     !Number.isInteger(leadTimeDays) || leadTimeDays < 0 || leadTimeDays > 365
   ) {
     fail("listing-details");
@@ -176,9 +180,12 @@ export async function createDemandRequest(formData: FormData): Promise<void> {
     description.length > 1200 ||
     category.length > 100 ||
     !Number.isFinite(quantity) || quantity <= 0 || quantity > 100000000 ||
-    Math.round(quantity * 1000) !== quantity * 1000 ||
+    hasMoreThanDecimalPlaces(quantity, 3) ||
     unit.length < 1 || unit.length > 24 ||
-    (maxUnitPrice !== null && (!Number.isFinite(maxUnitPrice) || maxUnitPrice < 0 || maxUnitPrice > 1000000000000)) ||
+    (maxUnitPrice !== null && (
+      !Number.isFinite(maxUnitPrice) || maxUnitPrice < 0 || maxUnitPrice > 999999999999.99 ||
+      hasMoreThanDecimalPlaces(maxUnitPrice, 2)
+    )) ||
     !/^[A-Z]{3}$/.test(currency) ||
     !/^[A-Z]{2}$/.test(countryCode) ||
     district.length < 2 || district.length > 100 ||
@@ -220,8 +227,9 @@ export async function submitSupplierOffer(formData: FormData): Promise<void> {
     !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(organizationId) ||
     !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(matchId) ||
     !Number.isFinite(offeredQuantity) || offeredQuantity <= 0 || offeredQuantity > 100000000 ||
-    Math.round(offeredQuantity * 1000) !== offeredQuantity * 1000 ||
-    !Number.isFinite(unitPrice) || unitPrice < 0 || unitPrice > 1000000000000 ||
+    hasMoreThanDecimalPlaces(offeredQuantity, 3) ||
+    !Number.isFinite(unitPrice) || unitPrice < 0 || unitPrice > 999999999999.99 ||
+    hasMoreThanDecimalPlaces(unitPrice, 2) ||
     !Number.isInteger(leadTimeDays) || leadTimeDays < 0 || leadTimeDays > 365 ||
     notes.length > 1000
   ) {
