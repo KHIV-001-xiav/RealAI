@@ -50,10 +50,12 @@ export function ExploreMarketplace({
   const [search, setSearch] = useState("");
   const [category, setCategory] = useState("All");
 
-  const categories = useMemo(
-    () => ["All", ...Array.from(new Set(products.map((product) => product.category?.trim()).filter((value): value is string => Boolean(value))).sort((a, b) => a.localeCompare(b))],
-    [products],
-  );
+  const categories = useMemo(() => {
+    const available = products
+      .map((product) => product.category?.trim())
+      .filter((value): value is string => Boolean(value));
+    return ["All", ...Array.from(new Set(available)).sort((a, b) => a.localeCompare(b))];
+  }, [products]);
 
   const normalizedSearch = search.trim().toLocaleLowerCase();
   const filteredProducts = useMemo(
