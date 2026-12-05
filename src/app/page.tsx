@@ -9,6 +9,7 @@ export default function HomePage() {
           <Image src="/xiav-primary-logo.webp" alt="XiAV — Intelligence, Innovation, Impact" width={174} height={84} priority unoptimized />
         </Link>
         <div className="landing-nav-actions">
+          <Link className="nav-login" href="/explore">Explore businesses</Link>
           <Link className="nav-login" href="/login">Sign in</Link>
           <Link className="button button-primary button-small" href="/signup">
             Get started
