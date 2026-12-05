@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import { createCustomerWithApproval, recordReceivedStockWithApproval, runBusinessCommand } from "@/app/dashboard/agent-actions";
+import { createCustomerWithApproval, recordReceivedStockWithApproval, runIntelligentBusinessCommand } from "@/app/dashboard/agent-actions";
 
 type SpeechAlternative = { transcript: string };
 type SpeechResult = { [index: number]: SpeechAlternative; isFinal: boolean };
@@ -326,7 +326,7 @@ export function CommandCentre({ workspaces, products }: { workspaces: WorkspaceC
     setReply("");
     setNotice("XiAV is checking your business workspace…");
     try {
-      const result = await runBusinessCommand(command);
+      const result = await runIntelligentBusinessCommand(command);
       setReply(result.message);
       setNotice(result.ok ? "Request completed." : "I couldn't complete that request.");
     } catch {
