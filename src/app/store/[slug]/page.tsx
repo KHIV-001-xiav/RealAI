@@ -79,7 +79,7 @@ export default async function PublicStorePage({
         <Link href="/" aria-label="XiAV home">
           <Image src="/xiav-primary-logo.webp" alt="XiAV" width={132} height={64} unoptimized />
         </Link>
-        <span className="public-store-powered">A XiAV business storefront</span>
+        <div className="public-store-nav-actions"><Link className="public-store-powered" href="/explore">Explore businesses</Link><span className="public-store-powered">A XiAV business storefront</span></div>
       </nav>
 
       <section className="public-store-hero">
