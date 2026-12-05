@@ -965,6 +965,7 @@ export async function runIntelligentBusinessCommand(command: string): Promise<Ag
           const orderStatusCounts = new Map<string, number>();
           const paymentStatusCounts = new Map<string, number>();
           let totalsComplete = totalOrders <= aggregateLimit;
+          let aggregatedOrderCount = 0;
 
           if (totalsComplete) {
             for (let offset = 0; offset < totalOrders; offset += pageSize) {
@@ -984,7 +985,9 @@ export async function runIntelligentBusinessCommand(command: string): Promise<Ag
                 break;
               }
 
-              for (const order of page ?? []) {
+              const pageRows = page ?? [];
+              aggregatedOrderCount += pageRows.length;
+              for (const order of pageRows) {
                 const currency = (order.currency || "UGX").trim().toUpperCase();
                 const amount = Number(order.total_amount);
                 orderValueByCurrency.set(currency, (orderValueByCurrency.get(currency) ?? 0) + amount);
@@ -996,6 +999,8 @@ export async function runIntelligentBusinessCommand(command: string): Promise<Ag
               }
             }
           }
+
+          if (totalsComplete && aggregatedOrderCount !== totalOrders) totalsComplete = false;
 
           const toCurrencyRows = (values: Map<string, number>) =>
             Array.from(values.entries()).map(([currency, amount]) => ({ currency, amount }));
