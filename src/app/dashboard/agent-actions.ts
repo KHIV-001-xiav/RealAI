@@ -744,6 +744,26 @@ export async function createOrderWithApproval(
 }
 
 
+function classifyAgentFailure(error: unknown): string {
+  const details = error instanceof Error ? `${error.name} ${error.message}`.toLowerCase() : "";
+  const record = error && typeof error === "object" ? error as Record<string, unknown> : {};
+  const statusCode = typeof record.statusCode === "number" ? record.statusCode : null;
+
+  if (statusCode === 401 || statusCode === 403 || /unauthorized|forbidden|oidc|authentication/.test(details)) {
+    return "XiAV's AI service could not authenticate this deployment. The business records were not changed; check the Vercel AI Gateway connection.";
+  }
+  if (statusCode === 402 || /insufficient credits|credit balance|budget exhausted|payment required/.test(details)) {
+    return "XiAV's AI service has reached its available credit or spending limit. The business records were not changed.";
+  }
+  if (statusCode === 429 || /rate.?limit|too many requests|quota exceeded/.test(details)) {
+    return "XiAV's AI service is receiving too many requests right now. Wait briefly and try again; your business records were not changed.";
+  }
+  if (/timeout|timed out|abort/.test(details)) {
+    return "XiAV's AI response timed out while checking your records. No business changes were made; try a narrower question.";
+  }
+  return "XiAV's intelligent agent could not complete the request. Your business records were not changed. Please try again.";
+}
+
 /**
  * XiAV's first language-model agent.
  *
@@ -1132,10 +1152,10 @@ export async function runIntelligentBusinessCommand(command: string): Promise<Ag
       return { ok: false, message: "XiAV gathered information but could not prepare a clear answer. Please rephrase the request." };
     }
     return { ok: true, message: answer };
-  } catch {
+  } catch (error) {
     return {
       ok: false,
-      message: "XiAV's intelligent agent could not reach its AI service or complete the business queries. Your records were not changed. Please try again.",
+      message: classifyAgentFailure(error),
     };
   }
 }
