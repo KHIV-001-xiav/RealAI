@@ -124,6 +124,7 @@ function parseStockDraft(commandText: string): { quantity: number; productQuery:
 export function CommandCentre({ workspaces, products }: { workspaces: WorkspaceChoice[]; products: AgentProductChoice[] }) {
   const [command, setCommand] = useState("");
   const finalVoiceTranscript = useRef("");
+  const activeRecognition = useRef<SpeechRecognitionLike | null>(null);
   const [listening, setListening] = useState(false);
   const [notice, setNotice] = useState("");
   const [reply, setReply] = useState("");
@@ -219,6 +220,10 @@ export function CommandCentre({ workspaces, products }: { workspaces: WorkspaceC
 
   function startListening() {
     if (typeof window === "undefined") return;
+    if (listening) {
+      activeRecognition.current?.stop();
+      return;
+    }
 
     const speechWindow = window as SpeechWindow;
     const SpeechRecognitionApi =
@@ -232,6 +237,7 @@ export function CommandCentre({ workspaces, products }: { workspaces: WorkspaceC
     }
 
     const recognition = new SpeechRecognitionApi();
+    activeRecognition.current = recognition;
     finalVoiceTranscript.current = "";
     recognition.lang = "en-US";
     recognition.interimResults = true;
@@ -263,6 +269,7 @@ export function CommandCentre({ workspaces, products }: { workspaces: WorkspaceC
     };
     recognition.onend = () => {
       setListening(false);
+      activeRecognition.current = null;
       const transcript = finalVoiceTranscript.current.trim();
       if (!transcript) return;
 
@@ -282,6 +289,7 @@ export function CommandCentre({ workspaces, products }: { workspaces: WorkspaceC
     try {
       recognition.start();
     } catch {
+      activeRecognition.current = null;
       setListening(false);
       setNotice("The microphone could not start. Please try again.");
     }

@@ -1016,8 +1016,9 @@ export async function runIntelligentBusinessCommand(command: string): Promise<Ag
               .select("id", { count: "exact", head: true })
               .in("organization_id", scope),
             supabase.from("trade_agreements")
-              .select("id,status", { count: "exact" })
+              .select("id,status,updated_at", { count: "exact" })
               .in("supplier_organization_id", scope)
+              .order("updated_at", { ascending: false })
               .limit(100),
             supabase.from("demand_requests")
               .select("id", { count: "exact", head: true })
@@ -1042,9 +1043,14 @@ export async function runIntelligentBusinessCommand(command: string): Promise<Ag
               workspace: workspaceNames.get(listing.organization_id) ?? "Your business",
             })),
             supplierOffers: offerResult.count ?? 0,
-            supplierAgreementsByStatus: Array.from(agreementsByStatus.entries()).map(([status, count]) => ({ status, count })),
+            supplierAgreements: {
+              total: agreementResult.count ?? 0,
+              recentSampleSize: agreements.length,
+              recentSampleUpdatedAt: agreements[0]?.updated_at ?? null,
+              recentSampleStatusCounts: Array.from(agreementsByStatus.entries()).map(([status, count]) => ({ status, count })),
+            },
             buyerDemandRequests: buyerDemandResult.count ?? 0,
-            note: "Buyer demand requests are counted only for the signed-in user. Supplier agreements are restricted by the database's workspace policies.",
+            note: "Supplier agreement status counts describe only the most recent sample of up to 100 agreements; total records are reported separately. Buyer demand requests are counted only for the signed-in user. Supplier agreements are restricted by workspace membership policies.",
           };
         },
       }),
