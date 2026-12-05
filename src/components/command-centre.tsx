@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
 import { createCustomerWithApproval, recordReceivedStockWithApproval, runIntelligentBusinessCommand } from "@/app/dashboard/agent-actions";
 
 type SpeechAlternative = { transcript: string };
@@ -123,6 +123,7 @@ function parseStockDraft(commandText: string): { quantity: number; productQuery:
 
 export function CommandCentre({ workspaces, products }: { workspaces: WorkspaceChoice[]; products: AgentProductChoice[] }) {
   const [command, setCommand] = useState("");
+  const finalVoiceTranscript = useRef("");
   const [listening, setListening] = useState(false);
   const [notice, setNotice] = useState("");
   const [reply, setReply] = useState("");
@@ -231,16 +232,24 @@ export function CommandCentre({ workspaces, products }: { workspaces: WorkspaceC
     }
 
     const recognition = new SpeechRecognitionApi();
+    finalVoiceTranscript.current = "";
     recognition.lang = "en-US";
     recognition.interimResults = true;
     recognition.continuous = false;
     recognition.onresult = (event) => {
-      const spokenText = Array.from(event.results)
+      const results = Array.from(event.results);
+      const spokenText = results
+        .map((result) => result[0]?.transcript ?? "")
+        .join(" ")
+        .trim();
+      const finalText = results
+        .filter((result) => result.isFinal)
         .map((result) => result[0]?.transcript ?? "")
         .join(" ")
         .trim();
 
       if (spokenText) setCommand(spokenText);
+      if (finalText) finalVoiceTranscript.current = finalText;
     };
     recognition.onerror = (event) => {
       setListening(false);
@@ -252,7 +261,20 @@ export function CommandCentre({ workspaces, products }: { workspaces: WorkspaceC
             : "Voice capture stopped. You can type your request instead.";
       setNotice(message);
     };
-    recognition.onend = () => setListening(false);
+    recognition.onend = () => {
+      setListening(false);
+      const transcript = finalVoiceTranscript.current.trim();
+      if (!transcript) return;
+
+      setCommand(transcript);
+      setNotice("I heard you. XiAV is processing your request…");
+      // SpeechRecognition fires onend after its final result. Waiting one
+      // event-loop turn lets React commit the transcript before form submit.
+      window.setTimeout(() => {
+        const form = document.getElementById("xiav-command-form") as HTMLFormElement | null;
+        form?.requestSubmit();
+      }, 80);
+    };
 
     setNotice("Listening… Speak clearly.");
     setListening(true);
@@ -389,7 +411,7 @@ export function CommandCentre({ workspaces, products }: { workspaces: WorkspaceC
           </p>
         </div>
 
-        <form className="voice-command-form" onSubmit={reviewCommand}>
+        <form id="xiav-command-form" className="voice-command-form" onSubmit={reviewCommand}>
           <label className="sr-only" htmlFor="xiav-command">
             Your request for XiAV
           </label>
