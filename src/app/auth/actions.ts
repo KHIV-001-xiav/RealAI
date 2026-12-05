@@ -61,7 +61,8 @@ export async function signUpAction(
 
   const displayName = readText(formData, "name");
   const email = readText(formData, "email").toLowerCase();
-  const password = readText(formData, "password");
+  const passwordValue = formData.get("password");
+  const password = typeof passwordValue === "string" ? passwordValue : "";
 
   if (!email || !password) {
     return { ...emptyState, error: "Enter your email and create a password." };
@@ -75,7 +76,12 @@ export async function signUpAction(
     return { ...emptyState, error: "Use a password with at least 8 characters." };
   }
 
-  const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000").replace(/\/$/, "");
+  const configuredSiteUrl = process.env.NEXT_PUBLIC_SITE_URL?.trim();
+  const deploymentHost = process.env.VERCEL_URL?.trim();
+  const siteUrl = (
+    configuredSiteUrl ||
+    (deploymentHost ? `https://${deploymentHost}` : "http://localhost:3000")
+  ).replace(/\/+$/, "");
   const supabase = await createClient();
 
   const { data, error } = await supabase.auth.signUp({

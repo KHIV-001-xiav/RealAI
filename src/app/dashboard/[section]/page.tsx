@@ -19,7 +19,7 @@ type Customer = {
 };
 type ProductRow = {
   id: string; organization_id: string; name: string; sku: string; category: string | null;
-  unit: string; cost_price: number | null; selling_price: number; reorder_level: number; image_path: string | null; is_active: boolean;
+  unit: string; selling_price: number; reorder_level: number; image_path: string | null; is_active: boolean;
 };
 type OrderRow = {
   id: string; organization_id: string; order_number: string; customer_id: string | null;
@@ -141,20 +141,45 @@ export default async function DashboardModulePage({
   }
 
   const organizationIds = workspaces.map((workspace) => workspace.id);
-  const [customerResult, productResult, orderResult, movementResult] = await Promise.all([
+  const [customerResult, productResult, orderResult] = await Promise.all([
     organizationIds.length > 0
       ? supabase.from("customers").select("id,organization_id,name,business_name,phone,email,is_active,created_at").in("organization_id", organizationIds).order("created_at", { ascending: false }).limit(500)
       : Promise.resolve({ data: [], error: null }),
     organizationIds.length > 0
-      ? supabase.from("products").select("id,organization_id,name,sku,category,unit,cost_price,selling_price,reorder_level,image_path,is_active").in("organization_id", organizationIds).eq("is_active", true).order("name", { ascending: true }).limit(500)
+      ? supabase.from("products").select("id,organization_id,name,sku,category,unit,selling_price,reorder_level,image_path,is_active").in("organization_id", organizationIds).eq("is_active", true).order("name", { ascending: true }).limit(500)
       : Promise.resolve({ data: [], error: null }),
     organizationIds.length > 0
-      ? supabase.from("orders").select("id,organization_id,order_number,customer_id,trade_agreement_id,status,payment_status,total_amount,currency,created_at").in("organization_id", organizationIds).order("created_at", { ascending: false }).limit(500)
-      : Promise.resolve({ data: [], error: null }),
-    organizationIds.length > 0
-      ? supabase.from("stock_movements").select("product_id,quantity_delta").in("organization_id", organizationIds)
+      ? supabase.from("orders").select("id,organization_id,order_number,customer_id,trade_agreement_id,status,payment_status,total_amount,currency,created_at").in("organization_id", organizationIds).order("created_at", { ascending: false }).order("id", { ascending: false }).limit(500)
       : Promise.resolve({ data: [], error: null }),
   ]);
+
+  // REST responses are capped. Read the full stock ledger in stable pages so
+  // on-hand quantities remain correct when a business has many movements.
+  const movementRows: Array<{ product_id: string; quantity_delta: number | string }> = [];
+  let movementLoadFailed = false;
+  const inventoryProductIds = ((productResult.data ?? []) as ProductRow[]).map((product) => product.id);
+  if (section === "inventory" && organizationIds.length > 0 && inventoryProductIds.length > 0) {
+    const pageSize = 1000;
+    for (let offset = 0; ; offset += pageSize) {
+      const { data, error } = await supabase
+        .from("stock_movements")
+        .select("id,product_id,quantity_delta,created_at")
+        .in("organization_id", organizationIds)
+        .in("product_id", inventoryProductIds)
+        .order("created_at", { ascending: true })
+        .order("id", { ascending: true })
+        .range(offset, offset + pageSize - 1);
+      if (error) {
+        movementLoadFailed = true;
+        break;
+      }
+      const pageRows = data ?? [];
+      movementRows.push(...pageRows);
+      if (pageRows.length < pageSize) break;
+    }
+  }
+  const inventoryLoadFailed = section === "inventory" &&
+    (Boolean(productResult.error) || movementLoadFailed);
 
   const { data: storefrontRows } = section === "storefront" && organizationIds.length > 0
     ? await supabase
@@ -178,15 +203,29 @@ export default async function DashboardModulePage({
   const productRows = (productResult.data ?? []) as ProductRow[];
   const orderRows = (orderResult.data ?? []) as OrderRow[];
   const orderIds = orderRows.map((order) => order.id);
-  const { data: orderItemRows } = orderIds.length > 0
-    ? await supabase
+  const orderItemRows: OrderItemRow[] = [];
+  let orderItemsLoadFailed = false;
+  if (section === "orders" && orderIds.length > 0) {
+    const pageSize = 1000;
+    for (let offset = 0; ; offset += pageSize) {
+      const { data, error } = await supabase
         .from("order_items")
-        .select("order_id,product_name_snapshot,quantity,unit_price")
+        .select("id,created_at,order_id,product_name_snapshot,quantity,unit_price")
         .in("organization_id", organizationIds)
         .in("order_id", orderIds)
         .order("created_at", { ascending: true })
-    : { data: [] };
-  const orderItems = (orderItemRows ?? []) as OrderItemRow[];
+        .order("id", { ascending: true })
+        .range(offset, offset + pageSize - 1);
+      if (error) {
+        orderItemsLoadFailed = true;
+        break;
+      }
+      const pageRows = data ?? [];
+      orderItemRows.push(...pageRows);
+      if (pageRows.length < pageSize) break;
+    }
+  }
+  const orderItems = orderItemRows;
   const orderLinesById = new Map<string, OrderItemRow[]>();
   for (const item of orderItems) {
     const current = orderLinesById.get(item.order_id) ?? [];
@@ -194,7 +233,7 @@ export default async function DashboardModulePage({
     orderLinesById.set(item.order_id, current);
   }
   const stockByProduct = new Map<string, number>();
-  for (const movement of movementResult.data ?? []) {
+  for (const movement of movementRows) {
     stockByProduct.set(movement.product_id, (stockByProduct.get(movement.product_id) ?? 0) + Number(movement.quantity_delta));
   }
 
@@ -408,7 +447,20 @@ export default async function DashboardModulePage({
         <BusinessModuleView section="customers" workspaces={workspaces} customers={customers} products={products} orders={orders} />
       )}
       {section === "inventory" && (
-        <BusinessModuleView section="inventory" workspaces={workspaces} customers={customers} products={products} orders={orders} />
+        inventoryLoadFailed ? (
+          <section className="module-page" role="alert">
+            <div className="module-page-heading">
+              <div>
+                <p className="eyebrow">BUSINESS OPERATIONS</p>
+                <h1>Inventory could not be loaded</h1>
+                <p className="muted">XiAV could not read the product catalogue or the complete stock ledger. It is safer to show an error than to display missing quantities as zero.</p>
+              </div>
+            </div>
+            <a className="button button-secondary" href="/dashboard/inventory">Try again</a>
+          </section>
+        ) : (
+          <BusinessModuleView section="inventory" workspaces={workspaces} customers={customers} products={products} orders={orders} />
+        )
       )}
       {section === "orders" && (
         <StorefrontOrderQueue
@@ -417,7 +469,10 @@ export default async function DashboardModulePage({
         />
       )}
       {section === "orders" && (
-        <BusinessModuleView section="orders" workspaces={workspaces} customers={customers} products={products} orders={orders} />
+        <>
+          {orderItemsLoadFailed && <p className="inline-notice error-notice" role="alert">Some order line details could not be loaded. Refresh before reconciling these orders.</p>}
+          <BusinessModuleView section="orders" workspaces={workspaces} customers={customers} products={products} orders={orders} />
+        </>
       )}
       {section === "ai-team" && (
         <section className="module-page ai-team-module-page">

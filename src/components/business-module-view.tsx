@@ -19,7 +19,7 @@ type Customer = {
 };
 type Product = {
   id: string; organization_id: string; name: string; sku: string; category: string | null;
-  unit: string; cost_price: number | null; selling_price: number; reorder_level: number;
+  unit: string; selling_price: number; reorder_level: number;
   quantity: number; image_path: string | null; is_active: boolean; workspace_name: string; currency: string;
 };
 type Order = {
@@ -30,8 +30,18 @@ type Order = {
   lines: Array<{ product_name_snapshot: string; quantity: number; unit_price: number }>;
 };
 
-const currencyFormat = (value: number, currency: string) =>
-  new Intl.NumberFormat("en-UG", { style: "currency", currency, maximumFractionDigits: 0 }).format(value);
+const currencyFormat = (value: number, currency: string) => {
+  const normalizedCurrency = currency.trim().toUpperCase();
+  try {
+    return new Intl.NumberFormat("en-UG", {
+      style: "currency",
+      currency: normalizedCurrency,
+      maximumFractionDigits: 0,
+    }).format(value);
+  } catch {
+    return `${normalizedCurrency || "Currency"} ${value.toLocaleString("en-UG", { maximumFractionDigits: 0 })}`;
+  }
+};
 
 export function BusinessModuleView({
   section, workspaces, customers, products, orders,
@@ -134,6 +144,7 @@ export function BusinessModuleView({
     if (!workspaceId || !productName.trim() || !sku.trim() || saving) return;
     setSaving(true);
     setNotice("Saving product photo and details…");
+    let uploadedImagePath: string | null = null;
     try {
       let imagePath: string | null = null;
       let imageHash: string | null = null;
@@ -151,6 +162,7 @@ export function BusinessModuleView({
         imagePath = `${workspaceId}/${crypto.randomUUID()}.${extension}`;
         const { error: uploadError } = await supabase.storage.from("product-images").upload(imagePath, productPhoto, { contentType: productPhoto.type, upsert: false });
         if (uploadError) throw uploadError;
+        uploadedImagePath = imagePath;
       }
       const result = await createProductWithApproval({
         organizationId: workspaceId, sku, name: productName, category, unit,
@@ -158,15 +170,24 @@ export function BusinessModuleView({
         sellingPrice: Number(sellingPrice), reorderLevel: Number(reorderLevel), imagePath, imageHash,
       });
       setNotice(result.message);
-      if (!result.ok && imagePath) {
-        await createBrowserSupabaseClient().storage.from("product-images").remove([imagePath]);
+      if (!result.ok && uploadedImagePath) {
+        await createBrowserSupabaseClient().storage.from("product-images").remove([uploadedImagePath]);
+        uploadedImagePath = null;
       }
       if (result.ok) {
         setSku(""); setProductName(""); setCategory(""); setUnit("unit");
         setCostPrice(""); setSellingPrice("0"); setReorderLevel("0"); setProductPhoto(null);
         setProductFormOpen(false); router.refresh();
+        uploadedImagePath = null;
       }
     } catch (error) {
+      if (uploadedImagePath) {
+        try {
+          await createBrowserSupabaseClient().storage.from("product-images").remove([uploadedImagePath]);
+        } catch {
+          // Preserve the original save error if storage cleanup also fails.
+        }
+      }
       const message = error instanceof Error ? error.message.toLowerCase() : "";
       setNotice(message.includes("row-level security") || message.includes("permission")
         ? "XiAV could not upload the photo with this account's permissions. Try saving without a photo, or contact the workspace owner."
@@ -335,7 +356,7 @@ export function BusinessModuleView({
           <>
             <article className="module-stat"><span>Active products</span><strong>{products.length}</strong></article>
             <article className="module-stat"><span>Low / out of stock</span><strong>{products.filter((x) => x.quantity <= x.reorder_level).length}</strong></article>
-            <article className="module-stat"><span>Units on hand*</span><strong>{products.reduce((total, item) => total + item.quantity, 0).toLocaleString("en-UG")}</strong></article>
+            <article className="module-stat"><span>Products with stock</span><strong>{products.filter((item) => item.quantity > 0).length}</strong></article>
           </>
         ) : (
           <>
@@ -516,7 +537,8 @@ export function BusinessModuleView({
 
       {section === "inventory" && (
         products.length === 0 ? <div className="module-empty"><h2>Your product catalogue is empty</h2><p>Add a product, then record its opening stock or a delivery that has arrived.</p><button type="button" className="button button-primary" onClick={() => setProductFormOpen(true)}>Add first product</button></div> :
-        <div className="module-table-wrap"><table className="module-table"><thead><tr><th>Photo</th><th>Product</th><th>SKU</th><th>Workspace</th><th>On hand</th><th>Reorder at</th><th>Price</th><th>Status</th><th>Manage photo</th></tr></thead><tbody>{filteredProducts.map((row) => { const low = row.quantity <= row.reorder_level; return <tr key={row.id}><td>{row.image_path ? <ProductPhoto path={row.image_path} name={row.name} className="inventory-product-photo" loading="eager" /> : <span className="inventory-product-photo-placeholder">No photo</span>}</td><td><strong>{row.name}</strong><small>{row.category || row.unit}</small></td><td>{row.sku}</td><td>{row.workspace_name}</td><td><strong>{row.quantity.toLocaleString("en-UG")} {row.unit}</strong></td><td>{row.reorder_level} {row.unit}</td><td>{currencyFormat(Number(row.selling_price),row.currency)}</td><td><span className={low ? "module-status module-status-warning" : "module-status module-status-active"}>{low ? "Low stock" : "In stock"}</span></td><td>{["owner","admin","manager"].includes(workspaces.find((workspace) => workspace.id === row.organization_id)?.role ?? "") && <button type="button" className="product-photo-row-action" onClick={() => { setPhotoEditProductId(row.id); setReplacementPhoto(null); if (editCameraInputRef.current) editCameraInputRef.current.value = ""; if (editGalleryInputRef.current) editGalleryInputRef.current.value = ""; }}>{row.image_path ? "Change photo" : "Add photo"}</button>}</td></tr>; })}</tbody></table><p className="module-helper">*Total units combines quantities across products; different units may not be directly comparable.</p></div>
+        filteredProducts.length === 0 ? <div className="module-empty"><h2>No matching products</h2><p>Try another product name, SKU or category.</p><button type="button" className="button button-secondary" onClick={() => setQuery("")}>Clear search</button></div> :
+        <div className="module-table-wrap"><table className="module-table"><thead><tr><th>Photo</th><th>Product</th><th>SKU</th><th>Workspace</th><th>On hand</th><th>Reorder at</th><th>Price</th><th>Status</th><th>Manage photo</th></tr></thead><tbody>{filteredProducts.map((row) => { const low = row.quantity <= row.reorder_level; return <tr key={row.id}><td>{row.image_path ? <ProductPhoto path={row.image_path} name={row.name} className="inventory-product-photo" loading="eager" /> : <span className="inventory-product-photo-placeholder">No photo</span>}</td><td><strong>{row.name}</strong><small>{row.category || row.unit}</small></td><td>{row.sku}</td><td>{row.workspace_name}</td><td><strong>{row.quantity.toLocaleString("en-UG")} {row.unit}</strong></td><td>{row.reorder_level} {row.unit}</td><td>{currencyFormat(Number(row.selling_price),row.currency)}</td><td><span className={low ? "module-status module-status-warning" : "module-status module-status-active"}>{low ? "Low stock" : "In stock"}</span></td><td>{["owner","admin","manager"].includes(workspaces.find((workspace) => workspace.id === row.organization_id)?.role ?? "") && <button type="button" className="product-photo-row-action" onClick={() => { setPhotoEditProductId(row.id); setReplacementPhoto(null); if (editCameraInputRef.current) editCameraInputRef.current.value = ""; if (editGalleryInputRef.current) editGalleryInputRef.current.value = ""; }}>{row.image_path ? "Change photo" : "Add photo"}</button>}</td></tr>; })}</tbody></table><p className="module-helper">Products with stock means at least one unit is recorded, regardless of the product's unit of measure.</p></div>
       )}
 
       {section === "orders" && (

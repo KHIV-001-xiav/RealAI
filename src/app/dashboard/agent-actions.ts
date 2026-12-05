@@ -5,12 +5,17 @@ import { isSupabaseConfigured } from "@/lib/supabase/env";
 
 export type AgentReply = { ok: boolean; message: string };
 
-function formatAmount(value: number): string {
-  return new Intl.NumberFormat("en-UG", {
-    style: "currency",
-    currency: "UGX",
-    maximumFractionDigits: 0,
-  }).format(value);
+function formatAmount(value: number, currency: string): string {
+  const normalizedCurrency = currency.trim().toUpperCase() || "UGX";
+  try {
+    return new Intl.NumberFormat("en-UG", {
+      style: "currency",
+      currency: normalizedCurrency,
+      maximumFractionDigits: 0,
+    }).format(value);
+  } catch {
+    return `${normalizedCurrency} ${value.toLocaleString("en-UG", { maximumFractionDigits: 0 })}`;
+  }
 }
 
 /**
@@ -56,13 +61,29 @@ export async function runBusinessCommand(command: string): Promise<AgentReply> {
     if (error) return { ok: false, message: "I couldn't read your inventory. Check your workspace access and try again." };
 
     const ids = (products ?? []).map((product) => product.id);
-    const { data: movements, error: movementError } = ids.length
-      ? await supabase.from("stock_movements").select("product_id, quantity_delta").in("organization_id", organizationIds).in("product_id", ids)
-      : { data: [], error: null };
-    if (movementError) return { ok: false, message: "I found your products but couldn't calculate stock movements." };
+    const movements: Array<{ product_id: string; quantity_delta: number | string }> = [];
+    if (ids.length > 0) {
+      const pageSize = 1000;
+      for (let offset = 0; ; offset += pageSize) {
+        const { data: page, error: movementError } = await supabase
+          .from("stock_movements")
+          .select("id,product_id,quantity_delta,created_at")
+          .in("organization_id", organizationIds)
+          .in("product_id", ids)
+          .order("created_at", { ascending: true })
+          .order("id", { ascending: true })
+          .range(offset, offset + pageSize - 1);
+        if (movementError) {
+          return { ok: false, message: "I found your products but couldn't calculate the complete stock ledger." };
+        }
+        const pageRows = page ?? [];
+        movements.push(...pageRows);
+        if (pageRows.length < pageSize) break;
+      }
+    }
 
     const stockByProduct = new Map<string, number>();
-    for (const movement of movements ?? []) {
+    for (const movement of movements) {
       stockByProduct.set(movement.product_id, (stockByProduct.get(movement.product_id) ?? 0) + Number(movement.quantity_delta));
     }
     if (!products?.length) return { ok: true, message: "Your inventory is empty. Add products and record opening stock to start tracking quantities." };
@@ -94,9 +115,24 @@ export async function runBusinessCommand(command: string): Promise<AgentReply> {
       .limit(10);
     if (error) return { ok: false, message: "I couldn't read your orders. Try again in a moment." };
     const orders = data ?? [];
-    const total = orders.reduce((sum, order) => sum + Number(order.total_amount), 0);
-    const detail = orders.slice(0, 6).map((order) => `• ${order.order_number}: ${order.status}, ${order.payment_status}, ${formatAmount(Number(order.total_amount))}`).join("\n");
-    return { ok: true, message: orders.length ? `Latest orders: ${orders.length} shown. Combined value: ${formatAmount(total)}.\n\n${detail}` : "There are no orders in your workspace yet." };
+    const totalsByCurrency = new Map<string, number>();
+    for (const order of orders) {
+      const currency = (order.currency || "UGX").trim().toUpperCase();
+      totalsByCurrency.set(currency, (totalsByCurrency.get(currency) ?? 0) + Number(order.total_amount));
+    }
+    const totalsSummary = Array.from(totalsByCurrency.entries())
+      .map(([currency, total]) => formatAmount(total, currency))
+      .join(" · ");
+    const detail = orders.slice(0, 6).map((order) => {
+      const currency = (order.currency || "UGX").trim().toUpperCase();
+      return `• ${order.order_number}: ${order.status}, ${order.payment_status}, ${formatAmount(Number(order.total_amount), currency)}`;
+    }).join("\n");
+    return {
+      ok: true,
+      message: orders.length
+        ? `Latest orders: ${orders.length} shown. Total by currency: ${totalsSummary}.\n\n${detail}`
+        : "There are no orders in your workspace yet.",
+    };
   }
 
   if (/customer|client/.test(request)) {

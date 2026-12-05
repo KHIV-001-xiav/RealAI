@@ -75,6 +75,7 @@ export default async function DashboardPage({ searchParams }: DashboardProps) {
     supabase
       .from("organization_members")
       .select("organization_id, role")
+      .eq("user_id", userId)
       .order("created_at", { ascending: true }),
   ]);
 
