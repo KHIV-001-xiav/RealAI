@@ -4,6 +4,7 @@ import { createClient } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
 import { hasMoreThanDecimalPlaces } from "@/lib/number-validation";
 import { ToolLoopAgent, stepCountIs, tool } from "ai";
+import { gateway } from "@ai-sdk/gateway";
 import { z } from "zod";
 
 export type AgentReply = { ok: boolean; message: string };
@@ -812,7 +813,7 @@ export async function runIntelligentBusinessCommand(command: string): Promise<Ag
   const workspaceNames = new Map((workspaceRows ?? []).map((row) => [row.id, row.name]));
   const scope = organizationIds;
   const agent = new ToolLoopAgent({
-    model: process.env.XIAV_AI_MODEL || "openai/gpt-5.4-mini",
+    model: gateway(process.env.XIAV_AI_MODEL || "openai/gpt-5.4-mini"),
     instructions: [
       "You are XiAV, an intelligent business operations agent for businesses in Uganda and East Africa.",
       "Understand the user's intent in natural language. You may call more than one tool and combine the results to answer a multi-part request.",
