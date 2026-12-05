@@ -535,6 +535,7 @@ export default async function DashboardModulePage({
           <>
             {orderItemsLoadFailed && <p className="inline-notice error-notice" role="alert">Some order line details could not be loaded. Refresh before reconciling these orders.</p>}
             {customerLoadFailed && <p className="inline-notice error-notice" role="alert">The customer register could not be loaded, so the order form may not show customer choices.</p>}
+            {productLoadFailed && <p className="inline-notice error-notice" role="alert">The product catalogue could not be loaded, so product selection and new order creation are temporarily unavailable.</p>}
             <BusinessModuleView section="orders" workspaces={workspaces} customers={customers} products={products} orders={orders} />
           </>
         )
@@ -548,6 +549,7 @@ export default async function DashboardModulePage({
               <p className="muted">Voice-first business commands, live workspace reads and guarded actions.</p>
             </div>
           </div>
+          {productLoadFailed && <p className="inline-notice error-notice" role="alert">The full product catalogue could not be loaded. Refresh before using product-specific voice actions.</p>}
           <CommandCentre
             workspaces={workspaces.map((workspace) => ({ id: workspace.id, name: workspace.name }))}
             products={agentProducts}
@@ -563,7 +565,9 @@ export default async function DashboardModulePage({
         />
       )}
       {section === "network" && (
-        <BusinessNetworkPanel
+        <>
+          {productLoadFailed && <p className="inline-notice error-notice" role="alert">The product catalogue could not be loaded, so supplier listings may be incomplete. Refresh before changing supply listings.</p>}
+          <BusinessNetworkPanel
           workspaces={workspaces}
           profiles={networkProfiles}
           products={products.map((product) => ({
@@ -582,7 +586,8 @@ export default async function DashboardModulePage({
           saved={query.saved}
           error={query.error}
           focusedDemandId={query.demand}
-        />
+          />
+        </>
       )}
       {section === "approvals" && (
         <section className="module-page">
