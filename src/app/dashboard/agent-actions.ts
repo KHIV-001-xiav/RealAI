@@ -746,12 +746,29 @@ export async function createOrderWithApproval(
 
 
 function classifyAgentFailure(error: unknown): string {
-  const details = error instanceof Error ? `${error.name} ${error.message}`.toLowerCase() : "";
   const record = error && typeof error === "object" ? error as Record<string, unknown> : {};
+  const responseBody = typeof record.responseBody === "string" ? record.responseBody : "";
+  const cause = record.cause;
+  const causeDetails = cause instanceof Error
+    ? `${cause.name} ${cause.message}`
+    : typeof cause === "string"
+      ? cause
+      : "";
+  const details = [
+    error instanceof Error ? `${error.name} ${error.message}` : "",
+    responseBody,
+    causeDetails,
+  ].join(" ").toLowerCase();
   const statusCode = typeof record.statusCode === "number" ? record.statusCode : null;
 
-  if (statusCode === 401 || statusCode === 403 || /unauthorized|forbidden|oidc|authentication/.test(details)) {
-    return "XiAV's AI service could not authenticate this deployment. The business records were not changed; check the Vercel AI Gateway connection.";
+  if (/customer_verification_required|customer verification|payment method|credit card|free ai gateway credit/.test(details)) {
+    return "Vercel AI Gateway needs a verified payment method before XiAV can use its free AI Gateway credits. Open your Vercel team's AI Gateway billing page and add or verify a payment card. Review Vercel's billing terms first. Your business records were not changed.";
+  }
+  if (statusCode === 401 || /unauthorized|oidc|authentication/.test(details)) {
+    return "XiAV's AI service could not authenticate this deployment. Check the Vercel OIDC or AI Gateway connection. Your business records were not changed.";
+  }
+  if (statusCode === 403 || /forbidden/.test(details)) {
+    return "Vercel AI Gateway denied this request. Check the team's AI Gateway billing verification and this project's access permissions in Vercel. Your business records were not changed.";
   }
   if (statusCode === 402 || /insufficient credits|credit balance|budget exhausted|payment required/.test(details)) {
     return "XiAV's AI service has reached its available credit or spending limit. The business records were not changed.";
