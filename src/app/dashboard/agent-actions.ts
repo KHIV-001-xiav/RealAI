@@ -2,6 +2,7 @@
 
 import { createClient } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
+import { classifyBusinessCommand } from "@/lib/ai/command-intent";
 
 export type AgentReply = { ok: boolean; message: string };
 
@@ -67,7 +68,34 @@ export async function runBusinessCommand(command: string): Promise<AgentReply> {
     return { ok: true, message: "You don't have a business workspace yet. Create one first, then I can report on its operations." };
   }
 
-  if (/inventory|stock|product|reorder|low.?stock/.test(request)) {
+  // AI may interpret natural-language read requests, but can select only a
+  // fixed read-only intent. Provider errors fall back to deterministic rules.
+  const aiIntent = await classifyBusinessCommand(command);
+  const hasNegatedReadIntent =
+    /\\b(don't|do not|never|not|without|stop|avoid)\\b.{0,48}\\b(inventory|stock|orders?|sales?|customers?|clients?)\\b/i.test(command);
+
+  const wantsInventory = hasNegatedReadIntent
+    ? false
+    : aiIntent
+      ? aiIntent === "inventory"
+      : /inventory|stock|product|reorder|low.?stock/.test(request);
+  const wantsOrders = hasNegatedReadIntent
+    ? false
+    : aiIntent
+      ? aiIntent === "orders"
+      : /order|sales/.test(request);
+  const wantsCustomers = hasNegatedReadIntent
+    ? false
+    : aiIntent
+      ? aiIntent === "customers"
+      : /customer|client/.test(request);
+  const wantsSummary = hasNegatedReadIntent
+    ? false
+    : aiIntent
+      ? aiIntent === "summary"
+      : /business|summary|brief|overview|report/.test(request);
+
+  if (wantsInventory) {
     const { data: products, error } = await supabase
       .from("products")
       .select("id, name, sku, unit, reorder_level, selling_price")
@@ -107,7 +135,7 @@ export async function runBusinessCommand(command: string): Promise<AgentReply> {
     };
   }
 
-  if (/order|sales/.test(request)) {
+  if (wantsOrders) {
     const { data, error } = await supabase
       .from("orders")
       .select("order_number, status, payment_status, total_amount, currency, created_at")
@@ -149,7 +177,7 @@ export async function runBusinessCommand(command: string): Promise<AgentReply> {
     };
   }
 
-  if (/customer|client/.test(request)) {
+  if (wantsCustomers) {
     const { count, error } = await supabase
       .from("customers")
       .select("id", { count: "exact", head: true })
@@ -159,7 +187,7 @@ export async function runBusinessCommand(command: string): Promise<AgentReply> {
     return { ok: true, message: `You have ${count ?? 0} active customer record(s) across your business workspace(s).` };
   }
 
-  if (/business|today|summary|brief|overview|report/.test(request)) {
+  if (wantsSummary) {
     const [productResult, orderResult, customerResult] = await Promise.all([
       supabase.from("products").select("id", { count: "exact", head: true }).in("organization_id", organizationIds).eq("is_active", true),
       supabase.from("orders").select("id", { count: "exact", head: true }).in("organization_id", organizationIds),
