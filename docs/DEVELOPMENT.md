@@ -59,6 +59,20 @@ The customer-facing route `/store/[slug]` is a public, mobile-friendly catalogue
 
 All private module data is fetched using the authenticated Supabase server client and scoped to the user's workspace memberships. No client-supplied organization ID is trusted for writes; server actions recheck membership and role. The app uses responsive mobile navigation so all modules can be reached from a phone.
 
+### Optional read-only AI command interpretation
+
+XiAV can optionally use an OpenAI-compatible chat-completions endpoint to classify natural-language commands. Configure these server-side Vercel or local environment variables to enable it:
+
+- `XIAV_AI_API_URL` — the provider's HTTPS chat-completions endpoint.
+- `XIAV_AI_API_KEY` — the provider key; server-side only.
+- `XIAV_AI_MODEL` — the provider model identifier.
+
+All three are required. Never prefix them with `NEXT_PUBLIC_`, commit their values, or send them to the browser.
+
+The model receives only the user's command text, with email addresses and phone-like number strings redacted. It does not receive business records, workspace IDs or customer/order data. Its only permitted outputs are four read-only intent labels: inventory, orders, customers or business summary. A fifth `unsupported` label blocks other requests. The model has no tools, database access or ability to write records. Date-filtered reports and write requests remain outside this classifier.
+
+If the provider is missing, times out, returns invalid output or is unavailable, XiAV falls back to the local deterministic command router. This adapter improves command interpretation; it does not yet generate conversational answers or make XiAV a general-purpose AI worker.
+
 The database currently has no approval-request table. Customer and stock changes are confirmed inline at the time of the action; there is not yet a durable multi-user approval inbox. Creating an order explicitly creates a draft order; it does not confirm fulfilment, reserve stock or collect payment.
 
 ## XiAV business command centre
