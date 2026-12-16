@@ -71,29 +71,23 @@ export async function runBusinessCommand(command: string): Promise<AgentReply> {
   // AI may interpret natural-language read requests, but can select only a
   // fixed read-only intent. Provider errors fall back to deterministic rules.
   const aiIntent = await classifyBusinessCommand(command);
-  const hasNegatedReadIntent =
-    /\\b(don't|do not|never|not|without|stop|avoid)\\b.{0,48}\\b(inventory|stock|orders?|sales?|customers?|clients?)\\b/i.test(command);
+  const negatedInventory = /\b(don't|do not|never|not|without|stop|avoid)\b.{0,48}\b(inventory|stock|product|reorder)\b/i.test(command);
+  const negatedOrders = /\b(don't|do not|never|not|without|stop|avoid)\b.{0,48}\b(orders?|sales?)\b/i.test(command);
+  const negatedCustomers = /\b(don't|do not|never|not|without|stop|avoid)\b.{0,48}\b(customers?|clients?)\b/i.test(command);
+  const hasAIIntent = aiIntent !== null;
 
-  const wantsInventory = hasNegatedReadIntent
-    ? false
-    : aiIntent
-      ? aiIntent === "inventory"
-      : /inventory|stock|product|reorder|low.?stock/.test(request);
-  const wantsOrders = hasNegatedReadIntent
-    ? false
-    : aiIntent
-      ? aiIntent === "orders"
-      : /order|sales/.test(request);
-  const wantsCustomers = hasNegatedReadIntent
-    ? false
-    : aiIntent
-      ? aiIntent === "customers"
-      : /customer|client/.test(request);
-  const wantsSummary = hasNegatedReadIntent
-    ? false
-    : aiIntent
-      ? aiIntent === "summary"
-      : /business|summary|brief|overview|report/.test(request);
+  const wantsInventory = hasAIIntent
+    ? aiIntent === "inventory"
+    : !negatedInventory && /inventory|stock|product|reorder|low.?stock/.test(request);
+  const wantsOrders = hasAIIntent
+    ? aiIntent === "orders"
+    : !negatedOrders && /order|sales/.test(request);
+  const wantsCustomers = hasAIIntent
+    ? aiIntent === "customers"
+    : !negatedCustomers && /customer|client/.test(request);
+  const wantsSummary = hasAIIntent
+    ? aiIntent === "summary"
+    : /business|summary|brief|overview|report/.test(request);
 
   if (wantsInventory) {
     const { data: products, error } = await supabase
