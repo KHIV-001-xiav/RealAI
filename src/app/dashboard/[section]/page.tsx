@@ -32,6 +32,29 @@ type OrderItemRow = {
 };
 type StorefrontOrderRequestRow = Omit<StorefrontOrderRequest, "workspace_name">;
 
+type PagedRows<T> = { rows: T[]; complete: boolean };
+const QUERY_PAGE_SIZE = 1_000;
+const MAX_MODULE_ROWS = 10_000;
+
+async function readAllPages<T>(
+  fetchPage: (from: number, to: number) => Promise<{ data: T[] | null; error: unknown }>,
+): Promise<PagedRows<T>> {
+  const rows: T[] = [];
+  for (let from = 0; from <= MAX_MODULE_ROWS; from += QUERY_PAGE_SIZE) {
+    const { data, error } = await fetchPage(from, from + QUERY_PAGE_SIZE - 1);
+    if (error) return { rows: [], complete: false };
+
+    const page = data ?? [];
+    if (rows.length + page.length > MAX_MODULE_ROWS) {
+      return { rows: [], complete: false };
+    }
+    rows.push(...page);
+    if (page.length < QUERY_PAGE_SIZE) return { rows, complete: true };
+  }
+
+  return { rows: [], complete: false };
+}
+
 const allowedSections = ["customers", "inventory", "orders", "ai-team", "approvals", "storefront"];
 
 export default async function DashboardModulePage({
@@ -74,19 +97,60 @@ export default async function DashboardModulePage({
     }));
   }
 
-  const [customerResult, productResult, orderResult, movementResult] = await Promise.all([
-    organizationIds.length > 0
-      ? supabase.from("customers").select("id,organization_id,name,business_name,phone,email,is_active,created_at").in("organization_id", organizationIds).order("created_at", { ascending: false }).limit(500)
+  const needsCustomers = section === "customers" || section === "orders";
+  const needsProducts = section === "inventory" || section === "orders" || section === "ai-team";
+  const needsOrders = section === "orders";
+  const needsMovements = section === "inventory";
+
+  const [customerRead, productRead, orderResult, movementRead] = await Promise.all([
+    needsCustomers && organizationIds.length > 0
+      ? readAllPages<Customer>(async (from, to) => {
+          const result = await supabase
+            .from("customers")
+            .select("id,organization_id,name,business_name,phone,email,is_active,created_at")
+            .in("organization_id", organizationIds)
+            .order("created_at", { ascending: false })
+            .order("id", { ascending: true })
+            .range(from, to);
+          return { data: result.data as Customer[] | null, error: result.error };
+        })
+      : Promise.resolve({ rows: [], complete: true }),
+    needsProducts && organizationIds.length > 0
+      ? readAllPages<ProductRow>(async (from, to) => {
+          const result = await supabase
+            .from("products")
+            .select("id,organization_id,name,sku,category,unit,cost_price,selling_price,reorder_level,is_active")
+            .in("organization_id", organizationIds)
+            .eq("is_active", true)
+            .order("name", { ascending: true })
+            .order("id", { ascending: true })
+            .range(from, to);
+          return { data: result.data as ProductRow[] | null, error: result.error };
+        })
+      : Promise.resolve({ rows: [], complete: true }),
+    needsOrders && organizationIds.length > 0
+      ? supabase
+          .from("orders")
+          .select("id,organization_id,order_number,customer_id,status,payment_status,total_amount,currency,created_at")
+          .in("organization_id", organizationIds)
+          .order("created_at", { ascending: false })
+          .order("id", { ascending: true })
+          .limit(500)
       : Promise.resolve({ data: [], error: null }),
-    organizationIds.length > 0
-      ? supabase.from("products").select("id,organization_id,name,sku,category,unit,cost_price,selling_price,reorder_level,is_active").in("organization_id", organizationIds).eq("is_active", true).order("name", { ascending: true }).limit(500)
-      : Promise.resolve({ data: [], error: null }),
-    organizationIds.length > 0
-      ? supabase.from("orders").select("id,organization_id,order_number,customer_id,status,payment_status,total_amount,currency,created_at").in("organization_id", organizationIds).order("created_at", { ascending: false }).limit(500)
-      : Promise.resolve({ data: [], error: null }),
-    organizationIds.length > 0
-      ? supabase.from("stock_movements").select("product_id,quantity_delta").in("organization_id", organizationIds)
-      : Promise.resolve({ data: [], error: null }),
+    needsMovements && organizationIds.length > 0
+      ? readAllPages<{ product_id: string; quantity_delta: number }>(async (from, to) => {
+          const result = await supabase
+            .from("stock_movements")
+            .select("product_id,quantity_delta")
+            .in("organization_id", organizationIds)
+            .order("id", { ascending: true })
+            .range(from, to);
+          return {
+            data: result.data as { product_id: string; quantity_delta: number }[] | null,
+            error: result.error,
+          };
+        })
+      : Promise.resolve({ rows: [], complete: true }),
   ]);
 
   const { data: storefrontRows } = section === "storefront" && organizationIds.length > 0
@@ -107,9 +171,10 @@ export default async function DashboardModulePage({
       : { data: [], error: null };
 
 
-  const customers = (customerResult.data ?? []) as Customer[];
-  const productRows = (productResult.data ?? []) as ProductRow[];
+  const customers = customerRead.rows;
+  const productRows = productRead.rows;
   const orderRows = (orderResult.data ?? []) as OrderRow[];
+  const inventoryDataComplete = productRead.complete && movementRead.complete;
   const orderIds = orderRows.map((order) => order.id);
   const { data: orderItemRows } = orderIds.length > 0
     ? await supabase
@@ -127,7 +192,7 @@ export default async function DashboardModulePage({
     orderLinesById.set(item.order_id, current);
   }
   const stockByProduct = new Map<string, number>();
-  for (const movement of movementResult.data ?? []) {
+  for (const movement of movementRead.rows) {
     stockByProduct.set(movement.product_id, (stockByProduct.get(movement.product_id) ?? 0) + Number(movement.quantity_delta));
   }
 
@@ -171,7 +236,7 @@ export default async function DashboardModulePage({
         <BusinessModuleView section="customers" workspaces={workspaces} customers={customers} products={products} orders={orders} />
       )}
       {section === "inventory" && (
-        <BusinessModuleView section="inventory" workspaces={workspaces} customers={customers} products={products} orders={orders} />
+        <BusinessModuleView section="inventory" workspaces={workspaces} customers={customers} products={products} orders={orders} inventoryDataComplete={inventoryDataComplete} />
       )}
       {section === "orders" && (
         <StorefrontOrderQueue
