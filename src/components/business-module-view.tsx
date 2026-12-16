@@ -31,6 +31,7 @@ const currencyFormat = (value: number, currency: string) =>
 
 export function BusinessModuleView({
   section, workspaces, customers, products, orders, inventoryDataComplete = true,
+  customersDataComplete = true, ordersDataComplete = true,
 }: {
   section: "customers" | "inventory" | "orders";
   workspaces: Workspace[];
@@ -38,6 +39,8 @@ export function BusinessModuleView({
   products: Product[];
   orders: Order[];
   inventoryDataComplete?: boolean;
+  customersDataComplete?: boolean;
+  ordersDataComplete?: boolean;
 }) {
   const router = useRouter();
   const [query, setQuery] = useState("");
@@ -151,6 +154,10 @@ export function BusinessModuleView({
   async function submitOrder(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!orderWorkspaceId || saving) return;
+    if (!ordersDataComplete) {
+      setNotice("XiAV could not verify the complete product, customer and order-line data. Refresh before creating an order.");
+      return;
+    }
     const validLines = orderLines.map((line) => ({
       productId: line.productId,
       quantity: Number(line.quantity),
@@ -215,7 +222,7 @@ export function BusinessModuleView({
           </div>
         )}
         {section === "orders" && (
-          <button className="button button-primary" type="button" onClick={() => setOrderFormOpen((open) => !open)}>＋ Create order</button>
+          <button className="button button-primary" type="button" onClick={() => setOrderFormOpen((open) => !open)} disabled={!ordersDataComplete} title={!ordersDataComplete ? "Refresh the order workspace; some required records could not be fully loaded." : undefined}>＋ Create order</button>
         )}
       </div>
 
@@ -241,6 +248,12 @@ export function BusinessModuleView({
         )}
       </div>}
 
+      {section === "customers" && !customersDataComplete && (
+        <p className="inline-notice error-notice" role="alert">XiAV could not verify the full customer book. The records shown may be incomplete, so this screen will not describe the list as empty or complete.</p>
+      )}
+      {section === "orders" && !ordersDataComplete && (
+        <p className="inline-notice error-notice" role="alert">Some product, customer or order-line records could not be fully loaded. XiAV has disabled new order creation until the data can be checked again.</p>
+      )}
       {notice && <p className="inline-notice" role="status">{notice}</p>}
       {orderFormOpen && section === "orders" && (
         <form className="module-form-card" onSubmit={submitOrder}>
@@ -305,7 +318,7 @@ export function BusinessModuleView({
           </label>
           <div className="module-form-actions">
             <button className="button button-secondary" type="button" onClick={() => setOrderFormOpen(false)} disabled={saving}>Cancel</button>
-            <button className="button button-primary" type="submit" disabled={saving || orderWorkspaceProducts.length === 0 || orderLines.some((line) => !line.productId || !(Number(line.quantity) > 0))}>{saving ? "Creating…" : "Create draft order"}</button>
+            <button className="button button-primary" type="submit" disabled={saving || !ordersDataComplete || orderWorkspaceProducts.length === 0 || orderLines.some((line) => !line.productId || !(Number(line.quantity) > 0))}>{saving ? "Creating…" : "Create draft order"}</button>
           </div>
         </form>
       )}
@@ -358,7 +371,7 @@ export function BusinessModuleView({
       </div>}
 
       {section === "customers" && (
-        customers.length === 0 ? <div className="module-empty"><h2>No customers yet</h2><p>Add your first customer to start building your customer book.</p><button type="button" className="button button-primary" onClick={() => setCustomerFormOpen(true)}>Add first customer</button></div> :
+        !customersDataComplete && customers.length === 0 ? <div className="module-empty" role="alert"><h2>Customer records could not be verified</h2><p>Refresh this page before treating the customer book as empty.</p></div> : customers.length === 0 ? <div className="module-empty"><h2>No customers yet</h2><p>Add your first customer to start building your customer book.</p><button type="button" className="button button-primary" onClick={() => setCustomerFormOpen(true)}>Add first customer</button></div> :
         <div className="module-table-wrap"><table className="module-table"><thead><tr><th>Customer</th><th>Business</th><th>Phone / email</th><th>Workspace</th><th>Status</th></tr></thead><tbody>{filteredCustomers.map((row) => <tr key={row.id}><td><strong>{row.name}</strong></td><td>{row.business_name || "—"}</td><td>{row.phone || row.email || "—"}{row.phone && row.email && <small>{row.email}</small>}</td><td>{workspaces.find((w) => w.id === row.organization_id)?.name || "Workspace"}</td><td><span className={row.is_active ? "module-status module-status-active" : "module-status"}>{row.is_active ? "Active" : "Inactive"}</span></td></tr>)}</tbody></table></div>
       )}
 
@@ -373,7 +386,7 @@ export function BusinessModuleView({
       )}
 
       {section === "orders" && (
-        orders.length === 0 ? <div className="module-empty"><h2>No orders recorded yet</h2><p>Create your first draft order from an existing product catalogue. XiAV will calculate the total using current product prices.</p><button type="button" className="button button-primary" onClick={() => setOrderFormOpen(true)} disabled={products.length === 0}>Create first order</button>{products.length === 0 && <small className="module-helper">Add at least one product in Inventory before creating an order.</small>}</div> :
+        !ordersDataComplete && orders.length === 0 ? <div className="module-empty" role="alert"><h2>Order records could not be verified</h2><p>Refresh this page before treating the order book as empty.</p></div> : orders.length === 0 ? <div className="module-empty"><h2>No orders recorded yet</h2><p>Create your first draft order from an existing product catalogue. XiAV will calculate the total using current product prices.</p><button type="button" className="button button-primary" onClick={() => setOrderFormOpen(true)} disabled={products.length === 0}>Create first order</button>{products.length === 0 && <small className="module-helper">Add at least one product in Inventory before creating an order.</small>}</div> :
         <div className="module-table-wrap"><table className="module-table"><thead><tr><th>Order</th><th>Customer</th><th>Items</th><th>Date</th><th>Order status</th><th>Payment</th><th>Total</th></tr></thead><tbody>{filteredOrders.map((row) => <tr key={row.id}><td><strong>{row.order_number}</strong></td><td>{row.customer_name || "Walk-in"}</td><td><details className="order-item-details"><summary>{row.lines.length} line(s)</summary><div className="order-item-popover">{row.lines.map((line,index) => <div key={`${row.id}-${index}`}><span>{line.product_name_snapshot} × {line.quantity}</span><strong>{currencyFormat(line.quantity * line.unit_price,row.currency)}</strong></div>)}</div></details></td><td>{new Date(row.created_at).toLocaleDateString("en-UG")}</td><td><span className="module-status">{row.status}</span></td><td><span className={row.payment_status.toLowerCase() === "paid" ? "module-status module-status-active" : "module-status module-status-warning"}>{row.payment_status}</span></td><td><strong>{currencyFormat(Number(row.total_amount),row.currency)}</strong></td></tr>)}</tbody></table></div>
       )}
     </section>
