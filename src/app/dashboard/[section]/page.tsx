@@ -25,10 +25,12 @@ type OrderRow = {
   status: string; payment_status: string; total_amount: number; currency: string; created_at: string;
 };
 type OrderItemRow = {
+  id: string;
   order_id: string;
   product_name_snapshot: string;
   quantity: number;
   unit_price: number;
+  created_at: string;
 };
 type StorefrontOrderRequestRow = Omit<StorefrontOrderRequest, "workspace_name">;
 
