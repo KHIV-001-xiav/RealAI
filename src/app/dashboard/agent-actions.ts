@@ -6,6 +6,9 @@ import { classifyBusinessCommand } from "@/lib/ai/command-intent";
 
 export type AgentReply = { ok: boolean; message: string };
 
+const INVENTORY_QUERY_PAGE_SIZE = 500;
+const MAX_INVENTORY_REPORT_ROWS = 10_000;
+
 function formatAmount(value: number, currency = "UGX"): string {
   const normalizedCurrency = currency.trim().toUpperCase() || "UGX";
   const formattedNumber = new Intl.NumberFormat("en-UG", {
@@ -76,40 +79,93 @@ export async function runBusinessCommand(command: string): Promise<AgentReply> {
   const negatedCustomers = /\b(don't|do not|never|not|without|stop|avoid)\b.{0,48}\b(customers?|clients?)\b/i.test(command);
   const hasAIIntent = aiIntent !== null;
 
-  const wantsInventory = hasAIIntent
+  const negatedSummary = /\b(don't|do not|never|not|without|stop|avoid)\b.{0,48}\b(business|summary|brief|overview|report)\b/i.test(command);
+  if (aiIntent === "unsupported") {
+    return {
+      ok: true,
+      message: "I can't carry out that request yet. I can check current inventory, show the latest orders, count active customers, or give an all-time business snapshot. I won't change records without a separate confirmation workflow.",
+    };
+  }
+
+  const wantsInventory = !negatedInventory && (hasAIIntent
     ? aiIntent === "inventory"
-    : !negatedInventory && /inventory|stock|product|reorder|low.?stock/.test(request);
-  const wantsOrders = hasAIIntent
+    : /inventory|stock|product|reorder|low.?stock/.test(request));
+  const wantsOrders = !negatedOrders && (hasAIIntent
     ? aiIntent === "orders"
-    : !negatedOrders && /order|sales/.test(request);
-  const wantsCustomers = hasAIIntent
+    : /order|sales/.test(request));
+  const wantsCustomers = !negatedCustomers && (hasAIIntent
     ? aiIntent === "customers"
-    : !negatedCustomers && /\b(how many|count|number of|total|customer count|active customers?)\b/.test(request);
-  const wantsSummary = hasAIIntent
+    : /\b(how many|count|number of|total|customer count|active customers?)\b/.test(request));
+  const wantsSummary = !negatedSummary && (hasAIIntent
     ? aiIntent === "summary"
-    : /business|summary|brief|overview|report/.test(request);
+    : /business|summary|brief|overview|report/.test(request));
 
   if (wantsInventory) {
-    const { data: products, error } = await supabase
-      .from("products")
-      .select("id, name, sku, unit, reorder_level, selling_price")
-      .in("organization_id", organizationIds)
-      .eq("is_active", true)
-      .order("name")
-      .limit(100);
-    if (error) return { ok: false, message: "I couldn't read your inventory. Check your workspace access and try again." };
+    const products: Array<{
+      id: string;
+      name: string;
+      sku: string;
+      unit: string;
+      reorder_level: number | null;
+    }> = [];
 
-    const ids = (products ?? []).map((product) => product.id);
-    const { data: movements, error: movementError } = ids.length
-      ? await supabase.from("stock_movements").select("product_id, quantity_delta").in("organization_id", organizationIds).in("product_id", ids)
-      : { data: [], error: null };
-    if (movementError) return { ok: false, message: "I found your products but couldn't calculate stock movements." };
+    for (let offset = 0; ; offset += INVENTORY_QUERY_PAGE_SIZE) {
+      const { data: productPage, error } = await supabase
+        .from("products")
+        .select("id, name, sku, unit, reorder_level, selling_price")
+        .in("organization_id", organizationIds)
+        .eq("is_active", true)
+        .order("name", { ascending: true })
+        .order("id", { ascending: true })
+        .range(offset, offset + INVENTORY_QUERY_PAGE_SIZE - 1);
+      if (error) {
+        return { ok: false, message: "I couldn't read your inventory. Check your workspace access and try again." };
+      }
+
+      const page = productPage ?? [];
+      products.push(...page);
+      if (products.length > MAX_INVENTORY_REPORT_ROWS) {
+        return {
+          ok: false,
+          message: "This workspace has more than 10,000 active products. I won't give you a partial inventory report. A scalable stock-summary view is needed for businesses of this size.",
+        };
+      }
+      if (page.length < INVENTORY_QUERY_PAGE_SIZE) break;
+    }
+
+    if (!products.length) {
+      return { ok: true, message: "Your inventory is empty. Add products and record opening stock to start tracking quantities." };
+    }
 
     const stockByProduct = new Map<string, number>();
-    for (const movement of movements ?? []) {
-      stockByProduct.set(movement.product_id, (stockByProduct.get(movement.product_id) ?? 0) + Number(movement.quantity_delta));
+    let movementCount = 0;
+    for (let offset = 0; ; offset += INVENTORY_QUERY_PAGE_SIZE) {
+      const { data: movementPage, error: movementError } = await supabase
+        .from("stock_movements")
+        .select("product_id, quantity_delta")
+        .in("organization_id", organizationIds)
+        .order("id", { ascending: true })
+        .range(offset, offset + INVENTORY_QUERY_PAGE_SIZE - 1);
+      if (movementError) {
+        return { ok: false, message: "I found your products but couldn't calculate stock movements." };
+      }
+
+      const page = movementPage ?? [];
+      movementCount += page.length;
+      if (movementCount > MAX_INVENTORY_REPORT_ROWS) {
+        return {
+          ok: false,
+          message: "This workspace has more than 10,000 stock movements. I won't calculate stock from a partial ledger. A scalable stock-summary view is needed for businesses of this size.",
+        };
+      }
+      for (const movement of page) {
+        stockByProduct.set(
+          movement.product_id,
+          (stockByProduct.get(movement.product_id) ?? 0) + Number(movement.quantity_delta),
+        );
+      }
+      if (page.length < INVENTORY_QUERY_PAGE_SIZE) break;
     }
-    if (!products?.length) return { ok: true, message: "Your inventory is empty. Add products and record opening stock to start tracking quantities." };
 
     const rows = products.map((product) => ({
       name: product.name,
