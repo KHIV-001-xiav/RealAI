@@ -121,7 +121,7 @@ function parseStockDraft(commandText: string): { quantity: number; productQuery:
   return { quantity, productQuery };
 }
 
-export function CommandCentre({ workspaces, products }: { workspaces: WorkspaceChoice[]; products: AgentProductChoice[] }) {
+export function CommandCentre({ workspaces, products, productsComplete = true }: { workspaces: WorkspaceChoice[]; products: AgentProductChoice[]; productsComplete?: boolean }) {
   const [command, setCommand] = useState("");
   const [listening, setListening] = useState(false);
   const [notice, setNotice] = useState("");
