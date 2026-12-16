@@ -42,11 +42,12 @@ async function readAllPages<T>(
   const rows: T[] = [];
   for (let from = 0; from <= MAX_MODULE_ROWS; from += QUERY_PAGE_SIZE) {
     const { data, error } = await fetchPage(from, from + QUERY_PAGE_SIZE - 1);
-    if (error) return { rows: [], complete: false };
+    if (error) return { rows, complete: false };
 
     const page = data ?? [];
     if (rows.length + page.length > MAX_MODULE_ROWS) {
-      return { rows: [], complete: false };
+      rows.push(...page.slice(0, MAX_MODULE_ROWS - rows.length));
+      return { rows, complete: false };
     }
     rows.push(...page);
     if (page.length < QUERY_PAGE_SIZE) return { rows, complete: true };
@@ -176,15 +177,23 @@ export default async function DashboardModulePage({
   const orderRows = (orderResult.data ?? []) as OrderRow[];
   const inventoryDataComplete = productRead.complete && movementRead.complete;
   const orderIds = orderRows.map((order) => order.id);
-  const { data: orderItemRows } = orderIds.length > 0
-    ? await supabase
-        .from("order_items")
-        .select("order_id,product_name_snapshot,quantity,unit_price")
-        .in("organization_id", organizationIds)
-        .in("order_id", orderIds)
-        .order("created_at", { ascending: true })
-    : { data: [] };
-  const orderItems = (orderItemRows ?? []) as OrderItemRow[];
+  const orderItemsRead = section === "orders" && orderIds.length > 0
+    ? await readAllPages<OrderItemRow>(async (from, to) => {
+        const result = await supabase
+          .from("order_items")
+          .select("id,order_id,product_name_snapshot,quantity,unit_price,created_at")
+          .in("organization_id", organizationIds)
+          .in("order_id", orderIds)
+          .order("created_at", { ascending: true })
+          .order("id", { ascending: true })
+          .range(from, to);
+        return { data: result.data as OrderItemRow[] | null, error: result.error };
+      })
+    : { rows: [], complete: true };
+  const orderItems = orderItemsRead.rows;
+  const customersDataComplete = customerRead.complete;
+  const productsDataComplete = productRead.complete;
+  const ordersDataComplete = Boolean(!orderResult.error && customerRead.complete && productRead.complete && orderItemsRead.complete);
   const orderLinesById = new Map<string, OrderItemRow[]>();
   for (const item of orderItems) {
     const current = orderLinesById.get(item.order_id) ?? [];
@@ -233,7 +242,7 @@ export default async function DashboardModulePage({
   return (
     <DashboardShell email={email} displayName={displayName} activeSection={section}>
       {section === "customers" && (
-        <BusinessModuleView section="customers" workspaces={workspaces} customers={customers} products={products} orders={orders} />
+        <BusinessModuleView section="customers" workspaces={workspaces} customers={customers} products={products} orders={orders} customersDataComplete={customersDataComplete} />
       )}
       {section === "inventory" && (
         <BusinessModuleView section="inventory" workspaces={workspaces} customers={customers} products={products} orders={orders} inventoryDataComplete={inventoryDataComplete} />
@@ -245,7 +254,7 @@ export default async function DashboardModulePage({
         />
       )}
       {section === "orders" && (
-        <BusinessModuleView section="orders" workspaces={workspaces} customers={customers} products={products} orders={orders} />
+        <BusinessModuleView section="orders" workspaces={workspaces} customers={customers} products={products} orders={orders} ordersDataComplete={ordersDataComplete} />
       )}
       {section === "ai-team" && (
         <section className="module-page ai-team-module-page">
@@ -259,6 +268,7 @@ export default async function DashboardModulePage({
           <CommandCentre
             workspaces={workspaces.map((workspace) => ({ id: workspace.id, name: workspace.name }))}
             products={agentProducts}
+            productsComplete={productsDataComplete}
           />
         </section>
       )}
