@@ -21,7 +21,8 @@
 - [ ] Search, filtering, and export.
 
 ## Phase 3 — Trusted AI assistant
-- [ ] Server-side model-provider adapter.
+- [x] Optional server-side model adapter for fixed, read-only command intent classification (provider configuration required).
+- [ ] Conversational answer generation grounded in retrieved workspace data.
 - [ ] Workspace-scoped retrieval.
 - [ ] Read-only questions over authorised business data.
 - [ ] Suggested actions with explanations.
