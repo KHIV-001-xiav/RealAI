@@ -229,9 +229,9 @@ export function BusinessModuleView({
       {(section !== "inventory" || inventoryDataComplete) && <div className="module-stats">
         {section === "customers" ? (
           <>
-            <article className="module-stat"><span>Active customers</span><strong>{customers.filter((x) => x.is_active).length}</strong></article>
+            <article className="module-stat"><span>{customersDataComplete ? "Active customers" : "Active customers loaded"}</span><strong>{customers.filter((x) => x.is_active).length}</strong></article>
             <article className="module-stat"><span>Businesses</span><strong>{workspaces.length}</strong></article>
-            <article className="module-stat"><span>Contact details</span><strong>{customers.filter((x) => x.phone || x.email).length}</strong></article>
+            <article className="module-stat"><span>{customersDataComplete ? "Contact details" : "Contact details loaded"}</span><strong>{customers.filter((x) => x.phone || x.email).length}</strong></article>
           </>
         ) : section === "inventory" ? (
           <>
@@ -241,9 +241,9 @@ export function BusinessModuleView({
           </>
         ) : (
           <>
-            <article className="module-stat"><span>Orders</span><strong>{orders.length}</strong></article>
-            <article className="module-stat"><span>Unpaid / pending</span><strong>{orders.filter((x) => !["paid", "refunded"].includes(x.payment_status.toLowerCase())).length}</strong></article>
-            <article className="module-stat"><span>Paid orders</span><strong>{orders.filter((x) => x.payment_status.toLowerCase() === "paid").length}</strong></article>
+            <article className="module-stat"><span>Latest orders loaded</span><strong>{orders.length}</strong></article>
+            <article className="module-stat"><span>Unpaid in latest shown</span><strong>{orders.filter((x) => !["paid", "refunded"].includes(x.payment_status.toLowerCase())).length}</strong></article>
+            <article className="module-stat"><span>Paid in latest shown</span><strong>{orders.filter((x) => x.payment_status.toLowerCase() === "paid").length}</strong></article>
           </>
         )}
       </div>}
@@ -254,6 +254,7 @@ export function BusinessModuleView({
       {section === "orders" && !ordersDataComplete && (
         <p className="inline-notice error-notice" role="alert">Some product, customer or order-line records could not be fully loaded. XiAV has disabled new order creation until the data can be checked again.</p>
       )}
+      {section === "orders" && <p className="module-helper">Order history shows the latest 500 records across your workspaces.</p>}
       {notice && <p className="inline-notice" role="status">{notice}</p>}
       {orderFormOpen && section === "orders" && (
         <form className="module-form-card" onSubmit={submitOrder}>
