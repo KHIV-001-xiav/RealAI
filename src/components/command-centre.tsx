@@ -275,6 +275,10 @@ export function CommandCentre({ workspaces, products, productsComplete = true }:
     if (/^(?:please\s+)?(?:receive|record)\s+stock\b/i.test(command.trim())) {
       setCustomerDraft(null);
       setStockDraft(null);
+      if (!productsComplete) {
+        setNotice("XiAV could not verify the complete product catalogue. Refresh the AI team before preparing a stock receipt.");
+        return;
+      }
       const proposedStock = parseStockDraft(command);
       if (!proposedStock) {
         setNotice("Try: receive stock 12 for Maize Flour.");
@@ -372,10 +376,11 @@ export function CommandCentre({ workspaces, products, productsComplete = true }:
       <div className="agent-readiness-note">
         <span className="readiness-indicator" />
         <div>
-          <strong>XiAV can read live records and prepare approved actions</strong>
+          <strong>{productsComplete ? "XiAV can read live records and prepare approved actions" : "Product catalogue needs to be refreshed"}</strong>
           <p>
-            Check inventory, customers and orders. You can approve customer creation
-            and stock receipts after reviewing the product, quantity and workspace.
+            {productsComplete
+              ? "Check inventory, customers and orders. You can approve customer creation and stock receipts after reviewing the product, quantity and workspace."
+              : "XiAV cannot safely prepare a stock receipt until the complete product catalogue is available."}
           </p>
         </div>
       </div>
