@@ -84,7 +84,7 @@ export async function runBusinessCommand(command: string): Promise<AgentReply> {
     : !negatedOrders && /order|sales/.test(request);
   const wantsCustomers = hasAIIntent
     ? aiIntent === "customers"
-    : !negatedCustomers && /customer|client/.test(request);
+    : !negatedCustomers && /\b(how many|count|number of|total|customer count|active customers?)\b/.test(request);
   const wantsSummary = hasAIIntent
     ? aiIntent === "summary"
     : /business|summary|brief|overview|report/.test(request);
