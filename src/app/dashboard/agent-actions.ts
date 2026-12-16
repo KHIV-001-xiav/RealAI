@@ -5,12 +5,22 @@ import { isSupabaseConfigured } from "@/lib/supabase/env";
 
 export type AgentReply = { ok: boolean; message: string };
 
-function formatAmount(value: number): string {
-  return new Intl.NumberFormat("en-UG", {
-    style: "currency",
-    currency: "UGX",
+function formatAmount(value: number, currency = "UGX"): string {
+  const normalizedCurrency = currency.trim().toUpperCase() || "UGX";
+  const formattedNumber = new Intl.NumberFormat("en-UG", {
     maximumFractionDigits: 0,
   }).format(value);
+
+  try {
+    return new Intl.NumberFormat("en-UG", {
+      style: "currency",
+      currency: normalizedCurrency,
+      maximumFractionDigits: 0,
+    }).format(value);
+  } catch {
+    // Keep the original currency code visible even if Intl does not recognise it.
+    return normalizedCurrency + " " + formattedNumber;
+  }
 }
 
 /**
@@ -21,6 +31,18 @@ function formatAmount(value: number): string {
 export async function runBusinessCommand(command: string): Promise<AgentReply> {
   const request = command.trim().toLowerCase();
   if (!request) return { ok: false, message: "Tell me what you want me to check." };
+
+  const hasDateWindow = /\b(today|yesterday|this week|last week|this month|last month|this quarter|last quarter|this year|last year)\b/.test(request);
+  const asksForOperationalReport = /\b(inventory|stock|product|reorder|order|sale|sales|revenue|income|customer|business|summary|brief|overview|report|transaction|transactions|payment|payments|sold|received|movement|activity|happened|happening)\b/.test(request);
+  const dateOnlyRequest = /^(today|yesterday|this week|last week|this month|last month)$/.test(request);
+
+  if (hasDateWindow && (asksForOperationalReport || dateOnlyRequest)) {
+    return {
+      ok: true,
+      message: "Date-filtered reporting is not available yet. XiAV's inventory report shows current stock, the business snapshot shows all-time record counts, and the orders report shows up to the 10 latest records. I won't present those as today's sales or activity. Ask me to check current inventory, show the latest orders, or give an all-time business snapshot.",
+    };
+  }
+
   if (!isSupabaseConfigured()) {
     return { ok: false, message: "XiAV is not connected to its business database yet." };
   }
@@ -94,9 +116,37 @@ export async function runBusinessCommand(command: string): Promise<AgentReply> {
       .limit(10);
     if (error) return { ok: false, message: "I couldn't read your orders. Try again in a moment." };
     const orders = data ?? [];
-    const total = orders.reduce((sum, order) => sum + Number(order.total_amount), 0);
-    const detail = orders.slice(0, 6).map((order) => `• ${order.order_number}: ${order.status}, ${order.payment_status}, ${formatAmount(Number(order.total_amount))}`).join("\n");
-    return { ok: true, message: orders.length ? `Latest orders: ${orders.length} shown. Combined value: ${formatAmount(total)}.\n\n${detail}` : "There are no orders in your workspace yet." };
+    const totalsByCurrency = new Map<string, number>();
+    for (const order of orders) {
+      const currency = typeof order.currency === "string" && order.currency.trim()
+        ? order.currency.trim().toUpperCase()
+        : "UNK";
+      totalsByCurrency.set(
+        currency,
+        (totalsByCurrency.get(currency) ?? 0) + Number(order.total_amount),
+      );
+    }
+    const currencyTotals = Array.from(totalsByCurrency.entries())
+      .map(([currency, amount]) => formatAmount(amount, currency))
+      .join(" · ");
+    const detail = orders.slice(0, 6)
+      .map((order) => "• " + order.order_number + ": " + order.status + ", " +
+        order.payment_status + ", " + formatAmount(Number(order.total_amount), order.currency))
+      .join("\n");
+    const isSalesRequest = /\bsales?\b/.test(request);
+    const salesNote = isSalesRequest
+      ? " This is an order-value summary, not a verified paid-sales total."
+      : "";
+
+    return {
+      ok: true,
+      message: orders.length
+        ? "Latest order records: " + orders.length + " shown. Combined order value by currency: " +
+          currencyTotals + "." + salesNote + "\n\n" + detail
+        : isSalesRequest
+          ? "There are no order records in your workspace yet. Verified paid-sales reporting is not available in this version."
+          : "There are no orders in your workspace yet.",
+    };
   }
 
   if (/customer|client/.test(request)) {
