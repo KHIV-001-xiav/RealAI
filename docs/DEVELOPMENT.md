@@ -86,6 +86,8 @@ The signed-in dashboard exposes a voice-first command panel. The browser sends t
 - `How many customers do I have?`
 - `Give me a business summary`
 
+The inventory report reads active products and stock movements in ordered pages rather than relying on a single API response. It stops and explains the limitation instead of showing partial figures if a workspace exceeds 10,000 active products or 10,000 stock movements. Larger ledgers need a database-side aggregate before XiAV should report a full stock total.
+
 Reads are limited to organisations the signed-in user belongs to. Existing RLS policies remain in force.
 
 ### Approval-gated writes
