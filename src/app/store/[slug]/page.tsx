@@ -63,7 +63,7 @@ export default async function PublicStorePage({
     .from("products")
     .select("id,organization_id,name,category,unit,selling_price")
     .eq("organization_id", store.organization_id)
-    .eq("is_active", true)
+    // Database RLS exposes only active products for published storefronts.
     .order("name", { ascending: true })
     .limit(100);
 
