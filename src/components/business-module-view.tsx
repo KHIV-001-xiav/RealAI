@@ -30,13 +30,14 @@ const currencyFormat = (value: number, currency: string) =>
   new Intl.NumberFormat("en-UG", { style: "currency", currency, maximumFractionDigits: 0 }).format(value);
 
 export function BusinessModuleView({
-  section, workspaces, customers, products, orders,
+  section, workspaces, customers, products, orders, inventoryDataComplete = true,
 }: {
   section: "customers" | "inventory" | "orders";
   workspaces: Workspace[];
   customers: Customer[];
   products: Product[];
   orders: Order[];
+  inventoryDataComplete?: boolean;
 }) {
   const router = useRouter();
   const [query, setQuery] = useState("");
@@ -209,7 +210,7 @@ export function BusinessModuleView({
         )}
         {section === "inventory" && (
           <div className="module-action-pair">
-            <button className="button button-secondary" type="button" onClick={() => setReceiptFormOpen((open) => !open)}>Receive stock</button>
+            <button className="button button-secondary" type="button" onClick={() => setReceiptFormOpen((open) => !open)} disabled={!inventoryDataComplete} title={!inventoryDataComplete ? "Stock records are incomplete, so receipts are temporarily disabled on this screen." : undefined}>Receive stock</button>
             <button className="button button-primary" type="button" onClick={() => setProductFormOpen((open) => !open)}>＋ Add product</button>
           </div>
         )}
@@ -218,7 +219,7 @@ export function BusinessModuleView({
         )}
       </div>
 
-      <div className="module-stats">
+      {(section !== "inventory" || inventoryDataComplete) && <div className="module-stats">
         {section === "customers" ? (
           <>
             <article className="module-stat"><span>Active customers</span><strong>{customers.filter((x) => x.is_active).length}</strong></article>
@@ -238,7 +239,7 @@ export function BusinessModuleView({
             <article className="module-stat"><span>Paid orders</span><strong>{orders.filter((x) => x.payment_status.toLowerCase() === "paid").length}</strong></article>
           </>
         )}
-      </div>
+      </div>}
 
       {notice && <p className="inline-notice" role="status">{notice}</p>}
       {orderFormOpen && section === "orders" && (
@@ -351,10 +352,10 @@ export function BusinessModuleView({
         </form>
       )}
 
-      <div className="module-table-toolbar">
+      {(section !== "inventory" || inventoryDataComplete) && <div className="module-table-toolbar">
         <label className="module-search"><span className="sr-only">Search {title.toLowerCase()}</span><input value={query} onChange={(e) => setQuery(e.target.value)} placeholder={`Search ${title.toLowerCase()}…`} /></label>
         <span className="module-result-count">{section === "customers" ? filteredCustomers.length : section === "inventory" ? filteredProducts.length : filteredOrders.length} records</span>
-      </div>
+      </div>}
 
       {section === "customers" && (
         customers.length === 0 ? <div className="module-empty"><h2>No customers yet</h2><p>Add your first customer to start building your customer book.</p><button type="button" className="button button-primary" onClick={() => setCustomerFormOpen(true)}>Add first customer</button></div> :
@@ -362,7 +363,12 @@ export function BusinessModuleView({
       )}
 
       {section === "inventory" && (
-        products.length === 0 ? <div className="module-empty"><h2>Your product catalogue is empty</h2><p>Add a product, then record its opening stock or a delivery that has arrived.</p><button type="button" className="button button-primary" onClick={() => setProductFormOpen(true)}>Add first product</button></div> :
+        !inventoryDataComplete ? (
+          <div className="module-empty" role="alert">
+            <h2>Stock figures are temporarily unavailable</h2>
+            <p>XiAV could not verify that it had loaded the complete product and stock-movement records. It will not show a stock total or let you record a receipt from an incomplete ledger. You can still add a product while this is investigated.</p>
+          </div>
+        ) : products.length === 0 ? <div className="module-empty"><h2>Your product catalogue is empty</h2><p>Add a product, then record its opening stock or a delivery that has arrived.</p><button type="button" className="button button-primary" onClick={() => setProductFormOpen(true)}>Add first product</button></div> :
         <div className="module-table-wrap"><table className="module-table"><thead><tr><th>Product</th><th>SKU</th><th>Workspace</th><th>On hand</th><th>Reorder at</th><th>Price</th><th>Status</th></tr></thead><tbody>{filteredProducts.map((row) => { const low = row.quantity <= row.reorder_level; return <tr key={row.id}><td><strong>{row.name}</strong><small>{row.category || row.unit}</small></td><td>{row.sku}</td><td>{row.workspace_name}</td><td><strong>{row.quantity.toLocaleString("en-UG")} {row.unit}</strong></td><td>{row.reorder_level} {row.unit}</td><td>{currencyFormat(Number(row.selling_price),row.currency)}</td><td><span className={low ? "module-status module-status-warning" : "module-status module-status-active"}>{low ? "Low stock" : "In stock"}</span></td></tr>; })}</tbody></table><p className="module-helper">*Total units combines quantities across products; different units may not be directly comparable.</p></div>
       )}
 
