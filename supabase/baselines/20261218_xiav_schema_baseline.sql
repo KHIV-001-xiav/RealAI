@@ -3440,3 +3440,8 @@ insert into storage.buckets (id,name,public,file_size_limit,allowed_mime_types) 
 
 -- Required by XiAV's authenticated self-profile upsert; self-only RLS remains authoritative.
 grant insert, update on table public."profiles" to authenticated;
+
+-- Authenticated server actions use direct inserts; existing RLS policies enforce ownership and membership.
+grant insert on table public."organizations" to authenticated;
+grant insert on table public."customers" to authenticated;
+grant insert on table public."stock_movements" to authenticated;
