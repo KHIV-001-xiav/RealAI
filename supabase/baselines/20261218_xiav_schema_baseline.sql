@@ -3437,3 +3437,6 @@ alter default privileges for role postgres in schema public grant truncate, refe
 alter default privileges for role postgres in schema public revoke all privileges on functions from public, anon, authenticated, service_role;
 
 insert into storage.buckets (id,name,public,file_size_limit,allowed_mime_types) values ('product-images','product-images',true,5242880,array['image/jpeg', 'image/png', 'image/webp']::text[]) on conflict (id) do nothing;
+
+-- Required by XiAV's authenticated self-profile upsert; self-only RLS remains authoritative.
+grant insert, update on table public."profiles" to authenticated;
