@@ -57,7 +57,7 @@ The customer and stock receipt operations are allowed only to workspace owners, 
 
 The connected Supabase project already has baseline tables for profiles, organisations, memberships, customers, products, orders, inventory movements, order items and audit events. Row Level Security is enabled on those tables. This work does not recreate or overwrite that schema.
 
-**Still in development:** public customer checkout, customer accounts and order tracking; general-purpose AI reasoning/provider integration, purchase orders and supplier workflows, order fulfilment and stock reservation, customer messaging, MoMo/bank reconciliation, payments and finance automation. The current command routing is deterministic; no AI provider key is connected yet.
+**Still in development:** public customer checkout, customer accounts and order tracking; general-purpose AI reasoning and answer generation, purchase orders and supplier workflows, order fulfilment and stock reservation, customer messaging, MoMo/bank reconciliation, payments and finance automation. An optional server-side AI adapter can classify read-only commands into a fixed intent allowlist when provider settings are configured; it does not receive business records or execute tools. Without provider settings, XiAV uses deterministic local command routing. No AI provider credentials are committed to the repository.
 
 ## Demand-driven XiAV Trade Network
 

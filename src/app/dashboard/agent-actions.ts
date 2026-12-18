@@ -2,15 +2,29 @@
 
 import { createClient } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
+import { classifyBusinessCommand } from "@/lib/ai/command-intent";
 
 export type AgentReply = { ok: boolean; message: string };
 
-function formatAmount(value: number): string {
-  return new Intl.NumberFormat("en-UG", {
-    style: "currency",
-    currency: "UGX",
+const INVENTORY_QUERY_PAGE_SIZE = 500;
+const MAX_INVENTORY_REPORT_ROWS = 10_000;
+
+function formatAmount(value: number, currency = "UGX"): string {
+  const normalizedCurrency = currency.trim().toUpperCase() || "UGX";
+  const formattedNumber = new Intl.NumberFormat("en-UG", {
     maximumFractionDigits: 0,
   }).format(value);
+
+  try {
+    return new Intl.NumberFormat("en-UG", {
+      style: "currency",
+      currency: normalizedCurrency,
+      maximumFractionDigits: 0,
+    }).format(value);
+  } catch {
+    // Keep the original currency code visible even if Intl does not recognise it.
+    return normalizedCurrency + " " + formattedNumber;
+  }
 }
 
 /**
@@ -21,6 +35,18 @@ function formatAmount(value: number): string {
 export async function runBusinessCommand(command: string): Promise<AgentReply> {
   const request = command.trim().toLowerCase();
   if (!request) return { ok: false, message: "Tell me what you want me to check." };
+
+  const hasDateWindow = /\b(today|yesterday|this week|last week|this month|last month|this quarter|last quarter|this year|last year)\b/.test(request);
+  const asksForOperationalReport = /\b(inventory|stock|product|reorder|order|sale|sales|revenue|income|customer|business|summary|brief|overview|report|transaction|transactions|payment|payments|sold|received|movement|activity|happened|happening)\b/.test(request);
+  const dateOnlyRequest = /^(today|yesterday|this week|last week|this month|last month)$/.test(request);
+
+  if (hasDateWindow && (asksForOperationalReport || dateOnlyRequest)) {
+    return {
+      ok: true,
+      message: "Date-filtered reporting is not available yet. XiAV's inventory report shows current stock, the business snapshot shows all-time record counts, and the orders report shows up to the 10 latest records. I won't present those as today's sales or activity. Ask me to check current inventory, show the latest orders, or give an all-time business snapshot.",
+    };
+  }
+
   if (!isSupabaseConfigured()) {
     return { ok: false, message: "XiAV is not connected to its business database yet." };
   }
@@ -45,27 +71,101 @@ export async function runBusinessCommand(command: string): Promise<AgentReply> {
     return { ok: true, message: "You don't have a business workspace yet. Create one first, then I can report on its operations." };
   }
 
-  if (/inventory|stock|product|reorder|low.?stock/.test(request)) {
-    const { data: products, error } = await supabase
-      .from("products")
-      .select("id, name, sku, unit, reorder_level, selling_price")
-      .in("organization_id", organizationIds)
-      .eq("is_active", true)
-      .order("name")
-      .limit(100);
-    if (error) return { ok: false, message: "I couldn't read your inventory. Check your workspace access and try again." };
+  // AI may interpret natural-language read requests, but can select only a
+  // fixed read-only intent. Provider errors fall back to deterministic rules.
+  const aiIntent = await classifyBusinessCommand(command);
+  const negatedInventory = /\b(don't|do not|never|not|without|stop|avoid)\b.{0,48}\b(inventory|stock|product|reorder)\b/i.test(command);
+  const negatedOrders = /\b(don't|do not|never|not|without|stop|avoid)\b.{0,48}\b(orders?|sales?)\b/i.test(command);
+  const negatedCustomers = /\b(don't|do not|never|not|without|stop|avoid)\b.{0,48}\b(customers?|clients?)\b/i.test(command);
+  const hasAIIntent = aiIntent !== null;
 
-    const ids = (products ?? []).map((product) => product.id);
-    const { data: movements, error: movementError } = ids.length
-      ? await supabase.from("stock_movements").select("product_id, quantity_delta").in("organization_id", organizationIds).in("product_id", ids)
-      : { data: [], error: null };
-    if (movementError) return { ok: false, message: "I found your products but couldn't calculate stock movements." };
+  const negatedSummary = /\b(don't|do not|never|not|without|stop|avoid)\b.{0,48}\b(business|summary|brief|overview|report)\b/i.test(command);
+  if (aiIntent === "unsupported") {
+    return {
+      ok: true,
+      message: "I can't carry out that request yet. I can check current inventory, show the latest orders, count active customers, or give an all-time business snapshot. I won't change records without a separate confirmation workflow.",
+    };
+  }
+
+  const wantsInventory = !negatedInventory && (hasAIIntent
+    ? aiIntent === "inventory"
+    : /inventory|stock|product|reorder|low.?stock/.test(request));
+  const wantsOrders = !negatedOrders && (hasAIIntent
+    ? aiIntent === "orders"
+    : /order|sales/.test(request));
+  const wantsCustomers = !negatedCustomers && (hasAIIntent
+    ? aiIntent === "customers"
+    : /\b(how many|count|number of|total|customer count|active customers?)\b/.test(request));
+  const wantsSummary = !negatedSummary && (hasAIIntent
+    ? aiIntent === "summary"
+    : /business|summary|brief|overview|report/.test(request));
+
+  if (wantsInventory) {
+    const products: Array<{
+      id: string;
+      name: string;
+      sku: string;
+      unit: string;
+      reorder_level: number | null;
+    }> = [];
+
+    for (let offset = 0; ; offset += INVENTORY_QUERY_PAGE_SIZE) {
+      const { data: productPage, error } = await supabase
+        .from("products")
+        .select("id, name, sku, unit, reorder_level, selling_price")
+        .in("organization_id", organizationIds)
+        .eq("is_active", true)
+        .order("name", { ascending: true })
+        .order("id", { ascending: true })
+        .range(offset, offset + INVENTORY_QUERY_PAGE_SIZE - 1);
+      if (error) {
+        return { ok: false, message: "I couldn't read your inventory. Check your workspace access and try again." };
+      }
+
+      const page = productPage ?? [];
+      products.push(...page);
+      if (products.length > MAX_INVENTORY_REPORT_ROWS) {
+        return {
+          ok: false,
+          message: "This workspace has more than 10,000 active products. I won't give you a partial inventory report. A scalable stock-summary view is needed for businesses of this size.",
+        };
+      }
+      if (page.length < INVENTORY_QUERY_PAGE_SIZE) break;
+    }
+
+    if (!products.length) {
+      return { ok: true, message: "Your inventory is empty. Add products and record opening stock to start tracking quantities." };
+    }
 
     const stockByProduct = new Map<string, number>();
-    for (const movement of movements ?? []) {
-      stockByProduct.set(movement.product_id, (stockByProduct.get(movement.product_id) ?? 0) + Number(movement.quantity_delta));
+    let movementCount = 0;
+    for (let offset = 0; ; offset += INVENTORY_QUERY_PAGE_SIZE) {
+      const { data: movementPage, error: movementError } = await supabase
+        .from("stock_movements")
+        .select("product_id, quantity_delta")
+        .in("organization_id", organizationIds)
+        .order("id", { ascending: true })
+        .range(offset, offset + INVENTORY_QUERY_PAGE_SIZE - 1);
+      if (movementError) {
+        return { ok: false, message: "I found your products but couldn't calculate stock movements." };
+      }
+
+      const page = movementPage ?? [];
+      movementCount += page.length;
+      if (movementCount > MAX_INVENTORY_REPORT_ROWS) {
+        return {
+          ok: false,
+          message: "This workspace has more than 10,000 stock movements. I won't calculate stock from a partial ledger. A scalable stock-summary view is needed for businesses of this size.",
+        };
+      }
+      for (const movement of page) {
+        stockByProduct.set(
+          movement.product_id,
+          (stockByProduct.get(movement.product_id) ?? 0) + Number(movement.quantity_delta),
+        );
+      }
+      if (page.length < INVENTORY_QUERY_PAGE_SIZE) break;
     }
-    if (!products?.length) return { ok: true, message: "Your inventory is empty. Add products and record opening stock to start tracking quantities." };
 
     const rows = products.map((product) => ({
       name: product.name,
@@ -85,7 +185,7 @@ export async function runBusinessCommand(command: string): Promise<AgentReply> {
     };
   }
 
-  if (/order|sales/.test(request)) {
+  if (wantsOrders) {
     const { data, error } = await supabase
       .from("orders")
       .select("order_number, status, payment_status, total_amount, currency, created_at")
@@ -94,12 +194,40 @@ export async function runBusinessCommand(command: string): Promise<AgentReply> {
       .limit(10);
     if (error) return { ok: false, message: "I couldn't read your orders. Try again in a moment." };
     const orders = data ?? [];
-    const total = orders.reduce((sum, order) => sum + Number(order.total_amount), 0);
-    const detail = orders.slice(0, 6).map((order) => `• ${order.order_number}: ${order.status}, ${order.payment_status}, ${formatAmount(Number(order.total_amount))}`).join("\n");
-    return { ok: true, message: orders.length ? `Latest orders: ${orders.length} shown. Combined value: ${formatAmount(total)}.\n\n${detail}` : "There are no orders in your workspace yet." };
+    const totalsByCurrency = new Map<string, number>();
+    for (const order of orders) {
+      const currency = typeof order.currency === "string" && order.currency.trim()
+        ? order.currency.trim().toUpperCase()
+        : "UNK";
+      totalsByCurrency.set(
+        currency,
+        (totalsByCurrency.get(currency) ?? 0) + Number(order.total_amount),
+      );
+    }
+    const currencyTotals = Array.from(totalsByCurrency.entries())
+      .map(([currency, amount]) => formatAmount(amount, currency))
+      .join(" · ");
+    const detail = orders.slice(0, 6)
+      .map((order) => "• " + order.order_number + ": " + order.status + ", " +
+        order.payment_status + ", " + formatAmount(Number(order.total_amount), order.currency))
+      .join("\n");
+    const isSalesRequest = /\bsales?\b/.test(request);
+    const salesNote = isSalesRequest
+      ? " This is an order-value summary, not a verified paid-sales total."
+      : "";
+
+    return {
+      ok: true,
+      message: orders.length
+        ? "Latest order records: " + orders.length + " shown. Combined order value by currency: " +
+          currencyTotals + "." + salesNote + "\n\n" + detail
+        : isSalesRequest
+          ? "There are no order records in your workspace yet. Verified paid-sales reporting is not available in this version."
+          : "There are no orders in your workspace yet.",
+    };
   }
 
-  if (/customer|client/.test(request)) {
+  if (wantsCustomers) {
     const { count, error } = await supabase
       .from("customers")
       .select("id", { count: "exact", head: true })
@@ -109,7 +237,7 @@ export async function runBusinessCommand(command: string): Promise<AgentReply> {
     return { ok: true, message: `You have ${count ?? 0} active customer record(s) across your business workspace(s).` };
   }
 
-  if (/business|today|summary|brief|overview|report/.test(request)) {
+  if (wantsSummary) {
     const [productResult, orderResult, customerResult] = await Promise.all([
       supabase.from("products").select("id", { count: "exact", head: true }).in("organization_id", organizationIds).eq("is_active", true),
       supabase.from("orders").select("id", { count: "exact", head: true }).in("organization_id", organizationIds),
