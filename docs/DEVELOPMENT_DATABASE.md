@@ -51,6 +51,6 @@ The SQL baseline file is the consolidated schema-only snapshot for rebuilding a 
 
 ## Verification and remaining observations
 
-The structure comparison on 2026-12-18 confirmed matching table definitions, constraints, indexes, RLS flags, policies, function definitions and grants. The Supabase security advisor returned no lints after the setup.
+The structure comparison on 2026-12-18 confirmed matching table definitions, constraints, indexes, RLS flags, policies, function definitions and grants. The current Supabase security advisor reports one warning: leaked-password protection is disabled. The connected Supabase organization is on the Free plan; Supabase documents leaked-password protection as available on Pro plans and above. On Free, configure a suitable minimum password length and required character types under Authentication → Sign In / Providers → Email instead. Do not treat the Pro-only warning as a reason to upgrade without weighing the cost and product need.
 
 The performance advisor reports six foreign keys without covering indexes and 32 indexes unused by the new empty development project's workload. Unused-index notices are expected before traffic exists; do not remove indexes based on an empty development database. The six foreign-key findings should be assessed separately and tested before changing production.
