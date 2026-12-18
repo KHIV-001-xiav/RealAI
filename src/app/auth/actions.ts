@@ -16,6 +16,11 @@ function readText(formData: FormData, key: string): string {
   return typeof value === "string" ? value.trim() : "";
 }
 
+function getDisplayName(user: { user_metadata?: Record<string, unknown> }): string | null {
+  const name = user.user_metadata?.display_name;
+  return typeof name === "string" && name.trim() ? name.trim() : null;
+}
+
 export async function signInAction(
   _previousState: AuthActionState,
   formData: FormData,
@@ -36,13 +41,27 @@ export async function signInAction(
   }
 
   const supabase = await createClient();
-  const { error } = await supabase.auth.signInWithPassword({ email, password });
+  const { data, error } = await supabase.auth.signInWithPassword({ email, password });
 
-  if (error) {
+  if (error || !data.user) {
     return {
       ...emptyState,
       error: "We could not sign you in. Check your email and password, then try again.",
     };
+  }
+
+  // Repair missing profile rows for accounts created before profile writes were
+  // granted correctly. The RLS policy restricts this write to the current user.
+  const { error: profileError } = await supabase.from("profiles").upsert(
+    { id: data.user.id, display_name: getDisplayName(data.user) },
+    { onConflict: "id" },
+  );
+
+  if (profileError) {
+    console.error("XiAV could not complete profile setup after sign-in.", {
+      code: profileError.code,
+    });
+    redirect("/dashboard?issue=profile");
   }
 
   redirect("/dashboard");
@@ -97,13 +116,19 @@ export async function signUpAction(
     };
   }
 
-  if (data.session) {
-    if (data.user) {
-      await supabase.from("profiles").upsert(
-        { id: data.user.id, display_name: displayName || null },
-        { onConflict: "id" },
-      );
+  if (data.session && data.user) {
+    const { error: profileError } = await supabase.from("profiles").upsert(
+      { id: data.user.id, display_name: displayName || null },
+      { onConflict: "id" },
+    );
+
+    if (profileError) {
+      console.error("XiAV could not complete profile setup after sign-up.", {
+        code: profileError.code,
+      });
+      redirect("/dashboard?issue=profile");
     }
+
     redirect("/dashboard");
   }
 
