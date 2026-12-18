@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { createCustomerWithApproval, recordReceivedStockWithApproval, runBusinessCommand } from "@/app/dashboard/agent-actions";
 
 type SpeechAlternative = { transcript: string };
@@ -134,6 +134,18 @@ export function CommandCentre({ workspaces, products, productsComplete = true }:
   const [selectedProductId, setSelectedProductId] = useState("");
   const [recordingStock, setRecordingStock] = useState(false);
   const [speaking, setSpeaking] = useState(false);
+  const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
+
+  useEffect(() => {
+    return () => {
+      const activeRecognition = recognitionRef.current;
+      recognitionRef.current = null;
+      activeRecognition?.stop();
+      if (typeof window !== "undefined" && "speechSynthesis" in window) {
+        window.speechSynthesis.cancel();
+      }
+    };
+  }, []);
 
   async function confirmCustomerCreation() {
     if (!customerDraft || !selectedWorkspaceId || creatingCustomer) return;
@@ -219,6 +231,18 @@ export function CommandCentre({ workspaces, products, productsComplete = true }:
   function startListening() {
     if (typeof window === "undefined") return;
 
+    // The microphone control is a real toggle: pressing it again stops the
+    // active recognition session instead of trying to start a second one.
+    if (listening) {
+      if (recognitionRef.current) {
+        setNotice("Stopping voice capture…");
+        recognitionRef.current.stop();
+      } else {
+        setListening(false);
+      }
+      return;
+    }
+
     const speechWindow = window as SpeechWindow;
     const SpeechRecognitionApi =
       speechWindow.SpeechRecognition || speechWindow.webkitSpeechRecognition;
@@ -230,7 +254,12 @@ export function CommandCentre({ workspaces, products, productsComplete = true }:
       return;
     }
 
+    if ("speechSynthesis" in window) window.speechSynthesis.cancel();
+    setSpeaking(false);
+
     const recognition = new SpeechRecognitionApi();
+    recognitionRef.current?.stop();
+    recognitionRef.current = recognition;
     recognition.lang = "en-US";
     recognition.interimResults = true;
     recognition.continuous = false;
@@ -241,25 +270,43 @@ export function CommandCentre({ workspaces, products, productsComplete = true }:
         .trim();
 
       if (spokenText) setCommand(spokenText);
+
+      const latestResult = event.results[event.results.length - 1];
+      if (latestResult?.isFinal && spokenText) {
+        setNotice("Voice captured. Review the text, then run your request.");
+      }
     };
     recognition.onerror = (event) => {
+      if (recognitionRef.current !== recognition) return;
+      recognitionRef.current = null;
       setListening(false);
+
+      if (event.error === "aborted") return;
+
       const message =
         event.error === "not-allowed" || event.error === "service-not-allowed"
           ? "Microphone access is blocked. Allow microphone access for this site in your browser settings."
           : event.error === "no-speech"
             ? "I did not hear anything. Tap the microphone and try again."
-            : "Voice capture stopped. You can type your request instead.";
+            : event.error === "audio-capture"
+              ? "No working microphone was found. Check your device microphone and try again."
+              : event.error === "network"
+                ? "The browser's speech service could not connect. Check your internet connection or type your request."
+                : "Voice capture stopped. You can type your request instead.";
       setNotice(message);
     };
-    recognition.onend = () => setListening(false);
+    recognition.onend = () => {
+      if (recognitionRef.current !== recognition) return;
+      recognitionRef.current = null;
+      setListening(false);
+    };
 
     setNotice("Listening… Speak clearly.");
-    setListening(true);
-
     try {
       recognition.start();
+      setListening(true);
     } catch {
+      if (recognitionRef.current === recognition) recognitionRef.current = null;
       setListening(false);
       setNotice("The microphone could not start. Please try again.");
     }
@@ -411,7 +458,9 @@ export function CommandCentre({ workspaces, products, productsComplete = true }:
             type="button"
             onClick={startListening}
             aria-label={listening ? "Listening to your voice" : "Start voice input"}
+            aria-label={listening ? "Stop voice input" : "Start voice input"}
             aria-pressed={listening}
+            disabled={running}
           >
             <svg viewBox="0 0 24 24" aria-hidden="true">
               <rect x="9" y="2.5" width="6" height="12" rx="3" />
