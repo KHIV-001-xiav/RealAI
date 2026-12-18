@@ -141,6 +141,11 @@ export default async function DashboardPage({ searchParams }: DashboardProps) {
               We could not create that workspace. Try another business name.
             </div>
           )}
+          {params.issue === "profile" && (
+            <div className="inline-notice error-notice" role="alert">
+              Your account is confirmed, but XiAV could not finish saving your profile. Sign out and sign in again after the connection is restored.
+            </div>
+          )}
 
           <section className="section-heading">
             <div>
