@@ -457,7 +457,6 @@ export function CommandCentre({ workspaces, products, productsComplete = true }:
             className={listening ? "mic-button mic-button-active" : "mic-button"}
             type="button"
             onClick={startListening}
-            aria-label={listening ? "Listening to your voice" : "Start voice input"}
             aria-label={listening ? "Stop voice input" : "Start voice input"}
             aria-pressed={listening}
             disabled={running}
