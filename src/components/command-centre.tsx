@@ -134,6 +134,7 @@ export function CommandCentre({ workspaces, products }: { workspaces: WorkspaceC
   const [selectedProductId, setSelectedProductId] = useState("");
   const [recordingStock, setRecordingStock] = useState(false);
   const [speaking, setSpeaking] = useState(false);
+  const [voiceCommand, setVoiceCommand] = useState(false);
 
   async function confirmCustomerCreation() {
     if (!customerDraft || !selectedWorkspaceId || creatingCustomer) return;
@@ -147,8 +148,8 @@ export function CommandCentre({ workspaces, products }: { workspaces: WorkspaceC
         phone: customerDraft.phone,
         email: customerDraft.email,
       });
-      setReply(result.message);
-      setNotice(result.ok ? "Customer record saved." : "Customer was not saved.");
+      publishReply(result.message, voiceCommand);
+      setNotice(result.ok ? (voiceCommand ? "Customer record saved. Speaking the reply aloud." : "Customer record saved.") : "Customer was not saved.");
       if (result.ok) {
         setCustomerDraft(null);
         setCommand("");
@@ -176,8 +177,8 @@ export function CommandCentre({ workspaces, products }: { workspaces: WorkspaceC
         quantity: Number(stockDraft.quantity),
         note: stockDraft.note,
       });
-      setReply(result.message);
-      setNotice(result.ok ? "Stock receipt recorded." : "Stock receipt was not recorded.");
+      publishReply(result.message, voiceCommand);
+      setNotice(result.ok ? (voiceCommand ? "Stock receipt recorded. Speaking the reply aloud." : "Stock receipt recorded.") : "Stock receipt was not recorded.");
       if (result.ok) {
         setStockDraft(null);
         setCommand("");
@@ -189,20 +190,16 @@ export function CommandCentre({ workspaces, products }: { workspaces: WorkspaceC
     }
   }
 
-  function toggleReplySpeech() {
+  function speakReplyText(text: string): boolean {
     if (typeof window === "undefined" || !("speechSynthesis" in window)) {
       setNotice("Spoken replies are not supported in this browser. You can read the text reply instead.");
-      return;
+      return false;
     }
 
-    if (speaking) {
-      window.speechSynthesis.cancel();
-      setSpeaking(false);
-      return;
-    }
+    const message = text.trim();
+    if (!message) return false;
 
-    if (!reply.trim()) return;
-    const utterance = new SpeechSynthesisUtterance(reply);
+    const utterance = new SpeechSynthesisUtterance(message);
     utterance.lang = "en-UG";
     utterance.rate = 1;
     utterance.onend = () => setSpeaking(false);
@@ -214,6 +211,24 @@ export function CommandCentre({ workspaces, products }: { workspaces: WorkspaceC
     window.speechSynthesis.cancel();
     window.speechSynthesis.speak(utterance);
     setSpeaking(true);
+    return true;
+  }
+
+  function toggleReplySpeech() {
+    if (typeof window !== "undefined" && "speechSynthesis" in window && speaking) {
+      window.speechSynthesis.cancel();
+      setSpeaking(false);
+      return;
+    }
+
+    speakReplyText(reply);
+  }
+
+  function publishReply(message: string, shouldSpeak: boolean) {
+    setReply(message);
+    if (shouldSpeak && speakReplyText(message)) {
+      setNotice("Request completed. Speaking the reply aloud.");
+    }
   }
 
   function startListening() {
@@ -240,7 +255,10 @@ export function CommandCentre({ workspaces, products }: { workspaces: WorkspaceC
         .join(" ")
         .trim();
 
-      if (spokenText) setCommand(spokenText);
+      if (spokenText) {
+        setCommand(spokenText);
+        setVoiceCommand(true);
+      }
     };
     recognition.onerror = (event) => {
       setListening(false);
@@ -268,6 +286,7 @@ export function CommandCentre({ workspaces, products }: { workspaces: WorkspaceC
   async function reviewCommand(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!command.trim() || running) return;
+    const shouldSpeakReply = voiceCommand;
     if (typeof window !== "undefined" && "speechSynthesis" in window) {
       window.speechSynthesis.cancel();
     }
@@ -327,11 +346,16 @@ export function CommandCentre({ workspaces, products }: { workspaces: WorkspaceC
     setNotice("XiAV is checking your business workspace…");
     try {
       const result = await runBusinessCommand(command);
-      setReply(result.message);
-      setNotice(result.ok ? "Request completed." : "I couldn't complete that request.");
+      publishReply(result.message, shouldSpeakReply);
+      setNotice(result.ok
+        ? (shouldSpeakReply ? "Request completed. Speaking the reply aloud." : "Request completed.")
+        : "I couldn't complete that request.");
     } catch {
-      setNotice("Something went wrong while processing that request. Please try again.");
+      const failureMessage = "Something went wrong while processing that request. Please try again.";
+      publishReply(failureMessage, shouldSpeakReply);
+      setNotice(failureMessage);
     } finally {
+      setVoiceCommand(false);
       setRunning(false);
     }
   }
@@ -396,7 +420,10 @@ export function CommandCentre({ workspaces, products }: { workspaces: WorkspaceC
           <input
             id="xiav-command"
             value={command}
-            onChange={(event) => setCommand(event.target.value)}
+            onChange={(event) => {
+              setCommand(event.target.value);
+              setVoiceCommand(false);
+            }}
             placeholder="e.g. Check low stock, add customer Jane Doe, or receive stock 12 for Maize Flour…"
             maxLength={1000}
             disabled={running}
