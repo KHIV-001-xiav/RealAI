@@ -16,7 +16,7 @@ The clean development project was reconstructed from production's database catal
 - 48 policies across the public schema and `storage.objects`.
 - 38 application functions (28 private helpers and 10 public RPC functions).
 - 15 application triggers on public business tables.
-- Production table grants, function grants, and PostgreSQL default privileges reproduced.
+- Production table grants, function grants, and PostgreSQL default privileges reproduced. The live production project was later found to lack the authenticated profile INSERT/UPDATE grants needed by XiAV's profile upsert; the clean development baseline and the additive migration in PR #12 include the required grants.
 - No public views or custom enum types were present in the inspected application schemas.
 
 The snapshot is stored at `supabase/baselines/20261218_xiav_schema_baseline.sql`. It is intentionally outside `supabase/migrations`: it is a clean-project reference baseline, not a new production migration and must not be replayed against the existing production schema.
