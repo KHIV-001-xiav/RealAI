@@ -61,7 +61,10 @@ export async function signUpAction(
 
   const displayName = readText(formData, "name");
   const email = readText(formData, "email").toLowerCase();
-  const password = readText(formData, "password");
+  // Passwords must be preserved exactly as entered. Trimming or normalizing
+  // them here would make sign-up inconsistent with sign-in.
+  const passwordValue = formData.get("password");
+  const password = typeof passwordValue === "string" ? passwordValue : "";
 
   if (!email || !password) {
     return { ...emptyState, error: "Enter your email and create a password." };
