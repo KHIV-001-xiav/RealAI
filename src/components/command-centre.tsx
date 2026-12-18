@@ -296,7 +296,9 @@ export function CommandCentre({ workspaces, products }: { workspaces: WorkspaceC
       setStockDraft(null);
       const proposedStock = parseStockDraft(command);
       if (!proposedStock) {
-        setNotice("Try: receive stock 12 for Maize Flour.");
+        const message = "Try: receive stock 12 for Maize Flour.";
+        publishReply(message, shouldSpeakReply);
+        setNotice(message);
         return;
       }
       const query = proposedStock.productQuery.toLowerCase();
@@ -305,7 +307,9 @@ export function CommandCentre({ workspaces, products }: { workspaces: WorkspaceC
         product.sku.toLowerCase() === query
       );
       if (matches.length === 0) {
-        setNotice("I couldn't find an active product matching that name. Add the product first or check its name.");
+        const message = "I couldn't find an active product matching that name. Add the product first or check its name.";
+        publishReply(message, shouldSpeakReply);
+        setNotice(message);
         return;
       }
       setStockDraft({
@@ -316,8 +320,9 @@ export function CommandCentre({ workspaces, products }: { workspaces: WorkspaceC
       });
       setSelectedProductId(matches.length === 1 ? matches[0].id : "");
       setCustomerDraft(null);
-      setReply("");
-      setNotice("Review the product and quantity. XiAV will record stock only after you confirm.");
+      const message = "I found the product. Please review the quantity. I will record the stock only after you confirm.";
+      publishReply(message, shouldSpeakReply);
+      setNotice(shouldSpeakReply ? "Please review the stock details. Speaking the reply aloud." : "Review the product and quantity. XiAV will record stock only after you confirm.");
       return;
     }
 
@@ -325,17 +330,22 @@ export function CommandCentre({ workspaces, products }: { workspaces: WorkspaceC
     if (/^(?:please\s+)?(?:add|create|register)\s+(?:a\s+)?customer\b/i.test(command.trim())) {
       setStockDraft(null);
       if (!proposedCustomer) {
-        setNotice("Try: add customer Jane Doe, phone 07..., email jane@example.com.");
+        const message = "Try: add customer Jane Doe, phone 07..., email jane@example.com.";
+        publishReply(message, shouldSpeakReply);
+        setNotice(message);
         return;
       }
       if (workspaces.length === 0) {
-        setNotice("Create a business workspace before adding customers.");
+        const message = "Create a business workspace before adding customers.";
+        publishReply(message, shouldSpeakReply);
+        setNotice(message);
         return;
       }
       setCustomerDraft(proposedCustomer);
       setSelectedWorkspaceId(workspaces.length === 1 ? workspaces[0].id : "");
-      setReply("");
-      setNotice("Review the customer details and approve before XiAV saves anything.");
+      const message = "I have prepared the customer details. Please review them and approve before I save anything.";
+      publishReply(message, shouldSpeakReply);
+      setNotice(shouldSpeakReply ? "Please review the customer details. Speaking the reply aloud." : "Review the customer details and approve before XiAV saves anything.");
       return;
     }
 
