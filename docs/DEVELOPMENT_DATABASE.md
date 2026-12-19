@@ -14,7 +14,7 @@ The clean development project was reconstructed from production's database catal
 - 18 public business tables and 199 columns.
 - Row Level Security enabled on all 18 public business tables.
 - 48 policies across the public schema and `storage.objects`.
-- 38 application functions (28 private helpers and 10 public RPC functions).
+- 39 application functions (28 private helpers and 11 public RPC functions), including `create_product_with_opening_stock`.
 - 15 application triggers on public business tables.
 - Production table grants, function grants, and PostgreSQL default privileges reproduced. The live production project was later found to lack the authenticated profile INSERT/UPDATE grants needed by XiAV's profile upsert; the clean development baseline and the additive migration in PR #12 include the required grants.
 - No public views or custom enum types were present in the inspected application schemas.
@@ -30,8 +30,11 @@ The development project currently records these setup migrations in its Supabase
 - `xiav_schema_baseline`
 - `xiav_align_table_and_function_privileges`
 - `xiav_align_default_maintain_privilege`
+- `xiav_create_product_with_opening_stock`
+- `xiav_profile_write_permissions`
+- `xiav_workspace_customer_stock_permissions`
 
-The SQL baseline file is the consolidated schema-only snapshot for rebuilding a fresh development project. The three recorded setup steps above were applied directly to the development database; the snapshot is not a one-to-one representation of those individual history entries.
+The SQL baseline file is the consolidated schema-only snapshot for rebuilding a fresh development project. It includes the atomic product/opening-stock function and its execute grants, plus the authenticated profile/workspace/customer/stock write grants. The setup migrations were applied and recorded in development in a separate, explicit sequence; the snapshot is not a one-to-one representation of those individual history entries.
 
 ## Preview environment rules
 
@@ -51,6 +54,6 @@ The SQL baseline file is the consolidated schema-only snapshot for rebuilding a 
 
 ## Verification and remaining observations
 
-The structure comparison on 2026-12-18 confirmed matching table definitions, constraints, indexes, RLS flags, policies, function definitions and grants. The current Supabase security advisor reports one warning: leaked-password protection is disabled. The connected Supabase organization is on the Free plan; Supabase documents leaked-password protection as available on Pro plans and above. On Free, configure a suitable minimum password length and required character types under Authentication → Sign In / Providers → Email instead. Do not treat the Pro-only warning as a reason to upgrade without weighing the cost and product need.
+The initial structure comparison on 2026-12-18 confirmed matching table definitions, constraints, indexes, RLS flags, policies, function definitions and grants. The later additions in the development project are the six recorded setup migrations listed above, including the atomic product/opening-stock RPC and explicit direct-write grants. The current Supabase security advisor reports one warning: leaked-password protection is disabled. The connected Supabase organization is on the Free plan; Supabase documents leaked-password protection as available on Pro plans and above. On Free, configure a suitable minimum password length and required character types under Authentication → Sign In / Providers → Email instead. Do not treat the Pro-only warning as a reason to upgrade without weighing the cost and product need.
 
 The performance advisor reports six foreign keys without covering indexes and 32 indexes unused by the new empty development project's workload. Unused-index notices are expected before traffic exists; do not remove indexes based on an empty development database. The six foreign-key findings should be assessed separately and tested before changing production.
