@@ -138,35 +138,33 @@ function parseStockDraft(commandText: string): { quantity: number; productQuery:
 }
 
 function parseSpokenNumber(value: string): number {
-  const cleaned = value
-    .replace(/,/g, "")
-    .replace(/\\b(?:ugx|shillings?|shs)\\b/gi, "")
-    .trim();
-  return Number(cleaned);
+  const cleaned = value.replace(/,/g, "").replace(/\b(?:ugx|shillings?|shs)\b/gi, "").trim();
+  const numericValue = cleaned.match(/-?\d+(?:\.\d+)?/);
+  return numericValue ? Number(numericValue[0]) : Number.NaN;
 }
 
 function parseProductDraft(commandText: string): ProductDraft | null {
   const command = commandText.trim().replace(/[.!?]+$/, "");
-  const prefix = command.match(/^(?:please\\s+)?(?:add|create|register)\\s+(?:a\\s+)?product(?:\\s+(?:called|named))?\\s+|^(?:(?:i\\s+)?(?:want|need)\\s+you\\s+to\\s+)(?:add|create)\\s+(?:a\\s+)?product(?:\\s+(?:called|named))?\\s+/i);
+  const prefix = command.match(/^(?:please\s+)?(?:add|create|register)\s+(?:a\s+)?product(?:\s+(?:called|named))?\s+|^(?:(?:i\s+)?(?:want|need)\s+you\s+to\s+)(?:add|create)\s+(?:a\s+)?product(?:\s+(?:called|named))?\s+/i);
   if (!prefix) return null;
 
   const details = command.slice(prefix[0].length).trim();
-  const labelPattern = /\\b(sku|product\\s+code|category|unit|cost\\s+price|buying\\s+price|purchase\\s+price|selling\\s+price|sale\\s+price|price|reorder\\s+level|low[ -]stock\\s+(?:alert\\s+)?level)\\b/gi;
+  const labelPattern = /\b(sku|product\s+code|category|unit|cost\s+price|buying\s+price|purchase\s+price|selling\s+price|sale\s+price|price|reorder\s+level|low[ -]stock\s+(?:alert\s+)?level)\b/gi;
   const labels = Array.from(details.matchAll(labelPattern));
   const name = (labels.length ? details.slice(0, labels[0].index) : details)
-    .replace(/[,;\\s]+$/, "")
-    .replace(/\\s+with$/i, "")
+    .replace(/[,;\s]+$/, "")
+    .replace(/\s+with$/i, "")
     .trim();
   if (!name || name.length > 160) return null;
 
   const values: Record<string, string> = {};
   labels.forEach((match, index) => {
-    const label = match[0].toLowerCase().replace(/\\s+/g, " ");
+    const label = match[0].toLowerCase().replace(/\s+/g, " ");
     const start = (match.index ?? 0) + match[0].length;
     const end = index + 1 < labels.length ? (labels[index + 1].index ?? details.length) : details.length;
     const raw = details.slice(start, end)
-      .replace(/^[\\s:=,;]+|[\\s,;]+$/g, "")
-      .replace(/^(?:is|of|at)\\s+/i, "")
+      .replace(/^[\s:=,;]+|[\s,;]+$/g, "")
+      .replace(/^(?:is|of|at)\s+/i, "")
       .trim();
     values[label] = raw;
   });
@@ -187,7 +185,7 @@ function parseProductDraft(commandText: string): ProductDraft | null {
   const reorderLevel = reorderValue ? parseSpokenNumber(reorderValue) : 0;
   const draft: ProductDraft = {
     name,
-    sku: (spokenSku || `XIAV-${skuName}-${suffix}`).slice(0, 80),
+    sku: (spokenSku || "XIAV-" + skuName + "-" + suffix).slice(0, 80),
     category: values["category"] || "",
     unit: values["unit"] || "unit",
     costPrice: costPrice === null ? "" : String(costPrice),
@@ -403,7 +401,7 @@ export function CommandCentre({ workspaces, products }: { workspaces: WorkspaceC
     };
     recognition.onend = () => {
       setListening(false);
-      if (/^(?:(?:please\\s+)?(?:add|create|register)\\s+(?:a\\s+)?product\\b|(?:(?:i\\s+)?(?:want|need)\\s+you\\s+to\\s+)(?:add|create)\\s+(?:a\\s+)?product\\b)/i.test(capturedTranscript.trim())) {
+      if (/^(?:(?:please\s+)?(?:add|create|register)\s+(?:a\s+)?product\b|(?:(?:i\s+)?(?:want|need)\s+you\s+to\s+)(?:add|create)\s+(?:a\s+)?product\b)/i.test(capturedTranscript.trim())) {
         setNotice("I heard your product request. Preparing the product details for your approval…");
         void processCommand(capturedTranscript, true);
       }
@@ -432,7 +430,7 @@ export function CommandCentre({ workspaces, products }: { workspaces: WorkspaceC
       window.speechSynthesis.cancel();
     }
     setSpeaking(false);
-    if (/^(?:please\s+)?(?:receive|record)\s+stock\b/i.test(command.trim())) {
+    if (/^(?:please\s+)?(?:receive|record)\s+stock\b/i.test(normalizedCommand)) {
       setCustomerDraft(null);
       setStockDraft(null);
       const proposedStock = parseStockDraft(commandText);
@@ -468,7 +466,7 @@ export function CommandCentre({ workspaces, products }: { workspaces: WorkspaceC
     }
 
     const proposedCustomer = parseCustomerDraft(commandText);
-    if (/^(?:please\s+)?(?:add|create|register)\s+(?:a\s+)?customer\b/i.test(command.trim())) {
+    if (/^(?:please\s+)?(?:add|create|register)\s+(?:a\s+)?customer\b/i.test(normalizedCommand)) {
       setStockDraft(null);
       if (!proposedCustomer) {
         const message = "Try: add customer Jane Doe, phone 07..., email jane@example.com.";
@@ -490,7 +488,7 @@ export function CommandCentre({ workspaces, products }: { workspaces: WorkspaceC
       return;
     }
 
-    if (/^(?:(?:please\\s+)?(?:add|create|register)\\s+(?:a\\s+)?product\\b|(?:(?:i\\s+)?(?:want|need)\\s+you\\s+to\\s+)(?:add|create)\\s+(?:a\\s+)?product\\b)/i.test(normalizedCommand)) {
+    if (/^(?:(?:please\s+)?(?:add|create|register)\s+(?:a\s+)?product\b|(?:(?:i\s+)?(?:want|need)\s+you\s+to\s+)(?:add|create)\s+(?:a\s+)?product\b)/i.test(normalizedCommand)) {
       setCustomerDraft(null);
       setStockDraft(null);
       const draft = parseProductDraft(commandText);
@@ -578,8 +576,7 @@ export function CommandCentre({ workspaces, products }: { workspaces: WorkspaceC
         <div>
           <strong>XiAV can read live records and prepare approved actions</strong>
           <p>
-            Check inventory, customers and orders. You can approve customer creation
-            and stock receipts after reviewing the product, quantity and workspace.
+            Add products by voice, check inventory, customers and orders. XiAV reads back product details and waits for your approval before saving.
           </p>
         </div>
       </div>
@@ -589,7 +586,7 @@ export function CommandCentre({ workspaces, products }: { workspaces: WorkspaceC
           <p className="eyebrow">VOICE-FIRST CONTROL</p>
           <h2 id="voice-panel-title">Talk to XiAV</h2>
           <p className="muted">
-            Speak naturally or type a request. XiAV will check your authorised business records and report back.
+            Speak naturally to add products or check your business records. XiAV prepares product details and asks you to approve before saving.
           </p>
         </div>
 
