@@ -309,34 +309,44 @@ export type ProductCreationInput = {
   costPrice?: number | null;
   sellingPrice: number;
   reorderLevel?: number;
+  initialQuantity?: number;
 };
 
-/** Create a product after the owner/admin/manager explicitly submits the form. */
+/**
+ * Creates a product and its opening stock through one PostgreSQL transaction.
+ * Authentication, membership, role, field validation and RLS are enforced
+ * again inside the SECURITY INVOKER database function.
+ */
 export async function createProductWithApproval(
   input: ProductCreationInput,
 ): Promise<AgentReply> {
   if (!input || typeof input !== "object") {
     return { ok: false, message: "Product details are missing." };
   }
+
   const organizationId = typeof input.organizationId === "string" ? input.organizationId.trim() : "";
   const sku = typeof input.sku === "string" ? input.sku.trim() : "";
   const name = typeof input.name === "string" ? input.name.trim() : "";
   const category = typeof input.category === "string" ? input.category.trim() : "";
   const unit = typeof input.unit === "string" && input.unit.trim() ? input.unit.trim() : "unit";
   const sellingPrice = Number(input.sellingPrice);
-  const costPrice = input.costPrice == null || input.costPrice === ("" as unknown as number) ? null : Number(input.costPrice);
+  const costPrice = input.costPrice == null ? null : Number(input.costPrice);
   const reorderLevel = input.reorderLevel == null ? 0 : Number(input.reorderLevel);
+  const initialQuantity = input.initialQuantity == null ? 0 : Number(input.initialQuantity);
 
-  if (!organizationId || !name || name.length > 160 || !sku || sku.length > 80) {
+  if (!organizationId || !name || name.length > 180 || !sku || sku.length > 80) {
     return { ok: false, message: "Enter a business workspace, product name and SKU." };
   }
   if (category.length > 100 || unit.length > 24) {
     return { ok: false, message: "Category or unit is too long." };
   }
-  if (!Number.isFinite(sellingPrice) || sellingPrice < 0 ||
-      (costPrice !== null && (!Number.isFinite(costPrice) || costPrice < 0)) ||
-      !Number.isFinite(reorderLevel) || reorderLevel < 0) {
-    return { ok: false, message: "Prices and reorder level must be valid non-negative numbers." };
+  if (
+    !Number.isFinite(sellingPrice) || sellingPrice < 0 ||
+    (costPrice !== null && (!Number.isFinite(costPrice) || costPrice < 0)) ||
+    !Number.isFinite(reorderLevel) || reorderLevel < 0 ||
+    !Number.isFinite(initialQuantity) || initialQuantity < 0 || initialQuantity > 1_000_000_000
+  ) {
+    return { ok: false, message: "Prices, opening stock and reorder level must be valid non-negative numbers." };
   }
   if (!isSupabaseConfigured()) {
     return { ok: false, message: "XiAV is not connected to its business database." };
@@ -363,26 +373,39 @@ export async function createProductWithApproval(
     return { ok: false, message: "Only workspace owners, admins or managers can add products." };
   }
 
-  const { data, error } = await supabase
-    .from("products")
-    .insert({
-      organization_id: organizationId,
-      sku,
-      name,
-      category: category || null,
-      unit,
-      cost_price: costPrice,
-      selling_price: sellingPrice,
-      reorder_level: reorderLevel,
-      is_active: true,
-    })
-    .select("id,name,sku")
-    .single();
+  const { data, error } = await supabase.rpc("create_product_with_opening_stock", {
+    p_organization_id: organizationId,
+    p_sku: sku,
+    p_name: name,
+    p_category: category || null,
+    p_unit: unit,
+    p_cost_price: costPrice,
+    p_selling_price: sellingPrice,
+    p_reorder_level: reorderLevel,
+    p_initial_quantity: initialQuantity,
+  });
 
-  if (error || !data) {
-    return { ok: false, message: "XiAV could not save the product. Check that its SKU is not already in use." };
+  if (error || !data || typeof data !== "object") {
+    const message = error?.code === "23505"
+      ? "That SKU is already in use in this workspace. XiAV can generate a different one."
+      : error?.message?.toLowerCase().includes("permission")
+        ? "Your workspace role does not allow product creation."
+        : "XiAV could not save the product and opening stock. No partial product record was saved.";
+    return { ok: false, message };
   }
-  return { ok: true, message: `Product added: ${data.name} (SKU ${data.sku}).` };
+
+  const result = data as { name?: string; sku?: string; unit?: string; initial_quantity?: number };
+  if (!result.name || !result.sku) {
+    return { ok: false, message: "The database did not return a confirmed product record." };
+  }
+
+  const stockMessage = Number(result.initial_quantity ?? 0) > 0
+    ? ` Opening stock: ${Number(result.initial_quantity)} ${result.unit ?? unit}.`
+    : "";
+  return {
+    ok: true,
+    message: `Product added: ${result.name} (SKU ${result.sku}).${stockMessage}`,
+  };
 }
 
 
