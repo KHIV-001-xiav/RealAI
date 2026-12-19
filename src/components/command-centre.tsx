@@ -475,7 +475,7 @@ export function CommandCentre({ workspaces, products }: { workspaces: WorkspaceC
     };
     recognition.onend = () => {
       setListening(false);
-      if (/^(?:(?:please\s+)?(?:add|create|register)\s+(?:a\s+)?product\b|(?:(?:i\s+)?(?:want|need)\s+you\s+to\s+)(?:add|create)\s+(?:a\s+)?product\b)/i.test(capturedTranscript.trim())) {
+      if (isProductCreationCommand(capturedTranscript)) {
         setNotice("I heard your product request. Preparing the product details for your approval…");
         void processCommand(capturedTranscript, true);
       }
@@ -562,7 +562,7 @@ export function CommandCentre({ workspaces, products }: { workspaces: WorkspaceC
       return;
     }
 
-    if (/^(?:(?:please\s+)?(?:add|create|register)\s+(?:a\s+)?product\b|(?:(?:i\s+)?(?:want|need)\s+you\s+to\s+)(?:add|create)\s+(?:a\s+)?product\b)/i.test(normalizedCommand)) {
+    if (isProductCreationCommand(normalizedCommand)) {
       setCustomerDraft(null);
       setStockDraft(null);
       const draft = parseProductDraft(commandText);
