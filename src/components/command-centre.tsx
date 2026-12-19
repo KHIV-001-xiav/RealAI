@@ -1,7 +1,13 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import { createCustomerWithApproval, recordReceivedStockWithApproval, runBusinessCommand } from "@/app/dashboard/agent-actions";
+import { useRouter } from "next/navigation";
+import {
+  createCustomerWithApproval,
+  createProductWithApproval,
+  recordReceivedStockWithApproval,
+  runBusinessCommand,
+} from "@/app/dashboard/agent-actions";
 
 type SpeechAlternative = { transcript: string };
 type SpeechResult = { [index: number]: SpeechAlternative; isFinal: boolean };
@@ -80,6 +86,16 @@ type StockDraft = {
   note: string;
   matches: AgentProductChoice[];
 };
+type ProductDraft = {
+  name: string;
+  sku: string;
+  category: string;
+  unit: string;
+  costPrice: string;
+  sellingPrice: string;
+  reorderLevel: string;
+  generatedSku: boolean;
+};
 
 function parseCustomerDraft(commandText: string): CustomerDraft | null {
   const start = commandText.trim().match(/^(?:please\s+)?(?:add|create|register)\s+(?:a\s+)?customer\s+(.+)$/i);
@@ -121,13 +137,85 @@ function parseStockDraft(commandText: string): { quantity: number; productQuery:
   return { quantity, productQuery };
 }
 
+function parseSpokenNumber(value: string): number {
+  const cleaned = value
+    .replace(/,/g, "")
+    .replace(/\\b(?:ugx|shillings?|shs)\\b/gi, "")
+    .trim();
+  return Number(cleaned);
+}
+
+function parseProductDraft(commandText: string): ProductDraft | null {
+  const command = commandText.trim().replace(/[.!?]+$/, "");
+  const prefix = command.match(/^(?:please\\s+)?(?:add|create|register)\\s+(?:a\\s+)?product(?:\\s+(?:called|named))?\\s+|^(?:(?:i\\s+)?(?:want|need)\\s+you\\s+to\\s+)(?:add|create)\\s+(?:a\\s+)?product(?:\\s+(?:called|named))?\\s+/i);
+  if (!prefix) return null;
+
+  const details = command.slice(prefix[0].length).trim();
+  const labelPattern = /\\b(sku|product\\s+code|category|unit|cost\\s+price|buying\\s+price|purchase\\s+price|selling\\s+price|sale\\s+price|price|reorder\\s+level|low[ -]stock\\s+(?:alert\\s+)?level)\\b/gi;
+  const labels = Array.from(details.matchAll(labelPattern));
+  const name = (labels.length ? details.slice(0, labels[0].index) : details)
+    .replace(/[,;\\s]+$/, "")
+    .replace(/\\s+with$/i, "")
+    .trim();
+  if (!name || name.length > 160) return null;
+
+  const values: Record<string, string> = {};
+  labels.forEach((match, index) => {
+    const label = match[0].toLowerCase().replace(/\\s+/g, " ");
+    const start = (match.index ?? 0) + match[0].length;
+    const end = index + 1 < labels.length ? (labels[index + 1].index ?? details.length) : details.length;
+    const raw = details.slice(start, end)
+      .replace(/^[\\s:=,;]+|[\\s,;]+$/g, "")
+      .replace(/^(?:is|of|at)\\s+/i, "")
+      .trim();
+    values[label] = raw;
+  });
+
+  const spokenSku = values["sku"] || values["product code"] || "";
+  const generatedSku = !spokenSku;
+  const skuName = name.toUpperCase().replace(/[^A-Z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 28) || "PRODUCT";
+  const suffix = typeof globalThis.crypto !== "undefined" && "randomUUID" in globalThis.crypto
+    ? globalThis.crypto.randomUUID().slice(0, 8).toUpperCase()
+    : Math.random().toString(36).slice(2, 10).toUpperCase();
+
+  const costValue = values["cost price"] || values["buying price"] || values["purchase price"] || "";
+  const sellingValue = values["selling price"] || values["sale price"] || values["price"] || "";
+  const reorderValue = values["reorder level"] || values["low-stock level"] || values["low stock level"] || values["low-stock alert level"] || values["low stock alert level"] || "";
+
+  const costPrice = costValue ? parseSpokenNumber(costValue) : null;
+  const sellingPrice = sellingValue ? parseSpokenNumber(sellingValue) : 0;
+  const reorderLevel = reorderValue ? parseSpokenNumber(reorderValue) : 0;
+  const draft: ProductDraft = {
+    name,
+    sku: (spokenSku || `XIAV-${skuName}-${suffix}`).slice(0, 80),
+    category: values["category"] || "",
+    unit: values["unit"] || "unit",
+    costPrice: costPrice === null ? "" : String(costPrice),
+    sellingPrice: String(sellingPrice),
+    reorderLevel: String(reorderLevel),
+    generatedSku,
+  };
+
+  if (
+    draft.category.length > 100 ||
+    draft.unit.length > 24 ||
+    (costPrice !== null && (!Number.isFinite(costPrice) || costPrice < 0)) ||
+    !Number.isFinite(sellingPrice) || sellingPrice < 0 ||
+    !Number.isFinite(reorderLevel) || reorderLevel < 0
+  ) return null;
+
+  return draft;
+}
+
 export function CommandCentre({ workspaces, products }: { workspaces: WorkspaceChoice[]; products: AgentProductChoice[] }) {
+  const router = useRouter();
   const [command, setCommand] = useState("");
   const [listening, setListening] = useState(false);
   const [notice, setNotice] = useState("");
   const [reply, setReply] = useState("");
   const [running, setRunning] = useState(false);
   const [customerDraft, setCustomerDraft] = useState<CustomerDraft | null>(null);
+  const [productDraft, setProductDraft] = useState<ProductDraft | null>(null);
   const [selectedWorkspaceId, setSelectedWorkspaceId] = useState(workspaces.length === 1 ? workspaces[0].id : "");
   const [creatingCustomer, setCreatingCustomer] = useState(false);
   const [stockDraft, setStockDraft] = useState<StockDraft | null>(null);
@@ -135,6 +223,47 @@ export function CommandCentre({ workspaces, products }: { workspaces: WorkspaceC
   const [recordingStock, setRecordingStock] = useState(false);
   const [speaking, setSpeaking] = useState(false);
   const [voiceCommand, setVoiceCommand] = useState(false);
+
+  async function confirmProductCreation() {
+    if (!productDraft || !selectedWorkspaceId || creatingCustomer) return;
+    setCreatingCustomer(true);
+    setNotice("Saving the product you approved…");
+    try {
+      const result = await createProductWithApproval({
+        organizationId: selectedWorkspaceId,
+        sku: productDraft.sku,
+        name: productDraft.name,
+        category: productDraft.category,
+        unit: productDraft.unit,
+        costPrice: productDraft.costPrice === "" ? null : Number(productDraft.costPrice),
+        sellingPrice: Number(productDraft.sellingPrice),
+        reorderLevel: Number(productDraft.reorderLevel),
+      });
+      publishReply(result.message, voiceCommand);
+      setNotice(result.ok
+        ? (voiceCommand ? "Product created. Speaking the confirmation aloud." : "Product created successfully.")
+        : "Product was not saved.");
+      if (result.ok) {
+        setProductDraft(null);
+        setCommand("");
+        setVoiceCommand(false);
+        router.refresh();
+      }
+    } catch {
+      const message = "Something went wrong. XiAV could not confirm that the product was saved.";
+      publishReply(message, voiceCommand);
+      setNotice(message);
+    } finally {
+      setCreatingCustomer(false);
+    }
+  }
+
+  function cancelProductDraft() {
+    setProductDraft(null);
+    setCommand("");
+    setVoiceCommand(false);
+    setNotice("Product creation cancelled. Nothing was saved.");
+  }
 
   async function confirmCustomerCreation() {
     if (!customerDraft || !selectedWorkspaceId || creatingCustomer) return;
@@ -245,6 +374,7 @@ export function CommandCentre({ workspaces, products }: { workspaces: WorkspaceC
       return;
     }
 
+    let capturedTranscript = "";
     const recognition = new SpeechRecognitionApi();
     recognition.lang = "en-US";
     recognition.interimResults = true;
@@ -256,6 +386,7 @@ export function CommandCentre({ workspaces, products }: { workspaces: WorkspaceC
         .trim();
 
       if (spokenText) {
+        capturedTranscript = spokenText;
         setCommand(spokenText);
         setVoiceCommand(true);
       }
@@ -270,7 +401,13 @@ export function CommandCentre({ workspaces, products }: { workspaces: WorkspaceC
             : "Voice capture stopped. You can type your request instead.";
       setNotice(message);
     };
-    recognition.onend = () => setListening(false);
+    recognition.onend = () => {
+      setListening(false);
+      if (/^(?:(?:please\\s+)?(?:add|create|register)\\s+(?:a\\s+)?product\\b|(?:(?:i\\s+)?(?:want|need)\\s+you\\s+to\\s+)(?:add|create)\\s+(?:a\\s+)?product\\b)/i.test(capturedTranscript.trim())) {
+        setNotice("I heard your product request. Preparing the product details for your approval…");
+        void processCommand(capturedTranscript, true);
+      }
+    };
 
     setNotice("Listening… Speak clearly.");
     setListening(true);
@@ -285,8 +422,12 @@ export function CommandCentre({ workspaces, products }: { workspaces: WorkspaceC
 
   async function reviewCommand(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!command.trim() || running) return;
-    const shouldSpeakReply = voiceCommand;
+    await processCommand(command, voiceCommand);
+  }
+
+  async function processCommand(commandText: string, shouldSpeakReply: boolean) {
+    if (!commandText.trim() || running) return;
+    const normalizedCommand = commandText.trim();
     if (typeof window !== "undefined" && "speechSynthesis" in window) {
       window.speechSynthesis.cancel();
     }
@@ -294,7 +435,7 @@ export function CommandCentre({ workspaces, products }: { workspaces: WorkspaceC
     if (/^(?:please\s+)?(?:receive|record)\s+stock\b/i.test(command.trim())) {
       setCustomerDraft(null);
       setStockDraft(null);
-      const proposedStock = parseStockDraft(command);
+      const proposedStock = parseStockDraft(commandText);
       if (!proposedStock) {
         const message = "Try: receive stock 12 for Maize Flour.";
         publishReply(message, shouldSpeakReply);
@@ -326,7 +467,7 @@ export function CommandCentre({ workspaces, products }: { workspaces: WorkspaceC
       return;
     }
 
-    const proposedCustomer = parseCustomerDraft(command);
+    const proposedCustomer = parseCustomerDraft(commandText);
     if (/^(?:please\s+)?(?:add|create|register)\s+(?:a\s+)?customer\b/i.test(command.trim())) {
       setStockDraft(null);
       if (!proposedCustomer) {
@@ -349,13 +490,42 @@ export function CommandCentre({ workspaces, products }: { workspaces: WorkspaceC
       return;
     }
 
+    if (/^(?:(?:please\\s+)?(?:add|create|register)\\s+(?:a\\s+)?product\\b|(?:(?:i\\s+)?(?:want|need)\\s+you\\s+to\\s+)(?:add|create)\\s+(?:a\\s+)?product\\b)/i.test(normalizedCommand)) {
+      setCustomerDraft(null);
+      setStockDraft(null);
+      const draft = parseProductDraft(commandText);
+      if (!draft) {
+        const message = "I couldn't confidently identify the product details. Please say: add product maize flour, SKU MF-001, unit kg, selling price 4500, reorder level 12.";
+        publishReply(message, shouldSpeakReply);
+        setNotice(message);
+        return;
+      }
+      if (workspaces.length === 0) {
+        const message = "Create a business workspace before adding products.";
+        publishReply(message, shouldSpeakReply);
+        setNotice(message);
+        return;
+      }
+      setProductDraft(draft);
+      setSelectedWorkspaceId(workspaces.length === 1 ? workspaces[0].id : "");
+      const skuText = draft.generatedSku ? `I generated SKU ${draft.sku}.` : `SKU ${draft.sku}.`;
+      const priceText = draft.sellingPrice === "0"
+        ? "No selling price was provided, so I have set it to zero."
+        : `Selling price ${draft.sellingPrice} Ugandan shillings.`;
+      const message = `I prepared ${draft.name}. ${skuText} Unit: ${draft.unit}. ${priceText} Please review the details and confirm before I save it.`;
+      publishReply(message, shouldSpeakReply);
+      setNotice(shouldSpeakReply ? "Product details prepared. Please review and confirm below." : "Review the product details and confirm before saving.");
+      return;
+    }
+
     setRunning(true);
     setCustomerDraft(null);
+    setProductDraft(null);
     setStockDraft(null);
     setReply("");
     setNotice("XiAV is checking your business workspace…");
     try {
-      const result = await runBusinessCommand(command);
+      const result = await runBusinessCommand(commandText);
       publishReply(result.message, shouldSpeakReply);
       setNotice(result.ok
         ? (shouldSpeakReply ? "Request completed. Speaking the reply aloud." : "Request completed.")
@@ -434,7 +604,7 @@ export function CommandCentre({ workspaces, products }: { workspaces: WorkspaceC
               setCommand(event.target.value);
               setVoiceCommand(false);
             }}
-            placeholder="e.g. Check low stock, add customer Jane Doe, or receive stock 12 for Maize Flour…"
+            placeholder="e.g. Add product maize flour, SKU MF-001, unit kg, selling price 4500…"
             maxLength={1000}
             disabled={running}
           />
@@ -450,13 +620,46 @@ export function CommandCentre({ workspaces, products }: { workspaces: WorkspaceC
               <path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3.5M8.5 21.5h7" />
             </svg>
           </button>
-          <button className="button button-primary command-review-button" type="submit" disabled={!command.trim() || running}>
-            {running ? "Working…" : "Run request"}
+          <button className="button button-primary command-review-button" type="submit" disabled={!command.trim() || running || Boolean(productDraft)}>
+            {running ? "Working…" : productDraft ? "Review product below" : "Run request"}
           </button>
         </form>
         <p className="voice-status" aria-live="polite">
           {notice || (listening ? "Listening…" : "Tap the microphone to speak.")}
         </p>
+        {productDraft && (
+          <section className="customer-approval-panel" aria-label="Review new product">
+            <p className="eyebrow">INVENTORY AGENT · APPROVAL REQUIRED</p>
+            <h3>Review product details</h3>
+            <p className="customer-approval-copy">
+              I prepared this product from your spoken request. Nothing is saved until you confirm.
+            </p>
+            {workspaces.length > 1 && (
+              <label className="customer-approval-field">
+                <span>Business workspace</span>
+                <select value={selectedWorkspaceId} onChange={(event) => setSelectedWorkspaceId(event.target.value)}>
+                  <option value="">Choose a workspace</option>
+                  {workspaces.map((workspace) => <option key={workspace.id} value={workspace.id}>{workspace.name}</option>)}
+                </select>
+              </label>
+            )}
+            <div className="stock-product-match"><span>Product name</span><strong>{productDraft.name}</strong></div>
+            <div className="stock-product-match"><span>SKU / product code</span><strong>{productDraft.sku}{productDraft.generatedSku ? " · generated by XiAV" : ""}</strong></div>
+            <div className="stock-product-match"><span>Category · unit</span><strong>{productDraft.category || "Uncategorised"} · {productDraft.unit}</strong></div>
+            <div className="stock-product-match"><span>Cost price</span><strong>{productDraft.costPrice === "" ? "Not provided" : `UGX ${Number(productDraft.costPrice).toLocaleString("en-UG")}`}</strong></div>
+            <div className="stock-product-match"><span>Selling price</span><strong>UGX {Number(productDraft.sellingPrice).toLocaleString("en-UG")}</strong></div>
+            <div className="stock-product-match"><span>Low-stock alert level</span><strong>{productDraft.reorderLevel} {productDraft.unit}</strong></div>
+            {productDraft.sellingPrice === "0" && (
+              <p className="module-helper">No selling price was recognised. Confirm only if UGX 0 is intentional; otherwise cancel and say the selling price aloud.</p>
+            )}
+            <div className="customer-approval-actions">
+              <button type="button" className="button button-secondary" onClick={cancelProductDraft} disabled={creatingCustomer}>Cancel</button>
+              <button type="button" className="button button-primary" onClick={confirmProductCreation} disabled={creatingCustomer || !selectedWorkspaceId}>
+                {creatingCustomer ? "Saving…" : "Confirm & create product"}
+              </button>
+            </div>
+          </section>
+        )}
         {stockDraft && (
           <section className="customer-approval-panel stock-approval-panel" aria-label="Review stock receipt">
             <p className="eyebrow">INVENTORY AGENT · APPROVAL REQUIRED</p>
