@@ -241,11 +241,27 @@ function parseProductDraft(commandText: string): ProductDraft | null {
 
   const labelPattern = /\b(sku|product\s+code|category|unit|cost\s+price|buying\s+price|purchase\s+price|selling\s+price|sale\s+price|price|reorder\s+level|low[ -]stock\s+(?:alert\s+)?level|opening\s+stock|initial\s+stock|initial\s+quantity|quantity)\b/gi;
   const labels = Array.from(details.matchAll(labelPattern));
-  const name = (labels.length ? details.slice(0, labels[0].index) : details)
+  let name = (labels.length ? details.slice(0, labels[0].index) : details)
     .replace(/[,;\s]+$/, "")
     .replace(/\s+with$/i, "")
     .trim();
   if (!name || name.length > 160) return null;
+
+  // Infer the count unit from the product name before optional spoken
+  // metadata such as SKU, prices, category and reorder level.
+  if (!inferredUnit) {
+    const singleNameUnit = productUnitWords.exec(name);
+    if (singleNameUnit) {
+      inferredUnit = singularUnit(singleNameUnit[0]);
+      name = name.charAt(0).toUpperCase() + name.slice(1);
+    } else {
+      const nameWithUnit = name.match(new RegExp("^(.+?)\\s+(" + productUnitPattern + ")$", "i"));
+      if (nameWithUnit) {
+        inferredUnit = singularUnit(nameWithUnit[2]);
+        name = nameWithUnit[1].trim();
+      }
+    }
+  }
 
   const values: Record<string, string> = {};
   labels.forEach((match, index) => {
