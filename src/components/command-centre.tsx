@@ -94,6 +94,7 @@ type ProductDraft = {
   costPrice: string;
   sellingPrice: string;
   reorderLevel: string;
+  initialQuantity: string;
   generatedSku: boolean;
 };
 
@@ -137,19 +138,87 @@ function parseStockDraft(commandText: string): { quantity: number; productQuery:
   return { quantity, productQuery };
 }
 
+const spokenCounts: Record<string, number> = {
+  zero: 0, one: 1, a: 1, an: 1, two: 2, three: 3, four: 4, five: 5,
+  six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12,
+  thirteen: 13, fourteen: 14, fifteen: 15, sixteen: 16, seventeen: 17,
+  eighteen: 18, nineteen: 19, twenty: 20, thirty: 30, forty: 40,
+  fifty: 50, sixty: 60, seventy: 70, eighty: 80, ninety: 90, dozen: 12,
+};
+
 function parseSpokenNumber(value: string): number {
-  const cleaned = value.replace(/,/g, "").replace(/\b(?:ugx|shillings?|shs)\b/gi, "").trim();
+  const cleaned = value.replace(/,/g, "").replace(/\b(?:ugx|shillings?|shs)\b/gi, "").trim().toLowerCase();
   const numericValue = cleaned.match(/-?\d+(?:\.\d+)?/);
-  return numericValue ? Number(numericValue[0]) : Number.NaN;
+  if (numericValue) return Number(numericValue[0]);
+
+  const words = cleaned.split(/[\s-]+/).filter(Boolean);
+  if (words.length === 1 && words[0] in spokenCounts) return spokenCounts[words[0]];
+  if (words.length === 2 && words.every((word) => word in spokenCounts)) {
+    const [first, second] = words.map((word) => spokenCounts[word]);
+    if (first >= 20 && first % 10 === 0 && second < 10) return first + second;
+  }
+  return Number.NaN;
+}
+
+function isProductCreationCommand(commandText: string): boolean {
+  const command = commandText.trim();
+  const explicit = /^(?:please\s+)?(?:add|create|register)\s+(?:a\s+)?product\b|^(?:(?:i\s+)?(?:want|need)\s+you\s+to\s+)(?:add|create)\s+(?:a\s+)?product\b/i;
+  if (explicit.test(command)) return true;
+
+  const countFirst = /^(?:please\s+)?(?:add|create|register)\s+(?:\d+(?:\.\d+)?|one|a|an|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|dozen)\s+(.+)$/i;
+  const natural = command.match(countFirst);
+  if (!natural) return false;
+  const description = natural[1].trim();
+  return !/^(?:customer|customers|client|clients|order|orders|supplier|suppliers|stock|money|expense|expenses)\b/i.test(description);
+}
+
+function singularUnit(value: string): string {
+  const units: Record<string, string> = {
+    books: "book", boxes: "box", bags: "bag", bottles: "bottle", pieces: "piece",
+    packs: "pack", cartons: "carton", cases: "case", pairs: "pair", units: "unit",
+    items: "item", kilograms: "kg", kgs: "kg", litres: "litre", liters: "litre",
+  };
+  const key = value.toLowerCase();
+  return units[key] || (key.endsWith("s") ? key.slice(0, -1) : key);
 }
 
 function parseProductDraft(commandText: string): ProductDraft | null {
   const command = commandText.trim().replace(/[.!?]+$/, "");
-  const prefix = command.match(/^(?:please\s+)?(?:add|create|register)\s+(?:a\s+)?product(?:\s+(?:called|named))?\s+|^(?:(?:i\s+)?(?:want|need)\s+you\s+to\s+)(?:add|create)\s+(?:a\s+)?product(?:\s+(?:called|named))?\s+/i);
-  if (!prefix) return null;
+  const explicitPrefix = command.match(/^(?:please\s+)?(?:add|create|register)\s+(?:a\s+)?product(?:\s+(?:called|named))?\s+|^(?:(?:i\s+)?(?:want|need)\s+you\s+to\s+)(?:add|create)\s+(?:a\s+)?product(?:\s+(?:called|named))?\s+/i);
 
-  const details = command.slice(prefix[0].length).trim();
-  const labelPattern = /\b(sku|product\s+code|category|unit|cost\s+price|buying\s+price|purchase\s+price|selling\s+price|sale\s+price|price|reorder\s+level|low[ -]stock\s+(?:alert\s+)?level)\b/gi;
+  let details = "";
+  let initialQuantity = 0;
+  let inferredUnit = "";
+
+  if (explicitPrefix) {
+    details = command.slice(explicitPrefix[0].length).trim();
+  } else {
+    const naturalPrefix = command.match(/^(?:please\s+)?(?:add|create|register)\s+(\d+(?:\.\d+)?|one|a|an|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|dozen)\s+(.+)$/i);
+    if (!naturalPrefix) return null;
+
+    initialQuantity = parseSpokenNumber(naturalPrefix[1]);
+    details = naturalPrefix[2].trim().replace(/^(?:new|more)\s+/i, "");
+
+    const ofPattern = details.match(/^(books?|boxes|bags|bottles|pieces|packs|cartons|cases|pairs|units|items)\s+of\s+(.+)$/i);
+    if (ofPattern) {
+      inferredUnit = singularUnit(ofPattern[1]);
+      details = ofPattern[2].trim();
+    } else {
+      const singleNoun = details.match(/^(books?|boxes|bags|bottles|pieces|packs|cartons|cases|pairs|units|items)$/i);
+      if (singleNoun) {
+        inferredUnit = singularUnit(singleNoun[1]);
+        details = singleNoun[1].charAt(0).toUpperCase() + singleNoun[1].slice(1);
+      } else {
+        const trailingUnit = details.match(/^(.+?)\s+(books?|boxes|bags|bottles|pieces|packs|cartons|cases|pairs|units|items)$/i);
+        if (trailingUnit) {
+          inferredUnit = singularUnit(trailingUnit[2]);
+          details = trailingUnit[1].trim();
+        }
+      }
+    }
+  }
+
+  const labelPattern = /\b(sku|product\s+code|category|unit|cost\s+price|buying\s+price|purchase\s+price|selling\s+price|sale\s+price|price|reorder\s+level|low[ -]stock\s+(?:alert\s+)?level|opening\s+stock|initial\s+stock|initial\s+quantity|quantity)\b/gi;
   const labels = Array.from(details.matchAll(labelPattern));
   const name = (labels.length ? details.slice(0, labels[0].index) : details)
     .replace(/[,;\s]+$/, "")
@@ -160,9 +229,9 @@ function parseProductDraft(commandText: string): ProductDraft | null {
   const values: Record<string, string> = {};
   labels.forEach((match, index) => {
     const label = match[0].toLowerCase().replace(/\s+/g, " ");
-    const start = (match.index ?? 0) + match[0].length;
-    const end = index + 1 < labels.length ? (labels[index + 1].index ?? details.length) : details.length;
-    const raw = details.slice(start, end)
+    const valueStart = (match.index ?? 0) + match[0].length;
+    const valueEnd = index + 1 < labels.length ? (labels[index + 1].index ?? details.length) : details.length;
+    const raw = details.slice(valueStart, valueEnd)
       .replace(/^[\s:=,;]+|[\s,;]+$/g, "")
       .replace(/^(?:is|of|at)\s+/i, "")
       .trim();
@@ -179,18 +248,21 @@ function parseProductDraft(commandText: string): ProductDraft | null {
   const costValue = values["cost price"] || values["buying price"] || values["purchase price"] || "";
   const sellingValue = values["selling price"] || values["sale price"] || values["price"] || "";
   const reorderValue = values["reorder level"] || values["low-stock level"] || values["low stock level"] || values["low-stock alert level"] || values["low stock alert level"] || "";
+  const quantityValue = values["opening stock"] || values["initial stock"] || values["initial quantity"] || values["quantity"] || "";
 
   const costPrice = costValue ? parseSpokenNumber(costValue) : null;
   const sellingPrice = sellingValue ? parseSpokenNumber(sellingValue) : 0;
   const reorderLevel = reorderValue ? parseSpokenNumber(reorderValue) : 0;
+  const parsedInitialQuantity = quantityValue ? parseSpokenNumber(quantityValue) : initialQuantity;
   const draft: ProductDraft = {
     name,
     sku: (spokenSku || "XIAV-" + skuName + "-" + suffix).slice(0, 80),
     category: values["category"] || "",
-    unit: values["unit"] || "unit",
+    unit: values["unit"] || inferredUnit || "unit",
     costPrice: costPrice === null ? "" : String(costPrice),
     sellingPrice: String(sellingPrice),
     reorderLevel: String(reorderLevel),
+    initialQuantity: String(parsedInitialQuantity),
     generatedSku,
   };
 
@@ -199,7 +271,8 @@ function parseProductDraft(commandText: string): ProductDraft | null {
     draft.unit.length > 24 ||
     (costPrice !== null && (!Number.isFinite(costPrice) || costPrice < 0)) ||
     !Number.isFinite(sellingPrice) || sellingPrice < 0 ||
-    !Number.isFinite(reorderLevel) || reorderLevel < 0
+    !Number.isFinite(reorderLevel) || reorderLevel < 0 ||
+    !Number.isFinite(parsedInitialQuantity) || parsedInitialQuantity < 0 || parsedInitialQuantity > 1_000_000_000
   ) return null;
 
   return draft;
@@ -236,6 +309,7 @@ export function CommandCentre({ workspaces, products }: { workspaces: WorkspaceC
         costPrice: productDraft.costPrice === "" ? null : Number(productDraft.costPrice),
         sellingPrice: Number(productDraft.sellingPrice),
         reorderLevel: Number(productDraft.reorderLevel),
+        initialQuantity: Number(productDraft.initialQuantity),
       });
       publishReply(result.message, voiceCommand);
       setNotice(result.ok
@@ -510,7 +584,10 @@ export function CommandCentre({ workspaces, products }: { workspaces: WorkspaceC
       const priceText = draft.sellingPrice === "0"
         ? "No selling price was provided, so I have set it to zero."
         : `Selling price ${draft.sellingPrice} Ugandan shillings.`;
-      const message = `I prepared ${draft.name}. ${skuText} Unit: ${draft.unit}. ${priceText} Please review the details and confirm before I save it.`;
+      const stockText = Number(draft.initialQuantity) > 0
+        ? `Opening stock: ${draft.initialQuantity} ${draft.unit}.`
+        : "No opening stock was provided.";
+      const message = `I prepared ${draft.name}. ${skuText} Unit: ${draft.unit}. ${stockText} ${priceText} Please review the details and confirm before I save it.`;
       publishReply(message, shouldSpeakReply);
       setNotice(shouldSpeakReply ? "Product details prepared. Please review and confirm below." : "Review the product details and confirm before saving.");
       return;
@@ -645,7 +722,11 @@ export function CommandCentre({ workspaces, products }: { workspaces: WorkspaceC
             <div className="stock-product-match"><span>Category · unit</span><strong>{productDraft.category || "Uncategorised"} · {productDraft.unit}</strong></div>
             <div className="stock-product-match"><span>Cost price</span><strong>{productDraft.costPrice === "" ? "Not provided" : `UGX ${Number(productDraft.costPrice).toLocaleString("en-UG")}`}</strong></div>
             <div className="stock-product-match"><span>Selling price</span><strong>UGX {Number(productDraft.sellingPrice).toLocaleString("en-UG")}</strong></div>
+            <div className="stock-product-match"><span>Opening stock</span><strong>{Number(productDraft.initialQuantity).toLocaleString("en-UG")} {productDraft.unit}</strong></div>
             <div className="stock-product-match"><span>Low-stock alert level</span><strong>{productDraft.reorderLevel} {productDraft.unit}</strong></div>
+            {Number(productDraft.initialQuantity) > 0 && (
+              <p className="module-helper">XiAV will save the product and its opening stock together. The opening stock is not saved until you confirm.</p>
+            )}
             {productDraft.sellingPrice === "0" && (
               <p className="module-helper">No selling price was recognised. Confirm only if UGX 0 is intentional; otherwise cancel and say the selling price aloud.</p>
             )}
