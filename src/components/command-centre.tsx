@@ -147,7 +147,7 @@ const spokenCounts: Record<string, number> = {
 };
 const oneToNinePattern = "(?:one|two|three|four|five|six|seven|eight|nine)";
 const countPhrasePattern =
-  "(?:\\\\d+(?:\\\\.\\\\d+)?|zero|one|a|an|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|(?:twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety)(?:[ -]" +
+  "(?:\\d+(?:\\.\\d+)?|zero|one|a|an|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|(?:twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety)(?:[ -]" +
   oneToNinePattern +
   ")?|dozen)";
 
@@ -171,7 +171,7 @@ function isProductCreationCommand(commandText: string): boolean {
   if (explicit.test(command)) return true;
 
   const countFirst = new RegExp(
-    "^(?:please\\\\s+)?(?:add|create|register)\\\\s+" + countPhrasePattern + "\\\\s+(.+)$",
+    "^(?:please\\s+)?(?:add|create|register)\\s+" + countPhrasePattern + "\\s+(.+)$",
     "i",
   );
   const natural = command.match(countFirst);
@@ -211,7 +211,7 @@ function parseProductDraft(commandText: string): ProductDraft | null {
     details = command.slice(explicitPrefix[0].length).trim();
   } else {
     const naturalPrefix = command.match(
-      new RegExp("^(?:please\\\\s+)?(?:add|create|register)\\\\s+(" + countPhrasePattern + ")\\\\s+(.+)$", "i"),
+      new RegExp("^(?:please\\s+)?(?:add|create|register)\\s+(" + countPhrasePattern + ")\\s+(.+)$", "i"),
     );
     if (!naturalPrefix) return null;
 
@@ -220,7 +220,7 @@ function parseProductDraft(commandText: string): ProductDraft | null {
       .replace(/^(?:new|more)\s+/i, "")
       .replace(/\s+(?:to|into)\s+(?:my\s+)?(?:inventory|stock|shop|store)\.?$/i, "");
 
-    const ofPattern = details.match(new RegExp("^(" + productUnitPattern + ")\\\\s+of\\\\s+(.+)$", "i"));
+    const ofPattern = details.match(new RegExp("^(" + productUnitPattern + ")\\s+of\\s+(.+)$", "i"));
     if (ofPattern) {
       inferredUnit = singularUnit(ofPattern[1]);
       details = ofPattern[2].trim();
@@ -230,7 +230,7 @@ function parseProductDraft(commandText: string): ProductDraft | null {
         inferredUnit = singularUnit(singleNoun[1]);
         details = singleNoun[1].charAt(0).toUpperCase() + singleNoun[1].slice(1);
       } else {
-        const trailingUnit = details.match(new RegExp("^(.+?)\\\\s+(" + productUnitPattern + ")$", "i"));
+        const trailingUnit = details.match(new RegExp("^(.+?)\\s+(" + productUnitPattern + ")$", "i"));
         if (trailingUnit) {
           inferredUnit = singularUnit(trailingUnit[2]);
           details = trailingUnit[1].trim();
