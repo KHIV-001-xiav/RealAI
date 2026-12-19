@@ -78,6 +78,39 @@ export default async function DashboardPage({ searchParams }: DashboardProps) {
       .order("created_at", { ascending: true }),
   ]);
 
+  // Some earlier account sign-ups could authenticate successfully while the
+  // profile upsert was denied by missing table grants. Repair an absent profile
+  // on dashboard entry, using the authenticated user's own id and RLS policy.
+  let profileDisplayName = profileResult.data?.display_name ?? null;
+  let profileSetupFailed = Boolean(profileResult.error);
+
+  if (!profileResult.error && !profileResult.data) {
+    const { data: currentUserData, error: currentUserError } = await supabase.auth.getUser();
+    const currentUser = currentUserData.user;
+
+    if (currentUserError || !currentUser) {
+      profileSetupFailed = true;
+    } else {
+      const metadataName =
+        typeof currentUser.user_metadata?.display_name === "string"
+          ? currentUser.user_metadata.display_name.trim()
+          : null;
+      const { error: profileWriteError } = await supabase.from("profiles").upsert(
+        { id: userId, display_name: metadataName || null },
+        { onConflict: "id" },
+      );
+
+      if (profileWriteError) {
+        profileSetupFailed = true;
+        console.error("XiAV could not repair the signed-in user's profile.", {
+          code: profileWriteError.code,
+        });
+      } else {
+        profileDisplayName = metadataName;
+      }
+    }
+  }
+
   const memberships = (membershipResult.data ?? []) as Membership[];
   const organizationIds = memberships.map((item) => item.organization_id);
   let organizations: Organization[] = [];
@@ -114,7 +147,7 @@ export default async function DashboardPage({ searchParams }: DashboardProps) {
   );
 
   const displayName =
-    profileResult.data?.display_name ||
+    profileDisplayName ||
     (email.includes("@") ? email.split("@")[0] : email);
 
   return (
@@ -139,6 +172,11 @@ export default async function DashboardPage({ searchParams }: DashboardProps) {
           {params.issue === "workspace" && (
             <div className="inline-notice error-notice" role="alert">
               We could not create that workspace. Try another business name.
+            </div>
+          )}
+          {(params.issue === "profile" || profileSetupFailed) && (
+            <div className="inline-notice error-notice" role="alert">
+              Your account is active, but XiAV could not finish saving your profile. You can continue using the workspace; contact support if this message remains after refreshing.
             </div>
           )}
 

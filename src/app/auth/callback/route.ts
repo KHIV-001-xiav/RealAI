@@ -28,21 +28,30 @@ export async function GET(request: NextRequest) {
     return NextResponse.redirect(new URL("/login?error=confirmation", request.url));
   }
 
-  // Create the profile after the user has a verified session. The RLS policy
-  // on profiles restricts this upsert to the signed-in user's own row.
-  const { data: userData } = await supabase.auth.getUser();
+  // Create the profile only after the verified session is established.
+  // The database RLS policy restricts this upsert to the signed-in user's row.
+  const { data: userData, error: userError } = await supabase.auth.getUser();
   const user = userData.user;
 
-  if (user) {
-    const displayName =
-      typeof user.user_metadata?.display_name === "string"
-        ? user.user_metadata.display_name
-        : null;
+  if (userError || !user) {
+    return NextResponse.redirect(new URL("/login?error=confirmation", request.url));
+  }
 
-    await supabase.from("profiles").upsert(
-      { id: user.id, display_name: displayName },
-      { onConflict: "id" },
-    );
+  const displayName =
+    typeof user.user_metadata?.display_name === "string"
+      ? user.user_metadata.display_name.trim()
+      : null;
+
+  const { error: profileError } = await supabase.from("profiles").upsert(
+    { id: user.id, display_name: displayName || null },
+    { onConflict: "id" },
+  );
+
+  if (profileError) {
+    console.error("XiAV could not create the profile after email confirmation.", {
+      code: profileError.code,
+    });
+    return NextResponse.redirect(new URL("/dashboard?issue=profile", request.url));
   }
 
   return NextResponse.redirect(new URL(nextPath, request.url));
