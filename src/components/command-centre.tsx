@@ -145,6 +145,11 @@ const spokenCounts: Record<string, number> = {
   eighteen: 18, nineteen: 19, twenty: 20, thirty: 30, forty: 40,
   fifty: 50, sixty: 60, seventy: 70, eighty: 80, ninety: 90, dozen: 12,
 };
+const oneToNinePattern = "(?:one|two|three|four|five|six|seven|eight|nine)";
+const countPhrasePattern =
+  "(?:\\\\d+(?:\\\\.\\\\d+)?|zero|one|a|an|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|(?:twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety)(?:[ -]" +
+  oneToNinePattern +
+  ")?|dozen)";
 
 function parseSpokenNumber(value: string): number {
   const cleaned = value.replace(/,/g, "").replace(/\b(?:ugx|shillings?|shs)\b/gi, "").trim().toLowerCase();
@@ -165,21 +170,33 @@ function isProductCreationCommand(commandText: string): boolean {
   const explicit = /^(?:please\s+)?(?:add|create|register)\s+(?:a\s+)?product\b|^(?:(?:i\s+)?(?:want|need)\s+you\s+to\s+)(?:add|create)\s+(?:a\s+)?product\b/i;
   if (explicit.test(command)) return true;
 
-  const countFirst = /^(?:please\s+)?(?:add|create|register)\s+(?:\d+(?:\.\d+)?|one|a|an|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|dozen)\s+(.+)$/i;
+  const countFirst = new RegExp(
+    "^(?:please\\\\s+)?(?:add|create|register)\\\\s+" + countPhrasePattern + "\\\\s+(.+)$",
+    "i",
+  );
   const natural = command.match(countFirst);
   if (!natural) return false;
   const description = natural[1].trim();
   return !/^(?:customer|customers|client|clients|order|orders|supplier|suppliers|stock|money|expense|expenses)\b/i.test(description);
 }
 
+const productUnitPattern = "books?|boxes|bags?|bottles?|pieces?|packs?|cartons?|cases?|pairs?|units?|items?|phones?|shirts?|shoes?|tablets?|laptops?|computers?|chairs?|tables?|jars?|cans?|tins?|packets?|sachets?|rolls?|bundles?|kilograms?|kgs?|grams?|litres?|liters?|metres?|meters?";
+const productUnitWords = new RegExp("^(?:" + productUnitPattern + ")$", "i");
+
 function singularUnit(value: string): string {
   const units: Record<string, string> = {
     books: "book", boxes: "box", bags: "bag", bottles: "bottle", pieces: "piece",
     packs: "pack", cartons: "carton", cases: "case", pairs: "pair", units: "unit",
-    items: "item", kilograms: "kg", kgs: "kg", litres: "litre", liters: "litre",
+    items: "item", phones: "phone", shirts: "shirt", shoes: "shoe", tablets: "tablet",
+    laptops: "laptop", computers: "computer", chairs: "chair", tables: "table",
+    jars: "jar", cans: "can", tins: "tin", packets: "packet", sachets: "sachet",
+    rolls: "roll", bundles: "bundle", kilograms: "kg", kgs: "kg", grams: "gram",
+    litres: "litre", liters: "litre", metres: "metre", meters: "metre",
   };
   const key = value.toLowerCase();
-  return units[key] || (key.endsWith("s") ? key.slice(0, -1) : key);
+  if (units[key]) return units[key];
+  if (key.endsWith("ies")) return key.slice(0, -3) + "y";
+  return key.endsWith("s") ? key.slice(0, -1) : key;
 }
 
 function parseProductDraft(commandText: string): ProductDraft | null {
@@ -193,23 +210,27 @@ function parseProductDraft(commandText: string): ProductDraft | null {
   if (explicitPrefix) {
     details = command.slice(explicitPrefix[0].length).trim();
   } else {
-    const naturalPrefix = command.match(/^(?:please\s+)?(?:add|create|register)\s+(\d+(?:\.\d+)?|one|a|an|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|dozen)\s+(.+)$/i);
+    const naturalPrefix = command.match(
+      new RegExp("^(?:please\\\\s+)?(?:add|create|register)\\\\s+(" + countPhrasePattern + ")\\\\s+(.+)$", "i"),
+    );
     if (!naturalPrefix) return null;
 
     initialQuantity = parseSpokenNumber(naturalPrefix[1]);
-    details = naturalPrefix[2].trim().replace(/^(?:new|more)\s+/i, "");
+    details = naturalPrefix[2].trim()
+      .replace(/^(?:new|more)\s+/i, "")
+      .replace(/\s+(?:to|into)\s+(?:my\s+)?(?:inventory|stock|shop|store)\.?$/i, "");
 
-    const ofPattern = details.match(/^(books?|boxes|bags|bottles|pieces|packs|cartons|cases|pairs|units|items)\s+of\s+(.+)$/i);
+    const ofPattern = details.match(new RegExp("^(" + productUnitPattern + ")\\\\s+of\\\\s+(.+)$", "i"));
     if (ofPattern) {
       inferredUnit = singularUnit(ofPattern[1]);
       details = ofPattern[2].trim();
     } else {
-      const singleNoun = details.match(/^(books?|boxes|bags|bottles|pieces|packs|cartons|cases|pairs|units|items)$/i);
+      const singleNoun = productUnitWords.exec(details);
       if (singleNoun) {
         inferredUnit = singularUnit(singleNoun[1]);
         details = singleNoun[1].charAt(0).toUpperCase() + singleNoun[1].slice(1);
       } else {
-        const trailingUnit = details.match(/^(.+?)\s+(books?|boxes|bags|bottles|pieces|packs|cartons|cases|pairs|units|items)$/i);
+        const trailingUnit = details.match(new RegExp("^(.+?)\\\\s+(" + productUnitPattern + ")$", "i"));
         if (trailingUnit) {
           inferredUnit = singularUnit(trailingUnit[2]);
           details = trailingUnit[1].trim();
