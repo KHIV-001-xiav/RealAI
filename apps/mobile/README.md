@@ -1,0 +1,84 @@
+# XiAV Mobile (iOS + Android)
+
+This is the native phone client for XiAV, built with Expo SDK 58, React Native and TypeScript. It shares the existing Supabase Auth users and XiAV business records with the web application.
+
+## Phase 1 screens
+
+- Secure email/password sign-in and account creation.
+- Create and switch between private business workspaces.
+- Today: product, customer, order and low-stock overview.
+- Stock: product catalogue, reorder levels, opening balances and received-stock movements.
+- Orders: create and review draft orders using the existing `create_order` database function.
+- Customers: create and search customer contacts.
+- Settings: signed-in account, active workspace and sign-out.
+
+The app does not collect payments, reserve stock, confirm delivery, send external messages or execute autonomous AI actions. These remain deliberately disabled until their permission, approval and audit workflows are implemented.
+
+## Requirements
+
+- Node.js 20.19 or newer.
+- npm.
+- Expo CLI (invoked with `npx expo`).
+- An Android device/emulator or iOS simulator for local testing.
+- An Apple Developer account for App Store/TestFlight distribution; a Google Play Console developer account for Play Store distribution.
+
+## Configure Supabase
+
+1. Copy `.env.example` to `.env` in this folder.
+2. Set `EXPO_PUBLIC_SUPABASE_URL` to the XiAV development project URL.
+3. Replace the placeholder `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY` with the project's publishable key from Supabase Dashboard → Project Settings → API Keys.
+4. Never use a Supabase secret key or legacy service-role key in this file. Anything prefixed with `EXPO_PUBLIC_` is bundled into the mobile app.
+5. In Supabase Dashboard → Authentication → URL Configuration → Additional Redirect URLs, allow `xiav://auth/callback` for email confirmation.
+6. Confirm email confirmation is enabled and the email template's confirmation link preserves the redirect URL.
+
+## Run the phone app
+
+From this directory:
+
+```bash
+npm install
+npx expo install --fix
+npm run typecheck
+npx expo start
+```
+
+Scan the QR code with Expo Go for an early UI check, or create a development build for a closer-to-production native test. Use `npm run android` or `npm run ios` only when the relevant native toolchain is installed.
+
+## Build installable packages
+
+Install and sign in to EAS CLI:
+
+```bash
+npm install --global eas-cli
+eas login
+eas build:configure
+```
+
+Internal Android APK:
+
+```bash
+eas build --platform android --profile preview
+```
+
+Production builds:
+
+```bash
+eas build --platform all --profile production
+```
+
+The iOS bundle identifier and Android package name are currently `com.xiav.app`. Confirm that this identifier is available and matches the final publisher/account before production builds.
+
+## Before public store submission
+
+- Test registration, email confirmation, sign-in, sign-out and session restoration on physical iOS and Android devices.
+- Add secure in-app account deletion, including server-side identity deletion and a documented retention policy for business records and audit obligations.
+- Complete privacy policy, support contact, data-safety/privacy labels, screenshots, age rating and store listing.
+- Review permissions and remove any that are not needed.
+- Exercise workspace isolation with two separate accounts and verify that one business cannot read or modify another business's records.
+- Check app icons and splash screens at final device resolutions.
+- Provision the Apple and Google developer accounts and their signing credentials.
+- Social sign-in providers are not enabled in this first build. If Google or another third-party sign-in is added later, review the current Apple review rules and add the required Apple sign-in option where applicable.
+
+## Current boundary
+
+The native client source has been added to the `mobile/phase-1-native-client` branch of the existing XiAV repository. It still needs dependency installation, type-check/build verification and device testing before it should be treated as a release candidate.
