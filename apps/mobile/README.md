@@ -34,6 +34,12 @@ The app does not collect payments, reserve stock, confirm delivery, send externa
 5. In Supabase Dashboard → Authentication → URL Configuration → Additional Redirect URLs, allow `xiav://auth/callback` for email confirmation.
 6. Confirm email confirmation is enabled and the email template's confirmation link preserves the redirect URL.
 
+## AI reasoning service
+
+The mobile voice assistant has built-in quick business commands and can also send broader questions to XiAV's server-side reasoning endpoint. To enable that connection, set `EXPO_PUBLIC_XIAV_API_URL` to an HTTPS XiAV API origin that the phone can reach without an interactive browser SSO login. The phone sends its current Supabase access token over HTTPS; the server validates it and checks membership in the selected workspace. Never put an AI Gateway key in the mobile app.
+
+The expanded AI assistant is read-only. Its tools can inspect the active business workspace's product, stock, order, customer-name and summary records. Product creation, customer creation, stock receipts, order creation, external messages and payments are not exposed as AI tools; use the separate review-and-confirm workflows for supported changes. If the API origin is not configured, built-in mobile commands continue to work and broader questions explain that the AI connection is unavailable.
+
 ## Run the phone app
 
 From this directory:
