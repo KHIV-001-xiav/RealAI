@@ -125,7 +125,7 @@ export default function App() {
   },[session?.user.id,refreshWorkspaces]);
 
   const refreshData=useCallback(async()=>{
-    if(!workspace?.id)return;setLoading(true);
+    if(!workspace?.id)return;setLoading(true);setProducts([]);setCustomers([]);setOrders([]);setStock({});
     try{
       const id=workspace.id;
       const [p,c,o]=await Promise.all([
@@ -165,7 +165,7 @@ export default function App() {
   const addProduct=async()=>{
     if(!workspace||!session?.user.id)return;
     const price=Number(pPrice),cost=pCost.trim()===""?null:Number(pCost),reorder=Number(pReorder||0),opening=Number(pOpening||0),name=pName.trim(),sku=pSku.trim();
-    if(!name||!sku||!Number.isFinite(price)||price<0||(cost!==null&&(!Number.isFinite(cost)||cost<0))||!Number.isFinite(reorder)||reorder<0||!Number.isFinite(opening)||opening<0){setNotice("Check the product name, SKU, price, reorder level and opening stock.");return;}
+    if(!name||!sku||!Number.isFinite(price)||price<0||(cost!==null&&(!Number.isFinite(cost)||cost<0))||!Number.isFinite(reorder)||reorder<0||!Number.isFinite(opening)||opening<0||Math.round(opening*1000)!==opening*1000){setNotice("Check the product name, SKU, price, reorder level and opening stock.");return;}
     if(!canManage(workspace.role)){setNotice("Only owners, administrators and managers can add products.");return;}
     setBusy(true);try{
       const {data:product,error}=await supabase.from("products").insert({organization_id:workspace.id,name,sku,category:pCategory.trim()||null,unit:pUnit.trim()||"unit",cost_price:cost,selling_price:price,reorder_level:reorder,is_active:true}).select("id,name").single();
@@ -176,7 +176,7 @@ export default function App() {
     }catch{setNotice("Could not save product. Check whether the SKU is already in use.");}finally{setBusy(false);}
   };
   const addCustomer=async()=>{
-    if(!workspace)return;const name=cName.trim();if(name.length<2||cPhone.length>40||cEmail.length>254||(cEmail.trim()&&!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(cEmail.trim()))){setNotice("Enter a valid customer name and check contact details.");return;}
+    if(!workspace)return;const name=cName.trim();if(name.length<2||cPhone.length>40||cEmail.length>254||(cEmail.trim()&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cEmail.trim()))){setNotice("Enter a valid customer name and check contact details.");return;}
     if(!canWrite(workspace.role)){setNotice("Your role cannot create customers.");return;}
     setBusy(true);try{
       const {error}=await supabase.from("customers").insert({organization_id:workspace.id,name,business_name:cBusiness.trim()||null,phone:cPhone.trim()||null,email:cEmail.trim().toLowerCase()||null,is_active:true});
