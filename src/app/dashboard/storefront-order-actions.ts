@@ -32,6 +32,29 @@ export async function manageStorefrontOrderRequest(
     return { ok: false, message: "Your session has expired. Sign in again." };
   }
 
+  const { data: request, error: requestError } = await supabase
+    .from("storefront_order_requests")
+    .select("organization_id")
+    .eq("id", requestId)
+    .maybeSingle();
+
+  if (requestError || !request) {
+    return { ok: false, message: "That customer request could not be found in your active workspaces." };
+  }
+
+  const { data: workspace, error: workspaceError } = await supabase
+    .from("organizations")
+    .select("is_archived")
+    .eq("id", request.organization_id)
+    .maybeSingle();
+
+  if (workspaceError || !workspace) {
+    return { ok: false, message: "The business workspace for this request could not be verified." };
+  }
+  if (workspace.is_archived) {
+    return { ok: false, message: "This request belongs to an archived business workspace and cannot be processed." };
+  }
+
   const { data, error } = await supabase.rpc("manage_storefront_order_request", {
     p_request_id: requestId,
     p_action: action,
