@@ -1,4 +1,4 @@
-import { createClient as createSupabaseClient } from "@supabase/supabase-js";
+import { createClient as createSupabaseClient, type SupabaseClient } from "@supabase/supabase-js";
 import { NextResponse, type NextRequest } from "next/server";
 import { createClient as createCookieClient } from "@/lib/supabase/server";
 import { getSupabasePublicConfig, isSupabaseConfigured } from "@/lib/supabase/env";
@@ -37,11 +37,20 @@ export async function POST(request: NextRequest) {
     }
   }
 
+  const contentLength = Number(request.headers.get("content-length") ?? "0");
+  if (Number.isFinite(contentLength) && contentLength > 16_384) {
+    return jsonError("This request is too large. Keep it under 2,000 characters.", 413);
+  }
+
   let body: AgentRequestBody;
   try {
-    body = (await request.json()) as AgentRequestBody;
+    const rawBody = await request.text();
+    if (rawBody.length > 16_384) {
+      return jsonError("This request is too large. Keep it under 2,000 characters.", 413);
+    }
+    body = JSON.parse(rawBody) as AgentRequestBody;
   } catch {
-    return jsonError("Send your request as JSON.", 400);
+    return jsonError("Send your request as valid JSON.", 400);
   }
 
   const message = typeof body.message === "string" ? body.message.trim() : "";
@@ -54,7 +63,7 @@ export async function POST(request: NextRequest) {
     return jsonError("Choose a valid business workspace before asking XiAV.", 400);
   }
 
-  let supabase;
+  let supabase: SupabaseClient | null = null;
   let userId: string | null = null;
 
   try {
