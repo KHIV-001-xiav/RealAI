@@ -57,7 +57,9 @@ The customer and stock receipt operations are allowed only to workspace owners, 
 
 The connected Supabase project already has baseline tables for profiles, organisations, memberships, customers, products, orders, inventory movements, order items and audit events. Row Level Security is enabled on those tables. This work does not recreate or overwrite that schema.
 
-**Still in development:** public customer checkout, customer accounts and order tracking; general-purpose AI reasoning/provider integration, purchase orders and supplier workflows, order fulfilment and stock reservation, customer messaging, MoMo/bank reconciliation, payments and finance automation. The current command routing is deterministic; no AI provider key is connected yet.
+**AI reasoning foundation:** the web command centre now has a server-side Vercel AI Gateway agent with workspace-scoped, read-only tools for business overview, inventory, product lookup, sales summaries and customer-name lookup. The model cannot write business records or send messages. The mobile app can use the same endpoint when an externally reachable XiAV API origin is configured. This is an initial reasoning layer, not yet autonomous business workers.
+
+**Still in development:** public customer checkout, customer accounts and order tracking; autonomous or approval-queued agent actions; purchase orders and supplier workflows, order fulfilment and stock reservation, customer messaging, MoMo/bank reconciliation, payments and finance automation. No live Gateway call or paid model usage has been performed as part of this code change.
 
 ## Demand-driven XiAV Trade Network
 
