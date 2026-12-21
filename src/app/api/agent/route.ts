@@ -144,9 +144,14 @@ export async function POST(request: NextRequest) {
     const errorName = error instanceof Error ? error.name : "UnknownError";
     // Do not log prompts, business records, access tokens, or provider headers.
     console.error("[XiAV agent request failed]", errorName);
-    return jsonError(
-      "XiAV could not reach its AI reasoning service. Check the AI Gateway setup and try again.",
-      503,
-    );
+
+    // Vercel AI Gateway requires an enabled billing method before this team can
+    // use its free credits. Keep the guidance actionable rather than exposing
+    // provider response bodies or request metadata to the browser.
+    const gatewayBillingMessage = errorName === "GatewayInternalServerError"
+      ? "XiAV's AI Gateway is not ready for model requests. In Vercel, add a payment card under AI Gateway to unlock the available free credits, then try again. No business records were changed."
+      : "XiAV could not reach its AI reasoning service. Check the AI Gateway setup and try again.";
+
+    return jsonError(gatewayBillingMessage, 503);
   }
 }
