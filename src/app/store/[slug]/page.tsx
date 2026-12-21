@@ -59,14 +59,6 @@ export default async function PublicStorePage({
   if (storefrontError || !storefront) notFound();
   const store = storefront as StorefrontRow;
 
-  const { data: organization, error: organizationError } = await supabase
-    .from("organizations")
-    .select("is_archived")
-    .eq("id", store.organization_id)
-    .maybeSingle();
-
-  if (organizationError || !organization || organization.is_archived) notFound();
-
   const { data: productRows, error: productError } = await supabase
     .from("products")
     .select("id,organization_id,name,category,unit,selling_price")
