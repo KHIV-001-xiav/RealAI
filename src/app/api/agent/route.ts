@@ -145,13 +145,13 @@ export async function POST(request: NextRequest) {
     // Do not log prompts, business records, access tokens, or provider headers.
     console.error("[XiAV agent request failed]", errorName);
 
-    // Vercel AI Gateway requires an enabled billing method before this team can
-    // use its free credits. Keep the guidance actionable rather than exposing
-    // provider response bodies or request metadata to the browser.
-    const gatewayBillingMessage = errorName === "GatewayInternalServerError"
-      ? "XiAV's AI Gateway is not ready for model requests. In Vercel, add a payment card under AI Gateway to unlock the available free credits, then try again. No business records were changed."
-      : "XiAV could not reach its AI reasoning service. Check the AI Gateway setup and try again.";
+    const provider = process.env.XIAV_AI_PROVIDER?.trim().toLowerCase() || "gateway";
+    const providerMessage = provider === "groq" && errorName === "GroqApiKeyNotConfigured"
+      ? "XiAV is prepared to use Groq, but its server-side GROQ_API_KEY has not been added in Vercel yet. Add the key under Project Settings → Environment Variables, then redeploy. Never put the key in this chat or in mobile code."
+      : provider === "gateway" && errorName === "GatewayInternalServerError"
+        ? "XiAV's Vercel AI Gateway needs a valid payment method before it can use the free AI Gateway credits. No business records were changed."
+        : "XiAV could not reach its AI reasoning service. Check the selected provider configuration and try again.";
 
-    return jsonError(gatewayBillingMessage, 503);
+    return jsonError(providerMessage, 503);
   }
 }
