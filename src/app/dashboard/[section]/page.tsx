@@ -66,7 +66,8 @@ export default async function DashboardModulePage({
     const { data } = await supabase
       .from("organizations")
       .select("id,name,slug,default_currency")
-      .in("id", organizationIds);
+      .in("id", organizationIds)
+      .eq("is_archived", false);
     const roleById = new Map(memberships.map((entry) => [entry.organization_id, entry.role]));
     workspaces = (data ?? []).map((row) => ({
       ...row,
@@ -74,34 +75,36 @@ export default async function DashboardModulePage({
     }));
   }
 
+  const activeOrganizationIds = workspaces.map((workspace) => workspace.id);
+
   const [customerResult, productResult, orderResult, movementResult] = await Promise.all([
-    organizationIds.length > 0
-      ? supabase.from("customers").select("id,organization_id,name,business_name,phone,email,is_active,created_at").in("organization_id", organizationIds).order("created_at", { ascending: false }).limit(500)
+    activeOrganizationIds.length > 0
+      ? supabase.from("customers").select("id,organization_id,name,business_name,phone,email,is_active,created_at").in("organization_id", activeOrganizationIds).order("created_at", { ascending: false }).limit(500)
       : Promise.resolve({ data: [], error: null }),
-    organizationIds.length > 0
-      ? supabase.from("products").select("id,organization_id,name,sku,category,unit,cost_price,selling_price,reorder_level,is_active").in("organization_id", organizationIds).eq("is_active", true).order("name", { ascending: true }).limit(500)
+    activeOrganizationIds.length > 0
+      ? supabase.from("products").select("id,organization_id,name,sku,category,unit,cost_price,selling_price,reorder_level,is_active").in("organization_id", activeOrganizationIds).eq("is_active", true).order("name", { ascending: true }).limit(500)
       : Promise.resolve({ data: [], error: null }),
-    organizationIds.length > 0
-      ? supabase.from("orders").select("id,organization_id,order_number,customer_id,status,payment_status,total_amount,currency,created_at").in("organization_id", organizationIds).order("created_at", { ascending: false }).limit(500)
+    activeOrganizationIds.length > 0
+      ? supabase.from("orders").select("id,organization_id,order_number,customer_id,status,payment_status,total_amount,currency,created_at").in("organization_id", activeOrganizationIds).order("created_at", { ascending: false }).limit(500)
       : Promise.resolve({ data: [], error: null }),
-    organizationIds.length > 0
-      ? supabase.from("stock_movements").select("product_id,quantity_delta").in("organization_id", organizationIds)
+    activeOrganizationIds.length > 0
+      ? supabase.from("stock_movements").select("product_id,quantity_delta").in("organization_id", activeOrganizationIds)
       : Promise.resolve({ data: [], error: null }),
   ]);
 
-  const { data: storefrontRows } = section === "storefront" && organizationIds.length > 0
+  const { data: storefrontRows } = section === "storefront" && activeOrganizationIds.length > 0
     ? await supabase
         .from("storefront_settings")
         .select("organization_id,store_slug,store_name,description,whatsapp_phone,currency,is_published")
-        .in("organization_id", organizationIds)
+        .in("organization_id", activeOrganizationIds)
     : { data: [] };
   const storefrontSettings = (storefrontRows ?? []) as StorefrontSetting[];
   const { data: storefrontRequestRows, error: storefrontRequestError } =
-    section === "orders" && organizationIds.length > 0
+    section === "orders" && activeOrganizationIds.length > 0
       ? await supabase
           .from("storefront_order_requests")
           .select("id,organization_id,request_number,customer_name,customer_phone,customer_note,items,estimated_total,currency,status,order_id,created_at")
-          .in("organization_id", organizationIds)
+          .in("organization_id", activeOrganizationIds)
           .order("created_at", { ascending: false })
           .limit(200)
       : { data: [], error: null };
@@ -115,7 +118,7 @@ export default async function DashboardModulePage({
     ? await supabase
         .from("order_items")
         .select("order_id,product_name_snapshot,quantity,unit_price")
-        .in("organization_id", organizationIds)
+        .in("organization_id", activeOrganizationIds)
         .in("order_id", orderIds)
         .order("created_at", { ascending: true })
     : { data: [] };
