@@ -16,7 +16,7 @@ The app does not collect payments, reserve stock, confirm delivery, send externa
 
 ## Requirements
 
-- Node.js 20.19 or newer.
+- Node.js 22.13 or newer.
 - npm.
 - Expo CLI (invoked with `npx expo`).
 - An Android device/emulator or iOS simulator for local testing.

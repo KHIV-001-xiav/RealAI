@@ -39,7 +39,7 @@ function AuthScreen() {
     } catch { setMessage("XiAV could not sign in. Check your connection and try again."); } finally {setBusy(false);}
   };
   return <SafeAreaView style={s.auth}>
-    <StatusBar barStyle="light-content" backgroundColor={palette.background}/>
+    <StatusBar barStyle="light-content"/>
     <ScrollView contentContainerStyle={s.authScroll} keyboardShouldPersistTaps="handled">
       <View style={s.authHero}><BrandLogo width={220}/><Badge tone="green">YOUR BUSINESS, CONNECTED</Badge>
         <Text style={s.authHeadline}>Clarity for today.{"\n"}A stronger business tomorrow.</Text>
@@ -128,15 +128,22 @@ export default function App() {
     if(!workspace?.id)return;setLoading(true);
     try{
       const id=workspace.id;
-      const [p,c,o,m]=await Promise.all([
+      const [p,c,o]=await Promise.all([
         supabase.from("products").select("id,name,sku,category,unit,selling_price,reorder_level").eq("organization_id",id).eq("is_active",true).order("name").limit(500),
         supabase.from("customers").select("id,name,business_name,phone,email").eq("organization_id",id).eq("is_active",true).order("name").limit(500),
-        supabase.from("orders").select("id,order_number,customer_id,status,payment_status,total_amount,currency,created_at").eq("organization_id",id).order("created_at",{ascending:false}).limit(200),
-        supabase.from("stock_movements").select("product_id,quantity_delta").eq("organization_id",id).limit(5000)
+        supabase.from("orders").select("id,order_number,customer_id,status,payment_status,total_amount,currency,created_at").eq("organization_id",id).order("created_at",{ascending:false}).limit(200)
       ]);
-      const failure=[p,c,o,m].find(x=>x.error);if(failure?.error)throw failure.error;
+      const failure=[p,c,o].find(x=>x.error);if(failure?.error)throw failure.error;
+      const movements:{product_id:string;quantity_delta:number}[]=[];
+      for(let offset=0;;offset+=1000){
+        const page=await supabase.from("stock_movements").select("id,created_at,product_id,quantity_delta").eq("organization_id",id).order("created_at",{ascending:true}).order("id",{ascending:true}).range(offset,offset+999);
+        if(page.error)throw page.error;
+        const rows=page.data??[];
+        movements.push(...rows.map(row=>({product_id:row.product_id,quantity_delta:Number(row.quantity_delta)})));
+        if(rows.length<1000)break;
+      }
       setProducts((p.data??[]) as Product[]);setCustomers((c.data??[]) as Customer[]);setOrders((o.data??[]) as Order[]);
-      const quantities:Record<string,number>={};for(const row of m.data??[])quantities[row.product_id]=(quantities[row.product_id]??0)+Number(row.quantity_delta);
+      const quantities:Record<string,number>={};for(const row of movements)quantities[row.product_id]=(quantities[row.product_id]??0)+Number(row.quantity_delta);
       setStock(quantities);
     }catch{setNotice("XiAV could not refresh this business's records. Your data has not been changed.");}
     finally{setLoading(false);}
@@ -169,7 +176,7 @@ export default function App() {
     }catch{setNotice("Could not save product. Check whether the SKU is already in use.");}finally{setBusy(false);}
   };
   const addCustomer=async()=>{
-    if(!workspace)return;const name=cName.trim();if(name.length<2||cPhone.length>40||cEmail.length>254){setNotice("Enter a valid customer name and check contact details.");return;}
+    if(!workspace)return;const name=cName.trim();if(name.length<2||cPhone.length>40||cEmail.length>254||(cEmail.trim()&&!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(cEmail.trim()))){setNotice("Enter a valid customer name and check contact details.");return;}
     if(!canWrite(workspace.role)){setNotice("Your role cannot create customers.");return;}
     setBusy(true);try{
       const {error}=await supabase.from("customers").insert({organization_id:workspace.id,name,business_name:cBusiness.trim()||null,phone:cPhone.trim()||null,email:cEmail.trim().toLowerCase()||null,is_active:true});
@@ -179,7 +186,7 @@ export default function App() {
   const openReceipt=(product:Product)=>{setReceiptProduct(product);setReceiptQty("");setReceiptNote("");setReceiptModal(true);};
   const receiveStock=async()=>{
     if(!workspace||!session?.user.id||!receiptProduct)return;const qty=Number(receiptQty);
-    if(!Number.isFinite(qty)||qty<=0){setNotice("Enter a positive quantity that has already arrived.");return;}
+    if(!Number.isFinite(qty)||qty<=0||Math.round(qty*1000)!==qty*1000){setNotice("Enter a positive quantity that has already arrived.");return;}
     if(!canWrite(workspace.role)){setNotice("Your role cannot record stock.");return;}
     setBusy(true);try{
       const {error}=await supabase.from("stock_movements").insert({organization_id:workspace.id,product_id:receiptProduct.id,movement_type:"purchase",quantity_delta:qty,note:receiptNote.trim()||"Received stock recorded by an authorised user.",recorded_by:session.user.id});
@@ -188,8 +195,9 @@ export default function App() {
   };
   const createOrder=async()=>{
     if(!workspace)return;
-    const lines=products.map(p=>({product_id:p.id,quantity:Number(orderQty[p.id]||0)})).filter(x=>x.quantity>0);
-    if(!lines.length||lines.some(x=>!Number.isFinite(x.quantity)||x.quantity<=0||x.quantity>1000000000||Math.round(x.quantity*1000)!==x.quantity*1000)){setNotice("Choose at least one product and enter valid quantities (up to 3 decimal places).");return;}
+    const entered=products.filter(p=>(orderQty[p.id]??"").trim().length>0).map(p=>({product_id:p.id,quantity:Number(orderQty[p.id])}));
+    const lines=entered.filter(x=>x.quantity>0);
+    if(!entered.length||entered.some(x=>!Number.isFinite(x.quantity)||x.quantity<=0||x.quantity>1000000000||Math.round(x.quantity*1000)!==x.quantity*1000)){setNotice("Choose at least one product and enter valid quantities (up to 3 decimal places).");return;}
     if(!canWrite(workspace.role)){setNotice("Your role cannot create orders.");return;}
     setBusy(true);try{
       const {data,error}=await supabase.rpc("create_order",{p_organization_id:workspace.id,p_request_key:uid(),p_customer_id:orderCustomer,p_lines:lines,p_notes:orderNote.trim()||null});
@@ -258,7 +266,7 @@ export default function App() {
     : tab==="today"?today():tab==="stock"?stockPage():tab==="orders"?ordersPage():tab==="customers"?customersPage():settingsPage();
 
   return <SafeAreaView style={s.app}>
-    <StatusBar barStyle="light-content" backgroundColor={palette.background}/>
+    <StatusBar barStyle="light-content"/>
     <View style={s.header}>
       <View style={s.brand}><BrandMark size={37}/><View><Text style={s.brandName}>XiAV</Text><Text style={s.brandTag}>BUSINESS, IN MOTION</Text></View></View>
       <Pressable style={s.workspaceButton} onPress={()=>setSwitcher(true)}><View style={s.dot}/><View style={{maxWidth:135}}><Text style={s.kicker}>WORKSPACE</Text><Text style={s.workspaceText} numberOfLines={1}>{workspace?.name??(workspaceLoading?"Loading…":"Choose business")}</Text></View><Text style={s.chevron}>⌄</Text></Pressable>

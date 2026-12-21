@@ -1,7 +1,6 @@
 import React from "react";
 import {
   ActivityIndicator,
-  Image,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -10,7 +9,10 @@ import {
   View,
   type KeyboardTypeOptions,
   type TextInputProps,
+  type StyleProp,
+  type ViewStyle,
 } from "react-native";
+import { Image } from "expo-image";
 
 export const palette = {
   background: "#071426",
@@ -33,7 +35,8 @@ export function BrandMark({ size = 42 }: { size?: number }) {
   return (
     <Image
       source={require("../../assets/xiav-app-icon.webp")}
-      style={{ width: size, height: size, resizeMode: "contain" }}
+      style={{ width: size, height: size }}
+      contentFit="contain"
       accessibilityLabel="XiAV"
     />
   );
@@ -43,13 +46,14 @@ export function BrandLogo({ width = 216 }: { width?: number }) {
   return (
     <Image
       source={require("../../assets/xiav-primary-logo.webp")}
-      style={{ width, height: width * 0.54, resizeMode: "contain" }}
+      style={{ width, height: width * 0.54 }}
+      contentFit="contain"
       accessibilityLabel="XiAV — Intelligence, Innovation, Impact"
     />
   );
 }
 
-export function Panel({ children, style }: { children: React.ReactNode; style?: object }) {
+export function Panel({ children, style }: { children: React.ReactNode; style?: StyleProp<ViewStyle> }) {
   return <View style={[styles.panel, style]}>{children}</View>;
 }
 
