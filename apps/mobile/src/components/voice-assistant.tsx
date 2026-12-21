@@ -60,6 +60,7 @@ export function VoiceAssistant({
   onPrepareStock,
 }: Props) {
   const [command, setCommand] = useState("");
+  const [pendingVoiceCommand, setPendingVoiceCommand] = useState("");
   const [reply, setReply] = useState("");
   const [notice, setNotice] = useState("Tap the microphone and speak. You can review the words before running the request.");
   const [listening, setListening] = useState(false);
@@ -83,8 +84,19 @@ export function VoiceAssistant({
         setNotice((current) => current === "Listening… speak clearly." ? "I heard you. Review the words, then run the request." : current);
       });
       resultSub = ExpoSpeechRecognitionModule.addListener("result", (event) => {
-        const transcript = event.results.map((item) => item.transcript ?? "").join(" ").trim();
-        if (transcript) setCommand(transcript.slice(0, 1000));
+        const results = Array.from(event.results ?? []);
+        const transcript = results.map((item) => item.transcript ?? "").join(" ").trim();
+        if (!transcript) return;
+
+        const finalTranscript = transcript.slice(0, 1000);
+        setCommand(finalTranscript);
+
+        // Process only a final transcript. Writes still stop at the existing
+        // review form; speech recognition never saves business data itself.
+        if (results.some((item) => item.isFinal)) {
+          setNotice("I heard you. Preparing your request automatically…");
+          setPendingVoiceCommand(finalTranscript);
+        }
       });
       errorSub = ExpoSpeechRecognitionModule.addListener("error", (event) => {
         setListening(false);
@@ -134,6 +146,7 @@ export function VoiceAssistant({
         return;
       }
       setCommand("");
+      setPendingVoiceCommand("");
       setReply("");
       setStockMatches([]);
       ExpoSpeechRecognitionModule.start({
@@ -152,9 +165,10 @@ export function VoiceAssistant({
     }
   };
 
-  const runCommand = async () => {
-    const text = command.trim();
+  const runCommand = async (commandOverride?: string) => {
+    const text = (commandOverride ?? command).trim();
     if (!text || running) return;
+    setCommand(text);
     setRunning(true);
     setReply("");
     setStockMatches([]);
@@ -297,6 +311,12 @@ export function VoiceAssistant({
     }
   };
 
+  useEffect(() => {
+    if (!pendingVoiceCommand) return;
+    void runCommand(pendingVoiceCommand);
+    setPendingVoiceCommand("");
+  }, [pendingVoiceCommand]);
+
   const speakReply = () => {
     if (!reply.trim()) return;
     if (speaking) {
@@ -337,7 +357,10 @@ export function VoiceAssistant({
           accessibilityRole="button"
           accessibilityLabel={listening ? "Stop listening" : "Start voice input"}
           accessibilityState={{ selected: listening }}
-          onPress={() => void startListening()}
+          onPress={() => {
+          setPendingVoiceCommand("");
+          void startListening();
+        }}
           style={({ pressed }) => [
             styles.micButton,
             listening && styles.micButtonActive,
@@ -348,7 +371,7 @@ export function VoiceAssistant({
         </Pressable>
         <View style={{ flex: 1, gap: 4 }}>
           <Text style={styles.voiceTitle}>{listening ? "I'm listening…" : "Press the microphone to speak"}</Text>
-          <Text style={styles.voiceHint}>{listening ? "Speak clearly, then pause." : "You can also type a request below."}</Text>
+          <Text style={styles.voiceHint}>{listening ? "Speak clearly, then pause." : "Your final speech is processed automatically. You can also type a request."}</Text>
         </View>
       </View>
 
