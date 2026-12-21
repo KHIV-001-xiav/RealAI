@@ -2,6 +2,7 @@
 
 import { createClient } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
+import type { SupabaseClient } from "@supabase/supabase-js";
 
 export type AgentReply = { ok: boolean; message: string };
 
@@ -11,6 +12,19 @@ function formatAmount(value: number): string {
     currency: "UGX",
     maximumFractionDigits: 0,
   }).format(value);
+}
+
+async function isActiveWorkspace(
+  supabase: SupabaseClient,
+  organizationId: string,
+): Promise<boolean> {
+  const { data, error } = await supabase
+    .from("organizations")
+    .select("is_archived")
+    .eq("id", organizationId)
+    .maybeSingle();
+
+  return !error && data?.is_archived === false;
 }
 
 /**
@@ -187,6 +201,9 @@ export async function createCustomerWithApproval(
   if (membershipError || !membership) {
     return { ok: false, message: "You don't have access to that business workspace." };
   }
+  if (!(await isActiveWorkspace(supabase, organizationId))) {
+    return { ok: false, message: "This workspace is archived. Choose an active business workspace." };
+  }
 
   const permittedRoles = ["owner", "admin", "manager", "staff"];
   if (!permittedRoles.includes(membership.role)) {
@@ -271,6 +288,9 @@ export async function recordReceivedStockWithApproval(
 
   if (membershipError || !membership) {
     return { ok: false, message: "You don't have access to the workspace that owns this product." };
+  }
+  if (!(await isActiveWorkspace(supabase, product.organization_id))) {
+    return { ok: false, message: "This product belongs to an archived workspace. Choose a product in an active workspace." };
   }
 
   const permittedRoles = ["owner", "admin", "manager", "staff"];
@@ -358,6 +378,9 @@ export async function createProductWithApproval(
 
   if (membershipError || !membership) {
     return { ok: false, message: "You don't have access to that business workspace." };
+  }
+  if (!(await isActiveWorkspace(supabase, organizationId))) {
+    return { ok: false, message: "This workspace is archived. Choose an active business workspace." };
   }
   if (!["owner", "admin", "manager"].includes(membership.role)) {
     return { ok: false, message: "Only workspace owners, admins or managers can add products." };
@@ -460,6 +483,9 @@ export async function createOrderWithApproval(
 
   if (membershipError || !membership) {
     return { ok: false, message: "You don't have access to that business workspace." };
+  }
+  if (!(await isActiveWorkspace(supabase, organizationId))) {
+    return { ok: false, message: "This workspace is archived. Choose an active business workspace." };
   }
   if (!["owner", "admin", "manager", "staff"].includes(membership.role)) {
     return { ok: false, message: "Your workspace role does not allow order creation." };
