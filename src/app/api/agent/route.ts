@@ -111,7 +111,7 @@ export async function POST(request: NextRequest) {
 
     const { data: organization, error: organizationError } = await supabase
       .from("organizations")
-      .select("id,name,default_currency")
+      .select("id,name,slug,default_currency")
       .eq("id", workspaceId)
       .maybeSingle();
 
