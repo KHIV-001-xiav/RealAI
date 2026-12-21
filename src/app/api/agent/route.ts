@@ -124,6 +124,7 @@ export async function POST(request: NextRequest) {
       workspace: {
         id: organization.id,
         name: organization.name,
+        slug: organization.slug,
         currency: organization.default_currency || "UGX",
       },
       prompt: message,
