@@ -36,7 +36,9 @@ The app does not collect payments, reserve stock, confirm delivery, send externa
 
 ## AI reasoning service
 
-The mobile voice assistant has built-in quick business commands and can also send broader questions to XiAV's server-side reasoning endpoint. To enable that connection, set `EXPO_PUBLIC_XIAV_API_URL` to an HTTPS XiAV API origin that the phone can reach without an interactive browser SSO login. The phone sends its current Supabase access token over HTTPS; the server validates it and checks membership in the selected workspace. Never put an AI Gateway key in the mobile app.
+The mobile voice assistant has built-in quick business commands and can also send broader questions to XiAV's server-side reasoning endpoint. EAS `preview` and `production` builds are configured in `eas.json` to use the production Supabase project and the public XiAV API origin `https://realai-khaki.vercel.app`. The local `development` profile continues to use the development Supabase values in `.env`; set `EXPO_PUBLIC_XIAV_API_URL` only when you have a development API origin that is reachable from the phone without interactive browser SSO. The phone sends its current Supabase access token over HTTPS; the server validates it and checks membership in the selected workspace. Never put an AI Gateway key in the mobile app.
+
+All `EXPO_PUBLIC_*` values are bundled into the app. The Supabase publishable key is intended for public clients; never use a Supabase secret/service-role key or an AI Gateway key in the phone app.
 
 The expanded AI assistant is read-only. Its tools can inspect the active business workspace's product, stock, order, customer-name and summary records. Product creation, customer creation, stock receipts, order creation, external messages and payments are not exposed as AI tools; use the separate review-and-confirm workflows for supported changes. If the API origin is not configured, built-in mobile commands continue to work and broader questions explain that the AI connection is unavailable.
 
