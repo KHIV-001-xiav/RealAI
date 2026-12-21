@@ -154,15 +154,22 @@ export function Badge({
   children: React.ReactNode;
   tone?: "blue" | "green" | "amber" | "red" | "neutral";
 }) {
-  const badgeStyle = {
-    blue: [styles.badge_blue, styles.badgeText_blue],
-    green: [styles.badge_green, styles.badgeText_green],
-    amber: [styles.badge_amber, styles.badgeText_amber],
-    red: [styles.badge_red, styles.badgeText_red],
-    neutral: [styles.badge_neutral, styles.badgeText_neutral],
+  const badgeBackground = {
+    blue: styles.badge_blue,
+    green: styles.badge_green,
+    amber: styles.badge_amber,
+    red: styles.badge_red,
+    neutral: styles.badge_neutral,
+  }[tone];
+  const badgeForeground = {
+    blue: styles.badgeText_blue,
+    green: styles.badgeText_green,
+    amber: styles.badgeText_amber,
+    red: styles.badgeText_red,
+    neutral: styles.badgeText_neutral,
   }[tone];
 
-  return <View style={[styles.badge, badgeStyle[0]]}><Text style={[styles.badgeText, badgeStyle[1]]}>{children}</Text></View>;
+  return <View style={[styles.badge, badgeBackground]}><Text style={[styles.badgeText, badgeForeground]}>{children}</Text></View>;
 }
 
 export function StatCard({

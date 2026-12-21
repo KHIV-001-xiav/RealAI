@@ -98,7 +98,7 @@ export default function App() {
     return ()=>listener.subscription.unsubscribe();
   },[]);
   useEffect(()=>{
-    const handle=async(url:string|null)=>{if(!url)return;try{const code=new URL(url).searchParams.get("code");if(code){const {error}=await supabase.auth.exchangeCodeForSession(code);if(error)setNotice("Email confirmation could not be completed. Please open the confirmation link again.");}}catch{/* unrelated app links */}};
+    const handle=async(url:string|null|undefined)=>{if(!url)return;try{const code=new URL(url).searchParams.get("code");if(code){const {error}=await supabase.auth.exchangeCodeForSession(code);if(error)setNotice("Email confirmation could not be completed. Please open the confirmation link again.");}}catch{/* unrelated app links */}};
     Linking.getInitialURL().then(handle).catch(()=>undefined);
     const sub=Linking.addEventListener("url",({url})=>{void handle(url);});
     return ()=>sub.remove();
