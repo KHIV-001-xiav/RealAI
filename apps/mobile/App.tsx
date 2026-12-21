@@ -243,6 +243,8 @@ export default function App() {
     <View style={s.intro}><Text style={s.eyebrow}>BUSINESS COMMAND CENTRE</Text><Text style={s.pageTitle}>Good morning.</Text><Text style={s.muted}>Here is what is happening in {workspace?.name??"your business"}.</Text></View>
     <VoiceAssistant
       workspace={workspace!}
+      accessToken={session.access_token}
+      apiBaseUrl={process.env.EXPO_PUBLIC_XIAV_API_URL}
       products={products}
       customers={customers}
       orders={orders}
