@@ -1,7 +1,8 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import { createCustomerWithApproval, recordReceivedStockWithApproval } from "@/app/dashboard/agent-actions";
+import { createCustomerWithApproval, createProductWithApproval, recordReceivedStockWithApproval } from "@/app/dashboard/agent-actions";
+import { isProductCreationCommand, parseProductDraft, type SpokenProductDraft } from "../../apps/mobile/src/lib/spoken-product-parser";
 
 type SpeechAlternative = { transcript: string };
 type SpeechResult = { [index: number]: SpeechAlternative; isFinal: boolean };
@@ -128,8 +129,10 @@ export function CommandCentre({ workspaces, products }: { workspaces: WorkspaceC
   const [reply, setReply] = useState("");
   const [running, setRunning] = useState(false);
   const [customerDraft, setCustomerDraft] = useState<CustomerDraft | null>(null);
+  const [productDraft, setProductDraft] = useState<SpokenProductDraft | null>(null);
   const [selectedWorkspaceId, setSelectedWorkspaceId] = useState(workspaces.length === 1 ? workspaces[0].id : "");
   const [creatingCustomer, setCreatingCustomer] = useState(false);
+  const [creatingProduct, setCreatingProduct] = useState(false);
   const [stockDraft, setStockDraft] = useState<StockDraft | null>(null);
   const [selectedProductId, setSelectedProductId] = useState("");
   const [recordingStock, setRecordingStock] = useState(false);
@@ -157,6 +160,35 @@ export function CommandCentre({ workspaces, products }: { workspaces: WorkspaceC
       setNotice("Something went wrong. XiAV could not confirm that the customer was saved.");
     } finally {
       setCreatingCustomer(false);
+    }
+  }
+
+  async function confirmProductCreation() {
+    if (!productDraft || !selectedWorkspaceId || creatingProduct) return;
+    setCreatingProduct(true);
+    setNotice("Saving the product and opening stock after your approval…");
+    try {
+      const result = await createProductWithApproval({
+        organizationId: selectedWorkspaceId,
+        name: productDraft.name,
+        sku: productDraft.sku,
+        category: productDraft.category,
+        unit: productDraft.unit,
+        costPrice: productDraft.costPrice ? Number(productDraft.costPrice) : null,
+        sellingPrice: Number(productDraft.sellingPrice),
+        reorderLevel: Number(productDraft.reorderLevel),
+        initialQuantity: Number(productDraft.initialQuantity),
+      });
+      setReply(result.message);
+      setNotice(result.ok ? "Product and opening stock saved." : "Product was not saved.");
+      if (result.ok) {
+        setProductDraft(null);
+        setCommand("");
+      }
+    } catch {
+      setNotice("Something went wrong. XiAV could not confirm that the product was saved.");
+    } finally {
+      setCreatingProduct(false);
     }
   }
 
@@ -272,8 +304,33 @@ export function CommandCentre({ workspaces, products }: { workspaces: WorkspaceC
       window.speechSynthesis.cancel();
     }
     setSpeaking(false);
+
+    if (isProductCreationCommand(command.trim())) {
+      const proposedProduct = parseProductDraft(command);
+      if (!proposedProduct) {
+        setNotice("Try: add product Matooke, unit bunch, price 36000, opening stock 100. You can also say the product code, cost and reorder level.");
+        return;
+      }
+      if (workspaces.length === 0) {
+        setNotice("Create a business workspace before adding products.");
+        return;
+      }
+      const workspaceId = selectedWorkspaceId || (workspaces.length === 1 ? workspaces[0].id : "");
+      if (!workspaceId) {
+        setNotice("Choose the business workspace where this product should be created.");
+        return;
+      }
+      setProductDraft(proposedProduct);
+      setCustomerDraft(null);
+      setStockDraft(null);
+      setSelectedWorkspaceId(workspaceId);
+      setReply("");
+      setNotice("Review the product details and approve. XiAV will save the product and opening stock together.");
+      return;
+    }
     if (/^(?:please\s+)?(?:receive|record)\s+stock\b/i.test(command.trim())) {
       setCustomerDraft(null);
+      setProductDraft(null);
       setStockDraft(null);
       const proposedStock = parseStockDraft(command);
       if (!proposedStock) {
@@ -305,6 +362,7 @@ export function CommandCentre({ workspaces, products }: { workspaces: WorkspaceC
     const proposedCustomer = parseCustomerDraft(command);
     if (/^(?:please\s+)?(?:add|create|register)\s+(?:a\s+)?customer\b/i.test(command.trim())) {
       setStockDraft(null);
+      setProductDraft(null);
       if (!proposedCustomer) {
         setNotice("Try: add customer Jane Doe, phone 07..., email jane@example.com.");
         return;
@@ -330,6 +388,7 @@ export function CommandCentre({ workspaces, products }: { workspaces: WorkspaceC
 
     setRunning(true);
     setCustomerDraft(null);
+    setProductDraft(null);
     setStockDraft(null);
     setReply("");
     setNotice("XiAV is reasoning over authorised business information…");
@@ -399,8 +458,8 @@ export function CommandCentre({ workspaces, products }: { workspaces: WorkspaceC
         <div>
           <strong>XiAV can read live records and prepare approved actions</strong>
           <p>
-            Check inventory, customers and orders. You can approve customer creation
-            and stock receipts after reviewing the product, quantity and workspace.
+            Check inventory, customers and orders. You can approve product creation,
+            opening stock, customer creation and stock receipts after reviewing the details and workspace.
           </p>
         </div>
       </div>
@@ -441,7 +500,7 @@ export function CommandCentre({ workspaces, products }: { workspaces: WorkspaceC
             id="xiav-command"
             value={command}
             onChange={(event) => setCommand(event.target.value)}
-            placeholder="e.g. Check low stock, add customer Jane Doe, or receive stock 12 for Maize Flour…"
+            placeholder="e.g. Add 100 bunches of matooke at 36,000 UGX, add customer Jane Doe, or check low stock…"
             maxLength={1000}
             disabled={running}
           />
@@ -464,6 +523,69 @@ export function CommandCentre({ workspaces, products }: { workspaces: WorkspaceC
         <p className="voice-status" aria-live="polite">
           {notice || (listening ? "Listening…" : "Tap the microphone to speak.")}
         </p>
+        {productDraft && (
+          <section className="customer-approval-panel" aria-label="Review new product">
+            <p className="eyebrow">INVENTORY AGENT · APPROVAL REQUIRED</p>
+            <h3>Review product details</h3>
+            <p className="customer-approval-copy">
+              XiAV prepared this product from your voice request. Nothing is saved until you confirm. Product and opening stock will be recorded together.
+            </p>
+            {workspaces.length > 1 ? (
+              <label className="customer-approval-field">
+                <span>Business workspace</span>
+                <select value={selectedWorkspaceId} onChange={(event) => setSelectedWorkspaceId(event.target.value)}>
+                  <option value="">Choose a workspace</option>
+                  {workspaces.map((workspace) => <option key={workspace.id} value={workspace.id}>{workspace.name}</option>)}
+                </select>
+              </label>
+            ) : (
+              <p className="voice-permission-hint">Workspace: <strong>{workspaces[0]?.name ?? "Choose a workspace"}</strong></p>
+            )}
+            <label className="customer-approval-field">
+              <span>Product name</span>
+              <input value={productDraft.name} maxLength={160} onChange={(event) => setProductDraft({ ...productDraft, name: event.target.value })} />
+            </label>
+            <label className="customer-approval-field">
+              <span>SKU / product code</span>
+              <input value={productDraft.sku} maxLength={80} onChange={(event) => setProductDraft({ ...productDraft, sku: event.target.value })} />
+              {productDraft.generatedSku && <small>XiAV suggested this code. You may change it before saving.</small>}
+            </label>
+            <label className="customer-approval-field">
+              <span>Category (optional)</span>
+              <input value={productDraft.category} maxLength={100} onChange={(event) => setProductDraft({ ...productDraft, category: event.target.value })} />
+            </label>
+            <label className="customer-approval-field">
+              <span>Unit</span>
+              <input value={productDraft.unit} maxLength={24} onChange={(event) => setProductDraft({ ...productDraft, unit: event.target.value })} />
+            </label>
+            <label className="customer-approval-field">
+              <span>Cost price (optional)</span>
+              <input type="number" min="0" step="any" value={productDraft.costPrice} onChange={(event) => setProductDraft({ ...productDraft, costPrice: event.target.value })} />
+            </label>
+            <label className="customer-approval-field">
+              <span>Selling price</span>
+              <input type="number" min="0" step="any" value={productDraft.sellingPrice} onChange={(event) => setProductDraft({ ...productDraft, sellingPrice: event.target.value })} />
+            </label>
+            <label className="customer-approval-field">
+              <span>Reorder alert level</span>
+              <input type="number" min="0" step="any" value={productDraft.reorderLevel} onChange={(event) => setProductDraft({ ...productDraft, reorderLevel: event.target.value })} />
+            </label>
+            <label className="customer-approval-field">
+              <span>Opening stock quantity</span>
+              <input type="number" min="0" step="any" value={productDraft.initialQuantity} onChange={(event) => setProductDraft({ ...productDraft, initialQuantity: event.target.value })} />
+            </label>
+            <div className="customer-approval-actions">
+              <button type="button" className="button button-secondary" onClick={() => { setProductDraft(null); setCommand(""); }} disabled={creatingProduct}>Cancel</button>
+              <button type="button" className="button button-primary" onClick={confirmProductCreation} disabled={
+                creatingProduct || !selectedWorkspaceId || !productDraft.name.trim() || !productDraft.sku.trim() ||
+                productDraft.sellingPrice.trim() === "" || !Number.isFinite(Number(productDraft.sellingPrice)) ||
+                !Number.isFinite(Number(productDraft.initialQuantity)) || Number(productDraft.initialQuantity) < 0
+              }>
+                {creatingProduct ? "Saving…" : "Confirm & create product"}
+              </button>
+            </div>
+          </section>
+        )}
         {stockDraft && (
           <section className="customer-approval-panel stock-approval-panel" aria-label="Review stock receipt">
             <p className="eyebrow">INVENTORY AGENT · APPROVAL REQUIRED</p>
