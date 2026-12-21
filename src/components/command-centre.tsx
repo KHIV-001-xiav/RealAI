@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import { createCustomerWithApproval, recordReceivedStockWithApproval, runBusinessCommand } from "@/app/dashboard/agent-actions";
+import { createCustomerWithApproval, recordReceivedStockWithApproval } from "@/app/dashboard/agent-actions";
 
 type SpeechAlternative = { transcript: string };
 type SpeechResult = { [index: number]: SpeechAlternative; isFinal: boolean };
@@ -320,17 +320,42 @@ export function CommandCentre({ workspaces, products }: { workspaces: WorkspaceC
       return;
     }
 
+    const workspaceId = selectedWorkspaceId || (workspaces.length === 1 ? workspaces[0].id : "");
+    if (!workspaceId) {
+      setNotice(workspaces.length
+        ? "Choose the business workspace that XiAV should use for this question."
+        : "Create a business workspace before asking XiAV to analyse business records.");
+      return;
+    }
+
     setRunning(true);
     setCustomerDraft(null);
     setStockDraft(null);
     setReply("");
-    setNotice("XiAV is checking your business workspace…");
+    setNotice("XiAV is reasoning over authorised business information…");
     try {
-      const result = await runBusinessCommand(command);
-      setReply(result.message);
-      setNotice(result.ok ? "Request completed." : "I couldn't complete that request.");
+      const response = await fetch("/api/agent", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ message: command.trim(), workspaceId }),
+      });
+      const result = await response.json().catch(() => null) as
+        | { ok?: boolean; message?: string; error?: string; toolsUsed?: string[] }
+        | null;
+
+      if (!response.ok || !result?.ok) {
+        setNotice(result?.error || "XiAV could not complete that AI request. Please try again.");
+        return;
+      }
+
+      setReply(result.message || "XiAV completed the request but did not return a written answer.");
+      const toolsUsed = Array.isArray(result.toolsUsed) ? result.toolsUsed.length : 0;
+      setNotice(toolsUsed
+        ? "AI analysis complete using " + toolsUsed + " authorised read-only tool(s). No business records were changed."
+        : "AI response ready. No business records were changed.");
     } catch {
-      setNotice("Something went wrong while processing that request. Please try again.");
+      setNotice("XiAV could not reach its AI reasoning service. Please try again.");
     } finally {
       setRunning(false);
     }
@@ -385,10 +410,29 @@ export function CommandCentre({ workspaces, products }: { workspaces: WorkspaceC
           <p className="eyebrow">VOICE-FIRST CONTROL</p>
           <h2 id="voice-panel-title">Talk to XiAV</h2>
           <p className="muted">
-            Speak naturally or type a request. XiAV will check your authorised business records and report back.
+            Speak naturally or type a question. XiAV can reason over authorised business information. This chat is read-only; changes still require separate approval.
           </p>
         </div>
 
+        {workspaces.length > 1 && (
+          <label className="customer-approval-field" htmlFor="xiav-agent-workspace">
+            <span>Business workspace for this request</span>
+            <select
+              id="xiav-agent-workspace"
+              value={selectedWorkspaceId}
+              onChange={(event) => setSelectedWorkspaceId(event.target.value)}
+              disabled={running}
+            >
+              <option value="">Choose a business workspace</option>
+              {workspaces.map((workspace) => (
+                <option key={workspace.id} value={workspace.id}>{workspace.name}</option>
+              ))}
+            </select>
+          </label>
+        )}
+        {workspaces.length === 1 && (
+          <p className="voice-permission-hint">Using workspace: <strong>{workspaces[0].name}</strong></p>
+        )}
         <form className="voice-command-form" onSubmit={reviewCommand}>
           <label className="sr-only" htmlFor="xiav-command">
             Your request for XiAV
