@@ -9,7 +9,11 @@ import {
   recordReceivedStockWithApproval,
 } from "@/app/dashboard/agent-actions";
 
-type Workspace = { id: string; name: string; default_currency: string; role: string };
+type Workspace = { id: string; name: string; slug: string; default_currency: string; role: string };
+
+function workspaceLabel(workspace: Workspace): string {
+  return `${workspace.name} · ${workspace.default_currency} · ${workspace.slug}`;
+}
 type Customer = {
   id: string; organization_id: string; name: string; business_name: string | null;
   phone: string | null; email: string | null; is_active: boolean; created_at: string;
@@ -45,7 +49,7 @@ export function BusinessModuleView({
   const [customerFormOpen, setCustomerFormOpen] = useState(false);
   const [productFormOpen, setProductFormOpen] = useState(false);
   const [receiptFormOpen, setReceiptFormOpen] = useState(false);
-  const [workspaceId, setWorkspaceId] = useState(workspaces.find((w) => ["owner", "admin", "manager"].includes(w.role))?.id ?? workspaces[0]?.id ?? "");
+  const [workspaceId, setWorkspaceId] = useState(workspaces.length === 1 && ["owner", "admin", "manager"].includes(workspaces[0]?.role ?? "") ? workspaces[0].id : "");
   const [customerName, setCustomerName] = useState("");
   const [businessName, setBusinessName] = useState("");
   const [phone, setPhone] = useState("");
@@ -61,7 +65,7 @@ export function BusinessModuleView({
   const [receiptQuantity, setReceiptQuantity] = useState("1");
   const [receiptNote, setReceiptNote] = useState("");
   const [orderFormOpen, setOrderFormOpen] = useState(false);
-  const [orderWorkspaceId, setOrderWorkspaceId] = useState(workspaces[0]?.id ?? "");
+  const [orderWorkspaceId, setOrderWorkspaceId] = useState(workspaces.length === 1 ? workspaces[0]?.id ?? "" : "");
   const [orderCustomerId, setOrderCustomerId] = useState("");
   const [orderNotes, setOrderNotes] = useState("");
   const [orderLines, setOrderLines] = useState<Array<{ productId: string; quantity: string }>>([{ productId: "", quantity: "1" }]);
@@ -255,7 +259,8 @@ export function BusinessModuleView({
               onChange={(event) => { setOrderWorkspaceId(event.target.value); setOrderCustomerId(""); setOrderLines([{ productId: "", quantity: "1" }]); }}
               required
             >
-              {workspaces.map((workspace) => <option key={workspace.id} value={workspace.id}>{workspace.name}</option>)}
+              <option value="" disabled>Choose a business workspace</option>
+              {workspaces.map((workspace) => <option key={workspace.id} value={workspace.id}>{workspaceLabel(workspace)}</option>)}
             </select>
           </label>
           <label className="field">
@@ -314,7 +319,7 @@ export function BusinessModuleView({
       {customerFormOpen && section === "customers" && (
         <form className="module-form-card" onSubmit={submitCustomer}>
           <div><p className="eyebrow">CUSTOMER RECORD</p><h2>Add a customer</h2></div>
-          <label className="field"><span>Business workspace</span><select value={workspaceId} onChange={(e) => setWorkspaceId(e.target.value)} required>{workspaces.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}</select></label>
+          <label className="field"><span>Business workspace</span><select value={workspaceId} onChange={(e) => setWorkspaceId(e.target.value)} required><option value="" disabled>Choose a business workspace</option>{workspaces.map((w) => <option key={w.id} value={w.id}>{workspaceLabel(w)}</option>)}</select></label>
           <label className="field"><span>Customer name</span><input value={customerName} onChange={(e) => setCustomerName(e.target.value)} maxLength={160} required /></label>
           <label className="field"><span>Business name (optional)</span><input value={businessName} onChange={(e) => setBusinessName(e.target.value)} maxLength={160} /></label>
           <label className="field"><span>Phone (optional)</span><input value={phone} onChange={(e) => setPhone(e.target.value)} maxLength={40} inputMode="tel" /></label>
@@ -326,7 +331,7 @@ export function BusinessModuleView({
       {productFormOpen && section === "inventory" && (
         <form className="module-form-card" onSubmit={submitProduct}>
           <div><p className="eyebrow">PRODUCT CATALOGUE</p><h2>Add a product</h2></div>
-          <label className="field"><span>Business workspace</span><select value={workspaceId} onChange={(e) => setWorkspaceId(e.target.value)} required>{workspaces.filter((w) => ["owner","admin","manager"].includes(w.role)).map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}</select></label>
+          <label className="field"><span>Business workspace</span><select value={workspaceId} onChange={(e) => setWorkspaceId(e.target.value)} required><option value="" disabled>Choose a business workspace</option>{workspaces.filter((w) => ["owner","admin","manager"].includes(w.role)).map((w) => <option key={w.id} value={w.id}>{workspaceLabel(w)}</option>)}</select></label>
           <div className="module-form-grid">
             <label className="field"><span>Product name</span><input value={productName} onChange={(e) => setProductName(e.target.value)} maxLength={160} required /></label>
             <label className="field"><span>SKU / product code</span><input value={sku} onChange={(e) => setSku(e.target.value)} maxLength={80} required /></label>
@@ -358,7 +363,7 @@ export function BusinessModuleView({
 
       {section === "customers" && (
         customers.length === 0 ? <div className="module-empty"><h2>No customers yet</h2><p>Add your first customer to start building your customer book.</p><button type="button" className="button button-primary" onClick={() => setCustomerFormOpen(true)}>Add first customer</button></div> :
-        <div className="module-table-wrap"><table className="module-table"><thead><tr><th>Customer</th><th>Business</th><th>Phone / email</th><th>Workspace</th><th>Status</th></tr></thead><tbody>{filteredCustomers.map((row) => <tr key={row.id}><td><strong>{row.name}</strong></td><td>{row.business_name || "—"}</td><td>{row.phone || row.email || "—"}{row.phone && row.email && <small>{row.email}</small>}</td><td>{workspaces.find((w) => w.id === row.organization_id)?.name || "Workspace"}</td><td><span className={row.is_active ? "module-status module-status-active" : "module-status"}>{row.is_active ? "Active" : "Inactive"}</span></td></tr>)}</tbody></table></div>
+        <div className="module-table-wrap"><table className="module-table"><thead><tr><th>Customer</th><th>Business</th><th>Phone / email</th><th>Workspace</th><th>Status</th></tr></thead><tbody>{filteredCustomers.map((row) => <tr key={row.id}><td><strong>{row.name}</strong></td><td>{row.business_name || "—"}</td><td>{row.phone || row.email || "—"}{row.phone && row.email && <small>{row.email}</small>}</td><td>{(() => { const workspace = workspaces.find((w) => w.id === row.organization_id); return workspace ? workspaceLabel(workspace) : "Workspace"; })()}</td><td><span className={row.is_active ? "module-status module-status-active" : "module-status"}>{row.is_active ? "Active" : "Inactive"}</span></td></tr>)}</tbody></table></div>
       )}
 
       {section === "inventory" && (
