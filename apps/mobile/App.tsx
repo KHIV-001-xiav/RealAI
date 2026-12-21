@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { ActivityIndicator, KeyboardAvoidingView, Linking, Modal, Platform, Pressable, SafeAreaView, ScrollView, StatusBar, StyleSheet, Text, TextInput, View } from "react-native";
 import type { Session } from "@supabase/supabase-js";
 import { isSupabaseConfigured, supabase } from "./src/lib/supabase";
+import { VoiceAssistant } from "./src/components/voice-assistant";
 import { ActionButton, Badge, BrandMark, BrandLogo, EmptyState, Field, PageScroll, Panel, SectionTitle, StatCard, palette } from "./src/components/ui";
 
 type Tab = "today" | "stock" | "orders" | "customers" | "settings";
@@ -216,6 +217,24 @@ export default function App() {
 
   const today=()=> <PageScroll>
     <View style={s.intro}><Text style={s.eyebrow}>BUSINESS COMMAND CENTRE</Text><Text style={s.pageTitle}>Good morning.</Text><Text style={s.muted}>Here is what is happening in {workspace?.name??"your business"}.</Text></View>
+    <VoiceAssistant
+      workspace={workspace!}
+      products={products}
+      customers={customers}
+      orders={orders}
+      stock={stock}
+      onPrepareProduct={(name) => {
+        setPName(name); setPSku(""); setPCategory(""); setPUnit("piece"); setPPrice(""); setPCost(""); setPReorder("0"); setPOpening("0");
+        setProductModal(true);
+      }}
+      onPrepareCustomer={(draft) => {
+        setCName(draft.name); setCBusiness(draft.businessName); setCPhone(draft.phone); setCEmail(draft.email);
+        setCustomerModal(true);
+      }}
+      onPrepareStock={(product, quantity) => {
+        setReceiptProduct(product); setReceiptQty(String(quantity)); setReceiptNote(""); setReceiptModal(true);
+      }}
+    />
     <View style={s.stats}><StatCard label="PRODUCTS" value={products.length} detail="Active catalogue"/><StatCard label="CUSTOMERS" value={customers.length} detail="Active relationships" tone="cyan"/><StatCard label="ORDERS" value={orders.length} detail="Recorded orders" tone="green"/><StatCard label="LOW STOCK" value={lowStock.length} detail="At or below reorder level" tone="amber"/></View>
     <Panel><View style={s.row}><Text style={s.cardTitle}>Business snapshot</Text><Badge tone="green">Connected</Badge></View><Text style={s.muted}>Your business records are available in one private workspace.</Text><View style={s.row}><Text style={s.muted}>Units in stock</Text><Text style={s.strong}>{Object.values(stock).reduce((a,b)=>a+b,0).toLocaleString("en-UG")}</Text></View><View style={s.row}><Text style={s.muted}>Unpaid orders</Text><Text style={s.strong}>{orders.filter(o=>o.payment_status!=="paid").length}</Text></View></Panel>
     <SectionTitle title="Needs attention" detail="Products that may need a refill."/>

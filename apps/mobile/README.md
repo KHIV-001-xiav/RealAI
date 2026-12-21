@@ -11,6 +11,7 @@ This is the native phone client for XiAV, built with Expo SDK 58, React Native a
 - Orders: create and review draft orders using the existing `create_order` database function.
 - Customers: create and search customer contacts.
 - Settings: signed-in account, active workspace and sign-out.
+- Voice assistant: native iOS/Android speech recognition, spoken responses, read-only business reports, and prepared product/customer/stock actions that require a separate confirmation.
 
 The app does not collect payments, reserve stock, confirm delivery, send external messages or execute autonomous AI actions. These remain deliberately disabled until their permission, approval and audit workflows are implemented.
 
@@ -82,3 +83,11 @@ The iOS bundle identifier and Android package name are currently `com.xiav.app`.
 ## Current boundary
 
 The native client source has been added to the `mobile/phase-1-native-client` branch of the existing XiAV repository. It still needs dependency installation, type-check/build verification and device testing before it should be treated as a release candidate.
+
+## Voice assistant
+
+The Today screen contains XiAV's voice-first assistant. The microphone starts only after a direct user tap and requests microphone/speech permissions. The app uses the native iOS and Android speech-recognition services through `expo-speech-recognition`; the transcript is then interpreted by the mobile command handler. XiAV does not persist a voice recording in this flow. Speech services may have their own network/on-device processing behaviour, depending on the handset and system configuration.
+
+Use a custom Expo development build or production build for this feature; Expo Go does not include the third-party native speech module. The app configuration installs the plugin and declares the microphone/speech permission messages. Regenerate native projects only when intentionally doing native prebuild work.
+
+The mobile command handler currently supports operational summaries (stock, low stock, individual product quantity, orders/sales, customers and business overview), plus preparing a product form, customer form or stock receipt. It is not yet an open-ended LLM conversation. Product, customer and stock changes are not committed until the user reviews and confirms the existing form.

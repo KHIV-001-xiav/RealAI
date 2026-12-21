@@ -25,6 +25,18 @@
         "backgroundColor": "#071426"
       }
     },
-    "newArchEnabled": true
+    "newArchEnabled": true,
+    "plugins": [
+      [
+        "expo-speech-recognition",
+        {
+          "microphonePermission": "Allow XiAV to use the microphone when you choose to speak a business request.",
+          "speechRecognitionPermission": "Allow XiAV to transcribe your spoken business requests.",
+          "androidSpeechServicePackages": [
+            "com.google.android.googlequicksearchbox"
+          ]
+        }
+      ]
+    ]
   }
 }
