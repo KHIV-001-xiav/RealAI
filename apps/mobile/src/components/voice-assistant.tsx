@@ -5,8 +5,7 @@ import { ExpoSpeechRecognitionModule } from "expo-speech-recognition";
 import { ActionButton, Badge, Panel, palette } from "./ui";
 
 type Workspace = { id: string; name: string; default_currency: string; role: string };
-type Product = { id: string; name: string; sku: string; unit: string; reorder_level: number };
-type Customer = { id: string; name: string; business_name: string | null; phone: string | null; email: string | null };
+type Product = { id: string; name: string; sku: string; category: string | null; unit: string; selling_price: number; reorder_level: number };
 type Order = { id: string; order_number: string; status: string; payment_status: string; total_amount: number; currency: string; created_at: string };
 type CustomerDraft = { name: string; businessName: string; phone: string; email: string };
 

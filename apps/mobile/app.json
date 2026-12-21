@@ -33,7 +33,9 @@
           "microphonePermission": "Allow XiAV to use the microphone when you choose to speak a business request.",
           "speechRecognitionPermission": "Allow XiAV to transcribe your spoken business requests.",
           "androidSpeechServicePackages": [
-            "com.google.android.googlequicksearchbox"
+            "com.google.android.googlequicksearchbox",
+            "com.google.android.tts",
+            "com.google.android.as"
           ]
         }
       ]
