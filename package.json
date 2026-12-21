@@ -17,7 +17,8 @@
     "next": "16.4.6",
     "react": "19.3.1",
     "react-dom": "19.3.1",
-    "ai": "7.1.16"
+    "ai": "7.1.16",
+    "@ai-sdk/groq": "4.0.98"
   },
   "devDependencies": {
     "@tailwindcss/postcss": "4.3.5",
