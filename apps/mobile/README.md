@@ -92,4 +92,10 @@ The Today screen contains XiAV's voice-first assistant. The microphone starts on
 
 Use a custom Expo development build or production build for this feature; Expo Go does not include the third-party native speech module. The app configuration installs the plugin and declares the microphone/speech permission messages. Regenerate native projects only when intentionally doing native prebuild work.
 
-The mobile command handler currently supports operational summaries (stock, low stock, individual product quantity, orders/sales, customers and business overview), plus preparing a product form, customer form or stock receipt. It is not yet an open-ended LLM conversation. Product, customer and stock changes are not committed until the user reviews and confirms the existing form.
+The mobile command handler currently supports operational summaries (stock, low stock, individual product quantity, orders/sales, customers and business overview), plus preparing a product form, customer form or stock receipt.
+
+For product entry, XiAV can parse structured details from natural speech, including the product name, quantity and unit, selling price, cost price, category, SKU, reorder level and opening stock when those details are spoken clearly. For example: “Add 100 bunches of matooke at UGX 40,000.” XiAV generates an editable SKU when one is not supplied. The parsed details are placed into the product form for the owner to review; nothing is saved until the user confirms.
+
+Product and opening stock are saved together through the existing permission-checked `create_product_with_opening_stock` database function. This keeps both records in one database transaction: either both are saved or neither is saved. A missing selling price must be entered in the form before saving.
+
+This is structured command parsing, not yet an open-ended LLM conversation or an autonomous AI worker. Customer and stock-receipt changes also remain subject to review and confirmation.
