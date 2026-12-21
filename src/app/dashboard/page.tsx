@@ -183,7 +183,7 @@ export default async function DashboardPage({ searchParams }: DashboardProps) {
             </div>
           )}
 
-          <CommandCentre workspaces={organizations.map((organization) => ({ id: organization.id, name: organization.name }))} products={agentProducts} />
+          <CommandCentre workspaces={organizations.map((organization) => ({ id: organization.id, name: `${organization.name} · ${organization.default_currency} · ${organization.slug}` }))} products={agentProducts} />
 
           <details
             className="create-workspace-details"
