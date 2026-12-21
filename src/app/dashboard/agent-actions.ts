@@ -329,6 +329,7 @@ export type ProductCreationInput = {
   costPrice?: number | null;
   sellingPrice: number;
   reorderLevel?: number;
+  initialQuantity?: number;
 };
 
 /** Create a product after the owner/admin/manager explicitly submits the form. */
@@ -346,6 +347,7 @@ export async function createProductWithApproval(
   const sellingPrice = Number(input.sellingPrice);
   const costPrice = input.costPrice == null || input.costPrice === ("" as unknown as number) ? null : Number(input.costPrice);
   const reorderLevel = input.reorderLevel == null ? 0 : Number(input.reorderLevel);
+  const initialQuantity = input.initialQuantity == null ? 0 : Number(input.initialQuantity);
 
   if (!organizationId || !name || name.length > 160 || !sku || sku.length > 80) {
     return { ok: false, message: "Enter a business workspace, product name and SKU." };
@@ -355,8 +357,9 @@ export async function createProductWithApproval(
   }
   if (!Number.isFinite(sellingPrice) || sellingPrice < 0 ||
       (costPrice !== null && (!Number.isFinite(costPrice) || costPrice < 0)) ||
-      !Number.isFinite(reorderLevel) || reorderLevel < 0) {
-    return { ok: false, message: "Prices and reorder level must be valid non-negative numbers." };
+      !Number.isFinite(reorderLevel) || reorderLevel < 0 ||
+      !Number.isFinite(initialQuantity) || initialQuantity < 0 || initialQuantity > 1_000_000_000) {
+    return { ok: false, message: "Prices, reorder level and opening quantity must be valid non-negative numbers." };
   }
   if (!isSupabaseConfigured()) {
     return { ok: false, message: "XiAV is not connected to its business database." };
@@ -386,26 +389,33 @@ export async function createProductWithApproval(
     return { ok: false, message: "Only workspace owners, admins or managers can add products." };
   }
 
-  const { data, error } = await supabase
-    .from("products")
-    .insert({
-      organization_id: organizationId,
-      sku,
-      name,
-      category: category || null,
-      unit,
-      cost_price: costPrice,
-      selling_price: sellingPrice,
-      reorder_level: reorderLevel,
-      is_active: true,
-    })
-    .select("id,name,sku")
-    .single();
+  const { data, error } = await supabase.rpc("create_product_with_opening_stock", {
+    p_organization_id: organizationId,
+    p_sku: sku,
+    p_name: name,
+    p_category: category || null,
+    p_unit: unit,
+    p_cost_price: costPrice,
+    p_selling_price: sellingPrice,
+    p_reorder_level: reorderLevel,
+    p_initial_quantity: initialQuantity,
+  });
 
-  if (error || !data) {
-    return { ok: false, message: "XiAV could not save the product. Check that its SKU is not already in use." };
+  if (error || !data || typeof data !== "object") {
+    const message = error?.message?.toLowerCase() ?? "";
+    return {
+      ok: false,
+      message: message.includes("duplicate") || message.includes("unique")
+        ? "That SKU is already in use in this workspace. Choose a different product code."
+        : "XiAV could not save the product and its opening stock. Nothing was partially recorded.",
+    };
   }
-  return { ok: true, message: `Product added: ${data.name} (SKU ${data.sku}).` };
+
+  const saved = data as { name?: string; sku?: string; unit?: string; initial_quantity?: number };
+  return {
+    ok: true,
+    message: `Product added: ${saved.name ?? name} (SKU ${saved.sku ?? sku}). Opening stock: ${Number(saved.initial_quantity ?? initialQuantity)} ${saved.unit ?? unit}.`,
+  };
 }
 
 
