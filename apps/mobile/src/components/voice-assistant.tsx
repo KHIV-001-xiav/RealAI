@@ -93,7 +93,7 @@ export function VoiceAssistant({
 
         // Process only a final transcript. Writes still stop at the existing
         // review form; speech recognition never saves business data itself.
-        if (results.some((item) => item.isFinal)) {
+        if (event.isFinal) {
           setNotice("I heard you. Preparing your request automatically…");
           setPendingVoiceCommand(finalTranscript);
         }
