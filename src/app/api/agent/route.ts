@@ -113,6 +113,7 @@ export async function POST(request: NextRequest) {
       .from("organizations")
       .select("id,name,slug,default_currency")
       .eq("id", workspaceId)
+      .eq("is_archived", false)
       .maybeSingle();
 
     if (organizationError || !organization) {
