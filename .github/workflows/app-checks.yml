@@ -6,6 +6,7 @@ on:
       - main
       - feat/xiav-app-foundation
       - feat/xiav-demand-matching
+      - mobile/phase-1-native-client
   pull_request:
     branches:
       - main
@@ -34,3 +35,30 @@ jobs:
 
       - name: Build
         run: npm run build
+
+  mobile-checks:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/mobile
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22.13.0
+      - name: Install mobile dependencies
+        run: npm install --no-audit --no-fund
+      - name: Check Expo SDK dependency alignment
+        run: npx expo install --check
+      - name: Type-check mobile app
+        run: npm run typecheck
+      - name: Test spoken product parsing
+        run: npm test
+      - name: Validate Expo app configuration
+        run: npx expo config --type public
+      - name: Bundle Android application
+        run: npx expo export --platform android --output-dir dist/android
+      - name: Bundle iOS application
+        run: npx expo export --platform ios --output-dir dist/ios

@@ -1,0 +1,44 @@
+{
+  "expo": {
+    "name": "XiAV",
+    "slug": "xiav-mobile",
+    "scheme": "xiav",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "dark",
+    "icon": "./assets/xiav-app-icon.webp",
+    "splash": {
+      "image": "./assets/xiav-primary-logo.webp",
+      "resizeMode": "contain",
+      "backgroundColor": "#071426"
+    },
+    "ios": {
+      "bundleIdentifier": "com.xiav.app",
+      "buildNumber": "1",
+      "supportsTablet": true
+    },
+    "android": {
+      "package": "com.xiav.app",
+      "versionCode": 1,
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/xiav-app-icon.webp",
+        "backgroundColor": "#071426"
+      }
+    },
+    "newArchEnabled": true,
+    "plugins": [
+      [
+        "expo-speech-recognition",
+        {
+          "microphonePermission": "Allow XiAV to use the microphone when you choose to speak a business request.",
+          "speechRecognitionPermission": "Allow XiAV to transcribe your spoken business requests.",
+          "androidSpeechServicePackages": [
+            "com.google.android.googlequicksearchbox",
+            "com.google.android.tts",
+            "com.google.android.as"
+          ]
+        }
+      ]
+    ]
+  }
+}

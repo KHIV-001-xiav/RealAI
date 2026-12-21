@@ -1,0 +1,7 @@
+.expo/
+dist/
+web-build/
+node_modules/
+.env
+.env.*
+!.env.example

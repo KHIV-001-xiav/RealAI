@@ -73,3 +73,14 @@ Schema changes must include appropriate foreign keys, indexes, constraints, and 
 ## 7. Delivery sequence
 
 Build and verify the application shell first, then authentication and tenant isolation, then the core business records, and only then AI retrieval and controlled actions. Do not connect real customer data until access controls have been tested.
+
+
+## 8. First AI reasoning service
+
+The first AI reasoning implementation lives in `src/lib/ai/xiav-agent.ts` and is invoked through `POST /api/agent`. It uses the Vercel AI SDK and AI Gateway model selected by the server-only `AI_GATEWAY_MODEL` environment variable.
+
+The API authenticates browser sessions with Supabase SSR cookies and native requests with a verified Supabase access token. It then checks membership for the requested organisation before loading data. Every tool captures the verified organisation ID on the server; a model-supplied organisation ID is never accepted.
+
+The initial tool allowlist is read-only: business overview, inventory summary, product lookup, sales summary and customer-name lookup. Tool results deliberately omit customer contact details. Stock totals are marked incomplete rather than guessed when the ledger is too large to calculate within the endpoint's bounded read. The model is instructed to treat database text as untrusted data and cannot call the existing write functions.
+
+The AI route is not a substitute for RLS. Supabase queries use the authenticated user context and each query is additionally filtered by the verified organisation. Native API access requires an HTTPS API origin reachable without interactive browser SSO protection. Model keys remain server-side; Vercel deployments may authenticate to AI Gateway with deployment OIDC. Local development requires an AI Gateway key or a valid Vercel OIDC token in the server environment.
