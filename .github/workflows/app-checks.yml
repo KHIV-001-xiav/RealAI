@@ -56,3 +56,7 @@ jobs:
         run: npm run typecheck
       - name: Validate Expo app configuration
         run: npx expo config --type public
+      - name: Bundle Android application
+        run: npx expo export --platform android --output-dir dist/android
+      - name: Bundle iOS application
+        run: npx expo export --platform ios --output-dir dist/ios
