@@ -54,6 +54,8 @@ jobs:
         run: npx expo install --check
       - name: Type-check mobile app
         run: npm run typecheck
+      - name: Test spoken product parsing
+        run: npm test
       - name: Validate Expo app configuration
         run: npx expo config --type public
       - name: Bundle Android application
