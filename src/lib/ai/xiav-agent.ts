@@ -1,3 +1,4 @@
+import { groq } from "@ai-sdk/groq";
 import { ToolLoopAgent, isStepCount, jsonSchema, tool } from "ai";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
@@ -131,7 +132,24 @@ export async function runXiAVAgent(input: {
   toolsUsed: string[];
 }> {
   const { supabase, workspace, prompt, abortSignal } = input;
-  const model = process.env.AI_GATEWAY_MODEL?.trim() || "spacexai/grok-4.7";
+  const provider = process.env.XIAV_AI_PROVIDER?.trim().toLowerCase() || "gateway";
+  const modelId = process.env.XIAV_AI_MODEL?.trim() || "openai/gpt-oss-120b";
+
+  if (provider !== "gateway" && provider !== "groq") {
+    throw new Error("UnsupportedXiAVAIProvider");
+  }
+  if (provider === "groq" && !process.env.GROQ_API_KEY?.trim()) {
+    throw new Error("GroqApiKeyNotConfigured");
+  }
+
+  // Keep provider credentials server-side. Vercel AI Gateway remains available
+  // for the later Grok 4.7 switch without changing agent tools or auth.
+  const model = provider === "groq"
+    ? groq(modelId)
+    : process.env.AI_GATEWAY_MODEL?.trim() || "spacexai/grok-4.7";
+  const activeModelId = provider === "groq"
+    ? modelId
+    : process.env.AI_GATEWAY_MODEL?.trim() || "spacexai/grok-4.7";
 
   const agent = new ToolLoopAgent({
     model,
@@ -362,7 +380,7 @@ export async function runXiAVAgent(input: {
 
   return {
     message: result.text.trim() || "I checked the available workspace information but could not produce a written summary.",
-    model,
+    model: activeModelId,
     toolsUsed,
   };
 }
