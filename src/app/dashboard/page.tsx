@@ -105,7 +105,10 @@ export default async function DashboardPage({ searchParams }: DashboardProps) {
       .order("name", { ascending: true })
       .limit(250);
 
-    const workspaceNameById = new Map(organizations.map((organization) => [organization.id, organization.name]));
+    const workspaceNameById = new Map(organizations.map((organization) => [
+      organization.id,
+      `${organization.name} · ${organization.default_currency} · ${organization.slug}`,
+    ]));
     agentProducts = (productRows ?? []).map((product) => ({
       ...product,
       workspace_name: workspaceNameById.get(product.organization_id) ?? "Business workspace",
