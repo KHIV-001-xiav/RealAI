@@ -3,6 +3,7 @@ import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import * as Speech from "expo-speech";
 import { ExpoSpeechRecognitionModule } from "expo-speech-recognition";
 import { ActionButton, Badge, Panel, palette } from "./ui";
+import { isProductCreationCommand, parseProductDraft, type SpokenProductDraft } from "../lib/spoken-product-parser";
 
 type Workspace = { id: string; name: string; default_currency: string; role: string };
 type Product = { id: string; name: string; sku: string; category: string | null; unit: string; selling_price: number; reorder_level: number };
@@ -16,7 +17,7 @@ type Props = {
   customers: Customer[];
   orders: Order[];
   stock: Record<string, number>;
-  onPrepareProduct: (name: string) => void;
+  onPrepareProduct: (draft: SpokenProductDraft) => void;
   onPrepareCustomer: (draft: CustomerDraft) => void;
   onPrepareStock: (product: Product, quantity: number) => void;
 };
@@ -161,14 +162,24 @@ export function VoiceAssistant({
     setSpeaking(false);
 
     try {
-      const productAdd = text.match(/^(?:please\s+)?(?:add|create)\s+(?:a\s+)?product\s+(.+)$/i);
-      if (productAdd) {
+      if (isProductCreationCommand(text)) {
         if (!canManage(workspace.role)) {
           setReply("Your workspace role cannot add products. Ask an owner, administrator or manager to add this item.");
         } else {
+          const draft = parseProductDraft(text);
+          if (!draft) {
+            setReply("I could not separate those product details. Try: “Add 100 bunches of matooke at UGX 40,000” or “Add product maize flour, selling price 3,000, category food, opening stock 20, unit kg.”");
+            return;
+          }
+          const priceSummary = draft.sellingPrice
+            ? " Selling price: " + fmt(Number(draft.sellingPrice), workspace.default_currency) + "."
+            : " Add the selling price in the form before saving.";
+          const quantity = Number(draft.initialQuantity);
+          const quantitySummary = quantity > 0 ? " Opening stock: " + quantity + " " + draft.unit + "." : "";
+          const skuSummary = draft.generatedSku ? " I generated an editable SKU." : " I used the SKU you provided.";
           setNotice("Review the product details before saving.");
-          setReply("I have prepared the product form for " + productAdd[1].trim() + ". Add its SKU, selling price and opening quantity, then confirm to save.");
-          onPrepareProduct(productAdd[1].trim().slice(0, 180));
+          setReply("I prepared a draft for " + draft.name + ". Unit: " + draft.unit + "." + quantitySummary + priceSummary + skuSummary + " Nothing is saved until you review the form and tap Save product.");
+          onPrepareProduct(draft);
         }
         return;
       }
@@ -344,7 +355,7 @@ export function VoiceAssistant({
       <TextInput
         value={command}
         onChangeText={setCommand}
-        placeholder="e.g. Check low stock, add product beans, or receive stock 12 for maize flour…"
+        placeholder="e.g. Add 100 bunches of matooke at UGX 40,000, or check low stock…"
         placeholderTextColor={palette.subtle}
         multiline
         maxLength={1000}
