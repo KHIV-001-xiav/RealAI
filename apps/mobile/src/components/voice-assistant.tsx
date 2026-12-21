@@ -13,6 +13,8 @@ type CustomerDraft = { name: string; businessName: string; phone: string; email:
 
 type Props = {
   workspace: Workspace;
+  accessToken: string;
+  apiBaseUrl?: string;
   products: Product[];
   customers: Customer[];
   orders: Order[];
@@ -51,6 +53,8 @@ function cleanForSpeech(text: string) {
 
 export function VoiceAssistant({
   workspace,
+  accessToken,
+  apiBaseUrl,
   products,
   customers,
   orders,
@@ -251,6 +255,55 @@ export function VoiceAssistant({
         return;
       }
 
+      const needsBroaderReasoning = /\b(compare|trend|trending|forecast|predict|recommend|should|why|explain|analyse|analyze|across|versus|vs\.?|strategy|plan|this month|last month|past \d+|last \d+)\b/i.test(text);
+      const asksForBroaderReasoning = needsBroaderReasoning ||
+        /\b(how is my business doing|what should i focus on|which products should|help me decide)\b/i.test(text);
+
+      const askAI = async () => {
+        const baseUrl = apiBaseUrl?.trim().replace(/\/+$/, "");
+        if (!baseUrl || !accessToken) {
+          setReply("The expanded AI reasoning service is not connected to this mobile build yet. Your built-in stock, orders, customer and summary commands are still available.");
+          return;
+        }
+
+        try {
+          const endpoint = new URL(baseUrl);
+          if (endpoint.protocol !== "https:" && endpoint.protocol !== "http:") {
+            throw new Error("Unsupported XiAV API URL");
+          }
+          setNotice("XiAV is reasoning over your authorised business records…");
+          const response = await fetch(endpoint.origin + "/api/agent", {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              Authorization: "Bearer " + accessToken,
+            },
+            body: JSON.stringify({ message: text, workspaceId: workspace.id }),
+          });
+          const result = await response.json().catch(() => null) as
+            | { ok?: boolean; message?: string; error?: string; toolsUsed?: string[] }
+            | null;
+
+          if (!response.ok || !result?.ok) {
+            setReply(result?.error || "XiAV could not complete that AI request. Please try again.");
+            return;
+          }
+
+          setReply(result.message || "XiAV completed the request but did not return a written answer.");
+          const used = Array.isArray(result.toolsUsed) ? result.toolsUsed.length : 0;
+          setNotice(used
+            ? "AI analysis complete using " + used + " authorised read-only tool(s). No business records were changed."
+            : "AI response ready. No business records were changed.");
+        } catch {
+          setReply("XiAV could not reach its AI reasoning service from this phone. Check the configured XiAV API address and try again.");
+        }
+      };
+
+      if (asksForBroaderReasoning) {
+        await askAI();
+        return;
+      }
+
       const wantsStock = /inventory|stock|product|reorder|low.?stock/.test(text);
       const wantsOrders = /order|sales|revenue/.test(text);
       const wantsCustomers = /customer|client/.test(text);
@@ -305,7 +358,7 @@ export function VoiceAssistant({
         return;
       }
 
-      setReply("I can help with your current business records. Try asking about stock, low stock, a product quantity, orders, sales, customers or your business summary. You can also say “Add product…”, “Add customer…” or “Receive stock 12 for Maize Flour.”");
+      await askAI();
     } finally {
       setRunning(false);
     }
