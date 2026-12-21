@@ -92,6 +92,8 @@ The Today screen contains XiAV's voice-first assistant. The microphone starts on
 
 Use a custom Expo development build or production build for this feature; Expo Go does not include the third-party native speech module. The app configuration installs the plugin and declares the microphone/speech permission messages. Regenerate native projects only when intentionally doing native prebuild work.
 
+When the phone speech service returns a final transcript, XiAV now prepares the matching read-only response or opens the relevant review form automatically. The user does not have to tap “Run request” after speaking. Product, customer and stock changes still require the user to inspect and confirm the form; no database write is triggered directly by the speech-recognition event.
+
 The mobile command handler currently supports operational summaries (stock, low stock, individual product quantity, orders/sales, customers and business overview), plus preparing a product form, customer form or stock receipt.
 
 For product entry, XiAV can parse structured details from natural speech, including the product name, quantity and unit, selling price, cost price, category, SKU, reorder level and opening stock when those details are spoken clearly. For example: “Add 100 bunches of matooke at UGX 40,000.” XiAV generates an editable SKU when one is not supplied. The parsed details are placed into the product form for the owner to review; nothing is saved until the user confirms.
