@@ -42,6 +42,7 @@ From this directory:
 npm install
 npx expo install --fix
 npm run typecheck
+npm test
 npx expo start
 ```
 
