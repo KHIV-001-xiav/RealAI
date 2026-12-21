@@ -56,11 +56,12 @@ export async function saveStorefrontSettings(formData: FormData): Promise<void> 
 
   const { data: organization, error: organizationError } = await supabase
     .from("organizations")
-    .select("default_currency")
+    .select("default_currency,is_archived")
     .eq("id", organizationId)
     .maybeSingle();
 
   if (organizationError || !organization) fail("workspace-access");
+  if (organization.is_archived) fail("workspace-archived");
 
   const { error } = await supabase.from("storefront_settings").upsert(
     {
