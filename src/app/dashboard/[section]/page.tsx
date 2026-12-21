@@ -132,13 +132,17 @@ export default async function DashboardModulePage({
   }
 
   const workspaceById = new Map(workspaces.map((workspace) => [workspace.id, workspace]));
+  const workspaceLabelById = new Map(workspaces.map((workspace) => [
+    workspace.id,
+    `${workspace.name} · ${workspace.default_currency} · ${workspace.slug}`,
+  ]));
   const agentProducts = productRows.map((product) => ({
     id: product.id,
     organization_id: product.organization_id,
     name: product.name,
     sku: product.sku,
     unit: product.unit,
-    workspace_name: workspaceById.get(product.organization_id)?.name ?? "Business workspace",
+    workspace_name: workspaceLabelById.get(product.organization_id) ?? "Business workspace",
   }));
   const products = productRows.map((product) => ({
     ...product,
