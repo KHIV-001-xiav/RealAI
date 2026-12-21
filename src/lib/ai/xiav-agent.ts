@@ -139,7 +139,9 @@ export async function runXiAVAgent(input: {
     throw new Error("UnsupportedXiAVAIProvider");
   }
   if (provider === "groq" && !process.env.GROQ_API_KEY?.trim()) {
-    throw new Error("GroqApiKeyNotConfigured");
+    const error = new Error("A server-side Groq API key is required.");
+    error.name = "GroqApiKeyNotConfigured";
+    throw error;
   }
 
   // Keep provider credentials server-side. Vercel AI Gateway remains available
