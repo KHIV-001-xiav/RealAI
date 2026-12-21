@@ -244,7 +244,7 @@ export default function App() {
     <VoiceAssistant
       workspace={workspace!}
       accessToken={session.access_token}
-      apiBaseUrl={process.env.EXPO_PUBLIC_XIAV_API_URL || "https://realai-khaki.vercel.app"}
+      apiBaseUrl={process.env.EXPO_PUBLIC_XIAV_API_URL}
       products={products}
       customers={customers}
       orders={orders}
