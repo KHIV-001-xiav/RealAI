@@ -192,7 +192,7 @@ export default async function DashboardModulePage({
             </div>
           </div>
           <CommandCentre
-            workspaces={workspaces.map((workspace) => ({ id: workspace.id, name: workspace.name }))}
+            workspaces={workspaces.map((workspace) => ({ id: workspace.id, name: `${workspace.name} · ${workspace.default_currency} · ${workspace.slug}` }))}
             products={agentProducts}
           />
         </section>
