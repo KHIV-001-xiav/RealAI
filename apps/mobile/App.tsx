@@ -167,16 +167,38 @@ export default function App() {
   };
   const addProduct=async()=>{
     if(!workspace||!session?.user.id)return;
-    const price=Number(pPrice),cost=pCost.trim()===""?null:Number(pCost),reorder=Number(pReorder||0),opening=Number(pOpening||0),name=pName.trim(),sku=pSku.trim();
-    if(!name||!sku||!Number.isFinite(price)||price<0||(cost!==null&&(!Number.isFinite(cost)||cost<0))||!Number.isFinite(reorder)||reorder<0||!Number.isFinite(opening)||opening<0||Math.round(opening*1000)!==opening*1000){setNotice("Check the product name, SKU, price, reorder level and opening stock.");return;}
+    const price=Number(pPrice),cost=pCost.trim()===""?null:Number(pCost),reorder=Number(pReorder||0),opening=Number(pOpening||0);
+    const name=pName.trim(),sku=pSku.trim(),category=pCategory.trim(),unit=pUnit.trim()||"unit";
+    if(name.length<2||name.length>180||!sku||sku.length>80||pPrice.trim()===""||!Number.isFinite(price)||price<0||(cost!==null&&(!Number.isFinite(cost)||cost<0))||category.length>100||unit.length>24||!Number.isFinite(reorder)||reorder<0||!Number.isFinite(opening)||opening<0||opening>1_000_000_000||Math.round(opening*1000)!==opening*1000){
+      setNotice("Check the product name, SKU, selling price, category, unit, reorder level and opening stock.");return;
+    }
     if(!canManage(workspace.role)){setNotice("Only owners, administrators and managers can add products.");return;}
-    setBusy(true);try{
-      const {data:product,error}=await supabase.from("products").insert({organization_id:workspace.id,name,sku,category:pCategory.trim()||null,unit:pUnit.trim()||"unit",cost_price:cost,selling_price:price,reorder_level:reorder,is_active:true}).select("id,name").single();
-      if(error||!product)throw error??new Error("Product not confirmed");
-      let msg="Product "+product.name+" saved.";
-      if(opening>0){const {error:e}=await supabase.from("stock_movements").insert({organization_id:workspace.id,product_id:product.id,movement_type:"opening_balance",quantity_delta:opening,note:"Opening stock recorded in XiAV.",recorded_by:session.user.id});if(e)msg+=" Opening stock could not be recorded.";else msg+=" Opening quantity: "+opening+" "+pUnit+".";}
-      setProductModal(false);setPName("");setPSku("");setPCategory("");setPUnit("piece");setPPrice("");setPCost("");setPReorder("0");setPOpening("0");await refreshData();setNotice(msg);
-    }catch{setNotice("Could not save product. Check whether the SKU is already in use.");}finally{setBusy(false);}
+    setBusy(true);
+    try{
+      const {data,error}=await supabase.rpc("create_product_with_opening_stock",{
+        p_organization_id:workspace.id,
+        p_sku:sku,
+        p_name:name,
+        p_category:category||null,
+        p_unit:unit,
+        p_cost_price:cost,
+        p_selling_price:price,
+        p_reorder_level:reorder,
+        p_initial_quantity:opening
+      });
+      if(error)throw error;
+      const product=data as {id?:string;name?:string;initial_quantity?:number;unit?:string}|null;
+      if(!product?.id||!product.name)throw new Error("Product creation was not confirmed");
+      const quantity=Number(product.initial_quantity??opening);
+      const msg="Product "+product.name+" saved."+(quantity>0?" Opening quantity: "+quantity+" "+(product.unit??unit)+" saved in the same transaction.":"");
+      setProductModal(false);setPName("");setPSku("");setPCategory("");setPUnit("piece");setPPrice("");setPCost("");setPReorder("0");setPOpening("0");
+      await refreshData();setNotice(msg);
+    }catch(error){
+      const code=typeof error==="object"&&error!==null&&"code" in error?String((error as {code?:unknown}).code??""):"";
+      if(code==="23505")setNotice("That SKU is already in use. Choose another code; no product or stock was saved.");
+      else if(code==="42501")setNotice("Your workspace role does not allow product creation.");
+      else setNotice("The product was not saved. Check the details and try again. Product and opening stock are saved together, so a failed transaction leaves neither record.");
+    }finally{setBusy(false);}
   };
   const addCustomer=async()=>{
     if(!workspace)return;const name=cName.trim();if(name.length<2||cPhone.length>40||cEmail.length>254||(cEmail.trim()&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cEmail.trim()))){setNotice("Enter a valid customer name and check contact details.");return;}
@@ -225,8 +247,9 @@ export default function App() {
       customers={customers}
       orders={orders}
       stock={stock}
-      onPrepareProduct={(name) => {
-        setPName(name); setPSku(""); setPCategory(""); setPUnit("piece"); setPPrice(""); setPCost(""); setPReorder("0"); setPOpening("0");
+      onPrepareProduct={(draft) => {
+        setPName(draft.name); setPSku(draft.sku); setPCategory(draft.category); setPUnit(draft.unit);
+        setPPrice(draft.sellingPrice); setPCost(draft.costPrice); setPReorder(draft.reorderLevel); setPOpening(draft.initialQuantity);
         setProductModal(true);
       }}
       onPrepareCustomer={(draft) => {
@@ -312,7 +335,7 @@ export default function App() {
       <Field label="CATEGORY (OPTIONAL)" value={pCategory} onChangeText={setPCategory} placeholder="Food products"/>
       <View style={s.two}><View style={{flex:1}}><Field label="UNIT" value={pUnit} onChangeText={setPUnit} placeholder="kg / bag / piece"/></View><View style={{flex:1}}><Field label="SELLING PRICE" value={pPrice} onChangeText={setPPrice} placeholder="0" keyboardType="decimal-pad"/></View></View><Field label="COST PRICE (OPTIONAL)" value={pCost} onChangeText={setPCost} placeholder="Leave blank if unknown" keyboardType="decimal-pad"/>
       <View style={s.two}><View style={{flex:1}}><Field label="REORDER LEVEL" value={pReorder} onChangeText={setPReorder} keyboardType="decimal-pad" placeholder="0"/></View><View style={{flex:1}}><Field label="OPENING STOCK" value={pOpening} onChangeText={setPOpening} keyboardType="decimal-pad" placeholder="0"/></View></View>
-      <Text style={s.small}>Only enter opening stock that you have physically counted.</Text>
+      <Text style={s.small}>Only enter opening stock that you have physically counted. XiAV saves the product and opening stock together.</Text>
       <ActionButton title="Save product" onPress={()=>void addProduct()} loading={busy}/>
     </FormModal>
     <FormModal visible={customerModal} title="Add a customer" subtitle="Save contact details in this business only." onClose={()=>setCustomerModal(false)}>
