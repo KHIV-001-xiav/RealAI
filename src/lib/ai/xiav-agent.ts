@@ -60,14 +60,6 @@ const salesInput = jsonSchema<{ days: 7 | 30 | 90 }>({
   additionalProperties: false,
 });
 
-function formatMoney(value: number, currency: string): string {
-  return new Intl.NumberFormat("en-UG", {
-    style: "currency",
-    currency,
-    maximumFractionDigits: 0,
-  }).format(value);
-}
-
 async function loadStockSnapshot(
   supabase: SupabaseClient,
   organizationId: string,
@@ -92,22 +84,36 @@ async function loadStockSnapshot(
     return { quantities: new Map(), complete: false, movementCount };
   }
 
-  const movementResult = movementCount > 0
-    ? await supabase
-        .from("stock_movements")
-        .select("product_id,quantity_delta")
-        .eq("organization_id", organizationId)
-        .in("product_id", productIds)
-        .range(0, movementCount - 1)
-    : { data: [], error: null };
+  const movements: Array<{ product_id: string; quantity_delta: number }> = [];
+  for (let offset = 0; offset < movementCount; offset += 1000) {
+    const page = await supabase
+      .from("stock_movements")
+      .select("id,created_at,product_id,quantity_delta")
+      .eq("organization_id", organizationId)
+      .in("product_id", productIds)
+      .order("created_at", { ascending: true })
+      .order("id", { ascending: true })
+      .range(offset, Math.min(offset + 999, movementCount - 1));
 
-  if (movementResult.error) throw movementResult.error;
+    if (page.error) throw page.error;
+    movements.push(...(page.data ?? []).map((row) => ({
+      product_id: row.product_id,
+      quantity_delta: Number(row.quantity_delta ?? 0),
+    })));
+
+    if (!page.data?.length) break;
+  }
+
+  // Never present a partial ledger as a real stock quantity.
+  if (movements.length !== movementCount) {
+    return { quantities: new Map(), complete: false, movementCount };
+  }
 
   const quantities = new Map<string, number>();
-  for (const movement of movementResult.data ?? []) {
+  for (const movement of movements) {
     quantities.set(
       movement.product_id,
-      (quantities.get(movement.product_id) ?? 0) + Number(movement.quantity_delta ?? 0),
+      (quantities.get(movement.product_id) ?? 0) + movement.quantity_delta,
     );
   }
 
@@ -223,15 +229,25 @@ export async function runXiAVAgent(input: {
         inputSchema: productSearchInput,
         execute: async ({ query }) => {
           const cleanQuery = query.trim().slice(0, 100);
-          const { data, error } = await supabase.from("products")
-            .select("id,name,sku,category,unit,reorder_level,selling_price")
-            .eq("organization_id", workspace.id).eq("is_active", true)
-            .ilike("name", "%" + cleanQuery.replace(/[%_]/g, "") + "%")
-            .order("name", { ascending: true }).limit(15);
+          const pattern = "%" + cleanQuery.replace(/[%_]/g, "") + "%";
+          const [byName, bySku] = await Promise.all([
+            supabase.from("products")
+              .select("id,name,sku,category,unit,reorder_level,selling_price")
+              .eq("organization_id", workspace.id).eq("is_active", true)
+              .ilike("name", pattern)
+              .order("name", { ascending: true }).limit(15),
+            supabase.from("products")
+              .select("id,name,sku,category,unit,reorder_level,selling_price")
+              .eq("organization_id", workspace.id).eq("is_active", true)
+              .ilike("sku", pattern)
+              .order("name", { ascending: true }).limit(15),
+          ]);
 
-          if (error) throw new Error("Product search could not be completed.");
+          if (byName.error || bySku.error) throw new Error("Product search could not be completed.");
 
-          const products = data ?? [];
+          const products = Array.from(new Map(
+            [...(byName.data ?? []), ...(bySku.data ?? [])].map((product) => [product.id, product]),
+          ).values()).slice(0, 15);
           const stock = await loadStockSnapshot(
             supabase,
             workspace.id,
