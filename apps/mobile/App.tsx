@@ -4,9 +4,10 @@ import type { Session } from "@supabase/supabase-js";
 import { isSupabaseConfigured, supabase } from "./src/lib/supabase";
 import { VoiceAssistant } from "./src/components/voice-assistant";
 import { StorefrontManager } from "./src/components/storefront-manager";
+import { TradeNetwork } from "./src/components/trade-network";
 import { ActionButton, Badge, BrandMark, BrandLogo, EmptyState, Field, PageScroll, Panel, SectionTitle, StatCard, palette } from "./src/components/ui";
 
-type Tab = "today" | "stock" | "orders" | "customers" | "storefront" | "settings";
+type Tab = "today" | "stock" | "orders" | "customers" | "storefront" | "trade" | "settings";
 type Workspace = { id:string; name:string; slug:string; country_code:string; default_currency:string; role:string };
 type Product = { id:string; name:string; sku:string; category:string|null; unit:string; selling_price:number; reorder_level:number };
 type Customer = { id:string; name:string; business_name:string|null; phone:string|null; email:string|null };
@@ -14,7 +15,7 @@ type Order = { id:string; order_number:string; customer_id:string|null; status:s
 const tabs:Array<{key:Tab;label:string;glyph:string}> = [
   {key:"today",label:"Today",glyph:"⌂"},{key:"stock",label:"Stock",glyph:"▦"},
   {key:"orders",label:"Orders",glyph:"↗"},{key:"customers",label:"Customers",glyph:"♙"},
-  {key:"storefront",label:"Store",glyph:"◇"},{key:"settings",label:"Settings",glyph:"⚙"}
+  {key:"storefront",label:"Store",glyph:"◇"},{key:"trade",label:"Trade",glyph:"⇄"},{key:"settings",label:"Settings",glyph:"⚙"}
 ];
 const uid = () => "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, c => { const r=Math.floor(Math.random()*16); return (c==="x"?r:(r&3)|8).toString(16); });
 const money = (n:number,c="UGX") => c+" "+Math.round(Number(n)||0).toLocaleString("en-UG");
@@ -283,7 +284,7 @@ export default function App() {
 
   const content= !workspace
     ? <PageScroll><View style={s.intro}><Text style={s.eyebrow}>WELCOME TO XIAV</Text><Text style={s.pageTitle}>Start with your business.</Text><Text style={s.muted}>Create a private workspace for your products, customers and orders.</Text></View><Panel><EmptyState title="No business workspace yet" detail="Create a business workspace to start managing its day-to-day operations." action={<ActionButton title="Create business workspace" onPress={()=>setWorkspaceModal(true)}/>} /></Panel></PageScroll>
-    : tab==="today"?today():tab==="stock"?stockPage():tab==="orders"?ordersPage():tab==="customers"?customersPage():tab==="storefront"?<StorefrontManager workspace={workspace} products={products} onChanged={refreshData}/>:settingsPage();
+    : tab==="today"?today():tab==="stock"?stockPage():tab==="orders"?ordersPage():tab==="customers"?customersPage():tab==="storefront"?<StorefrontManager workspace={workspace} products={products} onChanged={refreshData}/>:tab==="trade"?<TradeNetwork workspace={workspace} products={products} stock={stock} userId={session.user.id}/>:settingsPage();
 
   return <SafeAreaView style={s.app}>
     <StatusBar barStyle="light-content"/>
