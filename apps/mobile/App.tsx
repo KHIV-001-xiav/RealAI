@@ -86,7 +86,7 @@ export default function App() {
   const [productModal,setProductModal]=useState(false); const [customerModal,setCustomerModal]=useState(false);
   const [receiptModal,setReceiptModal]=useState(false); const [orderModal,setOrderModal]=useState(false);
   const [workspaceName,setWorkspaceName]=useState(""); const [pName,setPName]=useState(""); const [pSku,setPSku]=useState("");
-  const [pCategory,setPCategory]=useState(""); const [pUnit,setPUnit]=useState("piece"); const [pPrice,setPPrice]=useState("");
+  const [pCategory,setPCategory]=useState(""); const [pUnit,setPUnit]=useState("piece"); const [pPrice,setPPrice]=useState(""); const [pCost,setPCost]=useState("");
   const [pReorder,setPReorder]=useState("0"); const [pOpening,setPOpening]=useState("0");
   const [cName,setCName]=useState(""); const [cBusiness,setCBusiness]=useState(""); const [cPhone,setCPhone]=useState(""); const [cEmail,setCEmail]=useState("");
   const [receiptProduct,setReceiptProduct]=useState<Product|null>(null); const [receiptQty,setReceiptQty]=useState(""); const [receiptNote,setReceiptNote]=useState("");
@@ -157,15 +157,15 @@ export default function App() {
   };
   const addProduct=async()=>{
     if(!workspace||!session?.user.id)return;
-    const price=Number(pPrice),reorder=Number(pReorder||0),opening=Number(pOpening||0),name=pName.trim(),sku=pSku.trim();
-    if(!name||!sku||!Number.isFinite(price)||price<0||!Number.isFinite(reorder)||reorder<0||!Number.isFinite(opening)||opening<0){setNotice("Check the product name, SKU, price, reorder level and opening stock.");return;}
+    const price=Number(pPrice),cost=pCost.trim()===""?null:Number(pCost),reorder=Number(pReorder||0),opening=Number(pOpening||0),name=pName.trim(),sku=pSku.trim();
+    if(!name||!sku||!Number.isFinite(price)||price<0||(cost!==null&&(!Number.isFinite(cost)||cost<0))||!Number.isFinite(reorder)||reorder<0||!Number.isFinite(opening)||opening<0){setNotice("Check the product name, SKU, price, reorder level and opening stock.");return;}
     if(!canManage(workspace.role)){setNotice("Only owners, administrators and managers can add products.");return;}
     setBusy(true);try{
-      const {data:product,error}=await supabase.from("products").insert({organization_id:workspace.id,name,sku,category:pCategory.trim()||null,unit:pUnit.trim()||"unit",selling_price:price,reorder_level:reorder,is_active:true}).select("id,name").single();
+      const {data:product,error}=await supabase.from("products").insert({organization_id:workspace.id,name,sku,category:pCategory.trim()||null,unit:pUnit.trim()||"unit",cost_price:cost,selling_price:price,reorder_level:reorder,is_active:true}).select("id,name").single();
       if(error||!product)throw error??new Error("Product not confirmed");
       let msg="Product "+product.name+" saved.";
       if(opening>0){const {error:e}=await supabase.from("stock_movements").insert({organization_id:workspace.id,product_id:product.id,movement_type:"opening_balance",quantity_delta:opening,note:"Opening stock recorded in XiAV.",recorded_by:session.user.id});if(e)msg+=" Opening stock could not be recorded.";else msg+=" Opening quantity: "+opening+" "+pUnit+".";}
-      setProductModal(false);setPName("");setPSku("");setPCategory("");setPUnit("piece");setPPrice("");setPReorder("0");setPOpening("0");await refreshData();setNotice(msg);
+      setProductModal(false);setPName("");setPSku("");setPCategory("");setPUnit("piece");setPPrice("");setPCost("");setPReorder("0");setPOpening("0");await refreshData();setNotice(msg);
     }catch{setNotice("Could not save product. Check whether the SKU is already in use.");}finally{setBusy(false);}
   };
   const addCustomer=async()=>{
@@ -281,7 +281,7 @@ export default function App() {
       <Field label="PRODUCT NAME" value={pName} onChangeText={setPName} placeholder="e.g. Maize flour"/>
       <Field label="SKU / PRODUCT CODE" value={pSku} onChangeText={setPSku} placeholder="e.g. MF-001" autoCapitalize="characters"/>
       <Field label="CATEGORY (OPTIONAL)" value={pCategory} onChangeText={setPCategory} placeholder="Food products"/>
-      <View style={s.two}><View style={{flex:1}}><Field label="UNIT" value={pUnit} onChangeText={setPUnit} placeholder="kg / bag / piece"/></View><View style={{flex:1}}><Field label="SELLING PRICE" value={pPrice} onChangeText={setPPrice} placeholder="0" keyboardType="decimal-pad"/></View></View>
+      <View style={s.two}><View style={{flex:1}}><Field label="UNIT" value={pUnit} onChangeText={setPUnit} placeholder="kg / bag / piece"/></View><View style={{flex:1}}><Field label="SELLING PRICE" value={pPrice} onChangeText={setPPrice} placeholder="0" keyboardType="decimal-pad"/></View></View><Field label="COST PRICE (OPTIONAL)" value={pCost} onChangeText={setPCost} placeholder="Leave blank if unknown" keyboardType="decimal-pad"/>
       <View style={s.two}><View style={{flex:1}}><Field label="REORDER LEVEL" value={pReorder} onChangeText={setPReorder} keyboardType="decimal-pad" placeholder="0"/></View><View style={{flex:1}}><Field label="OPENING STOCK" value={pOpening} onChangeText={setPOpening} keyboardType="decimal-pad" placeholder="0"/></View></View>
       <Text style={s.small}>Only enter opening stock that you have physically counted.</Text>
       <ActionButton title="Save product" onPress={()=>void addProduct()} loading={busy}/>
