@@ -6,6 +6,7 @@ import { ActionButton, Badge, Panel, palette } from "./ui";
 
 type Workspace = { id: string; name: string; default_currency: string; role: string };
 type Product = { id: string; name: string; sku: string; category: string | null; unit: string; selling_price: number; reorder_level: number };
+type Customer = { id: string; name: string; business_name: string | null; phone: string | null; email: string | null };
 type Order = { id: string; order_number: string; status: string; payment_status: string; total_amount: number; currency: string; created_at: string };
 type CustomerDraft = { name: string; businessName: string; phone: string; email: string };
 
@@ -332,7 +333,7 @@ export function VoiceAssistant({
             pressed && styles.micButtonPressed,
           ]}
         >
-          <Text style={styles.micGlyph}>{listening ? "■" : "♩"}</Text>
+          <Text style={styles.micGlyph}>{listening ? "■" : "🎙️"}</Text>
         </Pressable>
         <View style={{ flex: 1, gap: 4 }}>
           <Text style={styles.voiceTitle}>{listening ? "I'm listening…" : "Press the microphone to speak"}</Text>
@@ -393,7 +394,7 @@ export function VoiceAssistant({
         </View>
       ) : null}
 
-      <Text style={styles.privacy}>Your microphone is only active after you tap it. Speech is transcribed by your phone’s speech-recognition service; XiAV does not save a voice recording. Business changes still require your confirmation.</Text>
+      <Text style={styles.privacy}>Your microphone is active only after you tap it. Your phone’s speech service transcribes the request and may use on-device or network processing according to its settings. XiAV does not save a voice recording. Business changes still require your confirmation.</Text>
     </Panel>
   );
 }
