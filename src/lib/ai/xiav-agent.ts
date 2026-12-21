@@ -218,7 +218,9 @@ export async function runXiAVAgent(input: {
             productsTruncated: (productCount.count ?? products.length) > products.length,
             stockLedgerRows: stock.movementCount,
             stockTotalsComplete: stock.complete,
-            lowStockProducts: stock.complete ? rows.filter((row) => row.lowStock).length : null,
+            lowStockProducts: stock.complete && (productCount.count ?? products.length) <= products.length
+              ? rows.filter((row) => row.lowStock).length
+              : null,
             products: rows,
           };
         },
