@@ -10,6 +10,7 @@ This is the native phone client for XiAV, built with Expo SDK 58, React Native a
 - Stock: product catalogue, reorder levels, opening balances and received-stock movements.
 - Orders: create and review draft orders using the existing `create_order` database function.
 - Customers: create and search customer contacts.
+- Storefront: configure and publish the public product catalogue, share the store link, review customer order requests, and accept requests into draft orders or decline them.
 - Settings: signed-in account, active workspace and sign-out.
 - Voice assistant: native iOS/Android speech recognition, spoken responses, read-only business reports, and prepared product/customer/stock actions that require a separate confirmation.
 
