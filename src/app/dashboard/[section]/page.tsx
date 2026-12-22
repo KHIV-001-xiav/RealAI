@@ -5,6 +5,7 @@ import { DashboardShell } from "@/components/dashboard-shell";
 import { BusinessModuleView } from "@/components/business-module-view";
 import { CommandCentre } from "@/components/command-centre";
 import { MarketingAgent } from "@/components/marketing-agent";
+import { VideoEditorStudio } from "@/components/video-editor-studio";
 import { MarketIntelligence } from "@/components/market-intelligence";
 import { StorefrontSettings } from "@/components/storefront-settings";
 import { StorefrontOrderQueue, type StorefrontOrderRequest } from "@/components/storefront-order-queue";
@@ -209,6 +210,11 @@ export default async function DashboardModulePage({
             workspaces={workspaces.map((workspace) => ({ id: workspace.id, name: `${workspace.name} · ${workspace.default_currency} · ${workspace.slug}` }))}
           />
           <MarketingAgent
+            workspaces={workspaces.map((workspace) => ({ id: workspace.id, name: `${workspace.name} · ${workspace.default_currency} · ${workspace.slug}` }))}
+            products={agentProducts}
+          />
+
+          <VideoEditorStudio
             workspaces={workspaces.map((workspace) => ({ id: workspace.id, name: `${workspace.name} · ${workspace.default_currency} · ${workspace.slug}` }))}
             products={agentProducts}
           />
