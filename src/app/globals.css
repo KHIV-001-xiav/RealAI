@@ -2725,24 +2725,68 @@ body {
   gap: 12px;
   align-items: end;
 }
-.marketing-video-editor-tools .marketing-field input[type="file"] {
-  width: 100%;
+.marketing-video-editor-tools {
   min-width: 0;
-  padding: 9px;
-  border: 1px solid rgba(136, 166, 209, .2);
-  border-radius: 9px;
-  color: #cbdcf1;
-  background: rgba(7, 19, 34, .9);
+}
+.marketing-video-editor-import {
+  display: grid;
+  gap: 9px;
+  align-content: end;
+  min-width: 0;
+}
+.marketing-video-editor-import-heading {
+  display: grid;
+  gap: 3px;
+}
+.marketing-video-editor-import-heading > span {
+  color: #dceaff;
+  font-size: .72rem;
+  font-weight: 650;
+}
+.marketing-video-editor-import-heading small,
+.marketing-video-editor-still-duration small {
+  color: #8fa7c5;
+  font-size: .62rem;
+  line-height: 1.45;
+}
+.marketing-video-editor-hidden-input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+.marketing-video-editor-import-actions {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 7px;
+  min-width: 0;
+}
+.marketing-video-editor-import-actions .button {
+  min-height: 42px;
+  padding-inline: 8px;
   font-size: .68rem;
 }
-.marketing-video-editor-tools .marketing-field input[type="file"]::file-selector-button {
-  margin-right: 8px;
-  padding: 7px 9px;
-  border: 0;
-  border-radius: 6px;
-  color: #e9f3ff;
-  background: #1d4168;
-  font: inherit;
+.marketing-video-editor-still-duration {
+  align-self: end;
+}
+.marketing-video-editor-still-duration input {
+  width: 100%;
+  max-width: 150px;
+  min-height: 40px;
+  font-size: 16px;
+  font-variant-numeric: tabular-nums;
+}
+.marketing-video-editor-import-actions .button,
+.marketing-video-editor-actions .button,
+.marketing-video-editor-product .button,
+.marketing-video-editor-text .button {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
 }
 .marketing-video-editor-product,
 .marketing-video-editor-text {
@@ -2773,9 +2817,13 @@ body {
   border-radius: 8px;
   background: #071426;
 }
-.marketing-video-editor-canvas [data-shotstack-studio] {
+.marketing-video-editor-canvas[data-shotstack-studio] {
   width: 100%;
   height: 100%;
+  min-width: 0;
+  min-height: 280px;
+  position: relative;
+  isolation: isolate;
 }
 .marketing-video-editor-loading {
   display: grid;
@@ -2790,8 +2838,11 @@ body {
 }
 .marketing-video-editor-timeline {
   width: 100%;
-  min-height: 245px;
+  height: 300px;
+  min-height: 260px;
+  min-width: 0;
   overflow: hidden;
+  overscroll-behavior: contain;
 }
 .marketing-video-editor-timeline > * {
   max-width: 100%;
@@ -2843,17 +2894,52 @@ body {
   .marketing-video-editor-tools {
     grid-template-columns: minmax(0, 1fr);
   }
+  .marketing-video-editor {
+    padding: 12px;
+    border-radius: 14px;
+  }
   .marketing-video-editor-canvas {
-    height: 320px;
+    height: clamp(340px, 54svh, 480px);
+    min-height: 320px;
   }
   .marketing-video-editor-timeline {
-    min-height: 220px;
-    overflow-x: auto;
+    height: 280px;
+    min-height: 260px;
+    overflow: hidden;
+  }
+  .marketing-video-editor-import-actions {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .marketing-video-editor-import-actions .button:first-child {
+    grid-column: 1 / -1;
+  }
+  .marketing-video-editor-still-duration input {
+    max-width: none;
+  }
+  .marketing-video-editor-tools .marketing-field select,
+  .marketing-video-editor-tools .marketing-field input:not([type="file"]) {
+    min-height: 44px;
+    font-size: 16px;
   }
   .marketing-video-editor-actions {
     flex-direction: column;
   }
   .marketing-video-editor-actions .button {
     width: 100%;
+  }
+}
+
+@media (max-width: 380px) {
+  .marketing-video-editor-import-actions {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .marketing-video-editor-import-actions .button:first-child {
+    grid-column: auto;
+  }
+  .marketing-video-editor-summary {
+    gap: 6px;
+  }
+  .marketing-video-editor-summary span {
+    font-size: .59rem;
   }
 }
