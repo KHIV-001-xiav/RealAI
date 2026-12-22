@@ -6,7 +6,10 @@ import { isSupabaseConfigured } from "@/lib/supabase/env";
 export const runtime = "nodejs";
 export const maxDuration = 30;
 
-const FAL_ENDPOINT = "fal-ai/kling-video/v3/standard/image-to-video";
+const FAL_ENDPOINT = "kling/v4.5-preview/image-to-video";
+const VIDEO_COST_USD_PER_SECOND = 0.246;
+const MIN_VIDEO_SECONDS = 3;
+const MAX_VIDEO_SECONDS = 45;
 const FAL_QUEUE_URL = "https://queue.fal.run/" + FAL_ENDPOINT;
 const MAX_BODY_BYTES = 8_192;
 const JOB_LIFETIME_SECONDS = 60 * 60;
@@ -109,6 +112,7 @@ export async function POST(request: NextRequest) {
     productId?: unknown;
     creativeDirection?: unknown;
     confirmPaidGeneration?: unknown;
+    durationSeconds?: unknown;
   };
   try {
     const rawBody = await request.text();
@@ -123,6 +127,12 @@ export async function POST(request: NextRequest) {
   const creativeDirection = typeof body.creativeDirection === "string"
     ? body.creativeDirection.trim().slice(0, 500)
     : "";
+  const durationSeconds = typeof body.durationSeconds === "number"
+    ? Math.floor(body.durationSeconds)
+    : Number.NaN;
+  if (!Number.isInteger(durationSeconds) || durationSeconds < MIN_VIDEO_SECONDS || durationSeconds > MAX_VIDEO_SECONDS) {
+    return jsonError("Choose a video duration between 3 and 45 seconds.", 400);
+  }
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(workspaceId)) {
     return jsonError("Choose a valid business workspace.", 400);
   }
@@ -174,7 +184,7 @@ export async function POST(request: NextRequest) {
 
   const productLabel = String(product.name ?? "the selected product").slice(0, 100);
   const prompt = [
-    "Create a polished, photorealistic five-second product video using the supplied product image as the visual reference.",
+    "Create a polished, photorealistic product video lasting exactly " + durationSeconds + " seconds using the supplied product image as the visual reference.",
     "Product: " + productLabel + ".",
     "Keep the real product faithful to its original shape, packaging, material, colours, label, markings, proportions and visible details.",
     "Use subtle cinematic camera movement, gentle natural lighting and a clean realistic setting. The product remains the clear subject.",
@@ -194,8 +204,8 @@ export async function POST(request: NextRequest) {
         input: {
           start_image_url: imageUrl,
           prompt,
-          duration: "5",
-          generate_audio: false,
+          duration: durationSeconds,
+          resolution: "1080p",
           enable_safety_checker: true,
           negative_prompt: "different product, changed packaging, altered logo, changed label, extra products, fake text, gibberish text, watermark, distorted shape, deformed object, blurry, low quality",
           cfg_scale: 0.65,
@@ -227,9 +237,11 @@ export async function POST(request: NextRequest) {
       ok: true,
       jobToken,
       productName: productLabel,
-      durationSeconds: 5,
+      durationSeconds,
+      resolution: "1080p",
+      estimatedCostUsd: Number((durationSeconds * VIDEO_COST_USD_PER_SECOND).toFixed(2)),
       audioIncluded: false,
-      message: "Your five-second video is in production. XiAV will show the preview here when it is ready.",
+      message: "Your " + durationSeconds + "-second 1080p video is in production. XiAV will show the preview here when it is ready.",
     },
     { headers: { "Cache-Control": "no-store" } },
   );
