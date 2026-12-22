@@ -35,6 +35,12 @@ const agents = [
     tasks: ["Lead follow-up", "Quotations", "Sales summaries"],
   },
   {
+    name: "Marketing agent",
+    symbol: "◇",
+    description: "Product campaigns grounded in your real catalogue and sales records.",
+    tasks: ["Platform-specific drafts", "Local-language copy", "Campaign ideas"],
+  },
+  {
     name: "Inventory agent",
     symbol: "▦",
     description: "Stock levels, low-stock alerts and movements.",
@@ -430,7 +436,7 @@ export function CommandCentre({ workspaces, products }: { workspaces: WorkspaceC
             Specialist agents for the work that keeps your business moving.
           </p>
         </div>
-        <span className="agent-count">5 specialist roles</span>
+        <span className="agent-count">6 specialist roles</span>
       </div>
 
       <div className="agent-grid">
@@ -440,7 +446,7 @@ export function CommandCentre({ workspaces, products }: { workspaces: WorkspaceC
               <span className="agent-symbol" aria-hidden="true">
                 {agent.symbol}
               </span>
-              <span className="agent-status">{agent.name === "Operations agent" ? "Read-only active" : agent.name === "Inventory agent" || agent.name === "Customer care agent" ? "Approval actions" : "In development"}</span>
+              <span className="agent-status">{agent.name === "Operations agent" ? "Read-only active" : agent.name === "Marketing agent" ? "Drafts with review" : agent.name === "Inventory agent" || agent.name === "Customer care agent" ? "Approval actions" : "In development"}</span>
             </div>
             <h3>{agent.name}</h3>
             <p>{agent.description}</p>

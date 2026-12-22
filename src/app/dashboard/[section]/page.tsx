@@ -4,6 +4,7 @@ import { isSupabaseConfigured } from "@/lib/supabase/env";
 import { DashboardShell } from "@/components/dashboard-shell";
 import { BusinessModuleView } from "@/components/business-module-view";
 import { CommandCentre } from "@/components/command-centre";
+import { MarketingAgent } from "@/components/marketing-agent";
 import { StorefrontSettings } from "@/components/storefront-settings";
 import { StorefrontOrderQueue, type StorefrontOrderRequest } from "@/components/storefront-order-queue";
 
@@ -199,6 +200,10 @@ export default async function DashboardModulePage({
             </div>
           </div>
           <CommandCentre
+            workspaces={workspaces.map((workspace) => ({ id: workspace.id, name: `${workspace.name} · ${workspace.default_currency} · ${workspace.slug}` }))}
+            products={agentProducts}
+          />
+          <MarketingAgent
             workspaces={workspaces.map((workspace) => ({ id: workspace.id, name: `${workspace.name} · ${workspace.default_currency} · ${workspace.slug}` }))}
             products={agentProducts}
           />
