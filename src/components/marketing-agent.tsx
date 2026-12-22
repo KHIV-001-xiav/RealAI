@@ -43,6 +43,7 @@ export function MarketingAgent({
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [approved, setApproved] = useState(false);
 
   const workspaceProducts = products.filter((product) => product.organization_id === workspaceId);
 
@@ -67,7 +68,7 @@ export function MarketingAgent({
       "CTA: " + (ctaText || "Use a truthful low-pressure action; never invent contact details, addresses, URLs or social handles.") + ".",
       "Use getInventorySummary. Verify a chosen product with searchProducts. getSalesSummary (30 days) is broad context only, not product-level proof.",
       "Use exact active product names, recorded prices and currency. Mention availability only if stock is complete and quantity is positive. Never use cost prices.",
-      "Never invent offers, discounts, urgency, reviews, testimonials, features, locations, delivery, contacts, guarantees, certifications or business history. Do not expose customer data. Mark unknown facts.",
+      "Never invent offers, discounts, urgency, reviews, testimonials, features, locations, delivery, contacts, guarantees, certifications or business history. Treat owner notes as unverified and flag claims for confirmation. Do not expose customer data. Mark unknown facts.",
       "Return a hook, platform-specific copy/script, CTA, relevant hashtags, real-photo/video direction and a fact-check note. TikTok: short script plus on-screen text. WhatsApp Status: concise frames. Flag local-language copy for native review.",
       "DRAFT ONLY: do not publish, schedule, send or save externally. No business writes. Owner reviews and posts manually. Never generate product photos."
     ].join("\n");
@@ -79,6 +80,7 @@ export function MarketingAgent({
 
     setBusy(true);
     setCopied(false);
+    setApproved(false);
     setDraft("");
     setNotice("The Marketing Agent is checking this workspace's product and sales records…");
     try {
@@ -113,6 +115,10 @@ export function MarketingAgent({
 
   async function copyDraft() {
     if (!draft) return;
+    if (!approved) {
+      setNotice("Review the draft and confirm approval before copying it for posting.");
+      return;
+    }
     try {
       await navigator.clipboard.writeText(draft);
       setCopied(true);
@@ -236,11 +242,6 @@ export function MarketingAgent({
           <button className="button button-primary" type="submit" disabled={busy || workspaces.length === 0}>
             {busy ? "Creating campaign…" : draft ? "Regenerate draft" : "Generate marketing draft"}
           </button>
-          {draft && (
-            <button className="button button-secondary" type="button" onClick={copyDraft}>
-              {copied ? "Copied" : "Copy full draft"}
-            </button>
-          )}
         </div>
       </form>
 
@@ -255,11 +256,19 @@ export function MarketingAgent({
               <p className="eyebrow">YOUR DRAFT · NOT PUBLISHED</p>
               <h3>{platform} campaign</h3>
             </div>
-            <button className="button button-secondary" type="button" onClick={copyDraft}>
-              {copied ? "Copied" : "Copy"}
-            </button>
           </div>
           <pre>{draft}</pre>
+          <label className="marketing-agent-approval">
+            <input
+              type="checkbox"
+              checked={approved}
+              onChange={(event) => { setApproved(event.target.checked); setCopied(false); }}
+            />
+            <span>I have reviewed the product facts, prices, availability and wording. I approve this draft for manual posting.</span>
+          </label>
+          <button className="button button-primary marketing-agent-approve-button" type="button" onClick={copyDraft} disabled={!approved}>
+            {copied ? "Approved and copied" : approved ? "Approve & copy draft" : "Review draft to unlock copying"}
+          </button>
           <p className="marketing-agent-review-note">
             Review every price, availability statement and local-language phrase before posting. Add only real photos or videos of the actual product.
           </p>
