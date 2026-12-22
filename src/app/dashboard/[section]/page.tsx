@@ -19,7 +19,7 @@ type Customer = {
 };
 type ProductRow = {
   id: string; organization_id: string; name: string; sku: string; category: string | null;
-  unit: string; cost_price: number | null; selling_price: number; reorder_level: number; is_active: boolean;
+  unit: string; cost_price: number | null; selling_price: number; reorder_level: number; is_active: boolean; image_path: string | null;
 };
 type OrderRow = {
   id: string; organization_id: string; order_number: string; customer_id: string | null;
@@ -83,7 +83,7 @@ export default async function DashboardModulePage({
       ? supabase.from("customers").select("id,organization_id,name,business_name,phone,email,is_active,created_at").in("organization_id", activeOrganizationIds).order("created_at", { ascending: false }).limit(500)
       : Promise.resolve({ data: [], error: null }),
     activeOrganizationIds.length > 0
-      ? supabase.from("products").select("id,organization_id,name,sku,category,unit,cost_price,selling_price,reorder_level,is_active").in("organization_id", activeOrganizationIds).eq("is_active", true).order("name", { ascending: true }).limit(500)
+      ? supabase.from("products").select("id,organization_id,name,sku,category,unit,cost_price,selling_price,reorder_level,is_active,image_path").in("organization_id", activeOrganizationIds).eq("is_active", true).order("name", { ascending: true }).limit(500)
       : Promise.resolve({ data: [], error: null }),
     activeOrganizationIds.length > 0
       ? supabase.from("orders").select("id,organization_id,order_number,customer_id,status,payment_status,total_amount,currency,created_at").in("organization_id", activeOrganizationIds).order("created_at", { ascending: false }).limit(500)
@@ -146,6 +146,7 @@ export default async function DashboardModulePage({
     name: product.name,
     sku: product.sku,
     unit: product.unit,
+    image_path: product.image_path,
     workspace_name: workspaceLabelById.get(product.organization_id) ?? "Business workspace",
   }));
   const products = productRows.map((product) => ({
