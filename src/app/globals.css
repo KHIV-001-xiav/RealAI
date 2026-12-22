@@ -2115,3 +2115,37 @@ body {
     align-items: flex-start;
   }
 }
+
+.marketing-agent-approval {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 13px;
+  border: 1px solid rgba(136, 166, 209, .2);
+  border-radius: 9px;
+  color: #b8cce2;
+  background: rgba(12, 27, 46, .55);
+  font-size: .7rem;
+  line-height: 1.55;
+  cursor: pointer;
+}
+.marketing-agent-approval input {
+  flex: 0 0 auto;
+  width: 17px;
+  height: 17px;
+  margin: 1px 0 0;
+  accent-color: #55c6b2;
+}
+.marketing-agent-approve-button {
+  justify-self: start;
+  min-height: 42px;
+}
+.marketing-agent-approve-button:disabled {
+  opacity: .55;
+  cursor: not-allowed;
+}
+@media (max-width: 600px) {
+  .marketing-agent-approve-button {
+    width: 100%;
+  }
+}
