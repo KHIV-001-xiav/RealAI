@@ -140,6 +140,7 @@ export function VideoEditorStudio({
   const [uploading, setUploading] = useState(false);
   const [loadingProjects, setLoadingProjects] = useState(false);
   const [revision, setRevision] = useState(0);
+  const [projectDirty, setProjectDirty] = useState(false);
   const [notice, setNotice] = useState("");
   const [editorError, setEditorError] = useState("");
 
@@ -148,7 +149,6 @@ export function VideoEditorStudio({
     [products, workspaceId],
   );
   const selectedProduct = workspaceProducts.find((product) => product.id === productId);
-  const selectedWorkspace = workspaces.find((workspace) => workspace.id === workspaceId);
   const durationSeconds = editRef.current?.totalDuration ?? 0;
 
   useEffect(() => {
@@ -176,10 +176,11 @@ export function VideoEditorStudio({
         await controls.load();
         void controls;
 
-        edit.events.on("edit:changed", () => setRevision((value) => value + 1));
-        edit.events.on("clip:added", () => setRevision((value) => value + 1));
-        edit.events.on("clip:deleted", () => setRevision((value) => value + 1));
-        edit.events.on("clip:updated", () => setRevision((value) => value + 1));
+        const unsubscribeEditChanged = edit.events.on("edit:changed", () => {
+          setRevision((value) => value + 1);
+          setProjectDirty(true);
+        });
+        unsubscribeRef.current = unsubscribeEditChanged;
 
         editRef.current = edit;
         canvasRef.current = canvas;
@@ -410,6 +411,7 @@ export function VideoEditorStudio({
         return;
       }
       setCurrentProjectId(result.project.id);
+      setProjectDirty(false);
       setProjects((previous) =>
         [result.project!, ...previous.filter((item) => item.id !== result.project!.id)]
           .sort((a, b) => Date.parse(b.updated_at) - Date.parse(a.updated_at))
@@ -431,6 +433,7 @@ export function VideoEditorStudio({
       const refreshed = await refreshPrivateAssetUrls(project.edit_json, createClient());
       await edit.loadEdit(refreshed);
       setCurrentProjectId(project.id);
+      setProjectDirty(false);
       setProjectTitle(project.title);
       setPlatform(project.platform as (typeof platforms)[number]);
       setAspectRatio(project.aspect_ratio);
@@ -444,8 +447,10 @@ export function VideoEditorStudio({
   async function startNewProject() {
     const edit = editRef.current;
     if (!edit || !editorReady) return;
+    if (projectDirty && !window.confirm("Discard the unsaved video edits and start a new project?")) return;
     try {
       await edit.loadEdit(blankEdit(aspectRatio));
+      setProjectDirty(false);
       setCurrentProjectId(null);
       setProjectTitle("New video project");
       setRevision((value) => value + 1);
@@ -504,8 +509,21 @@ export function VideoEditorStudio({
           <span>Business workspace</span>
           <select
             value={workspaceId}
-            onChange={(event) => {
-              setWorkspaceId(event.target.value);
+            onChange={async (event) => {
+              const nextWorkspaceId = event.target.value;
+              if (nextWorkspaceId === workspaceId) return;
+              if (projectDirty && !window.confirm("You have unsaved video edits. Switch business workspaces and discard them? Choose Cancel to save your project first.")) return;
+              const edit = editRef.current;
+              if (edit) {
+                try {
+                  await edit.loadEdit(blankEdit(aspectRatio));
+                } catch {
+                  setNotice("XiAV could not clear the current timeline. Your workspace has not been changed.");
+                  return;
+                }
+              }
+              setProjectDirty(false);
+              setWorkspaceId(nextWorkspaceId);
               setProductId("");
               setCurrentProjectId(null);
               setProjectTitle("New video project");
@@ -522,7 +540,7 @@ export function VideoEditorStudio({
         </label>
         <label className="marketing-field">
           <span>Publishing platform</span>
-          <select value={platform} onChange={(event) => setPlatform(event.target.value as (typeof platforms)[number])} disabled={!workspaceId || saving}>
+          <select value={platform} onChange={(event) => { setPlatform(event.target.value as (typeof platforms)[number]); setProjectDirty(true); }} disabled={!workspaceId || saving}>
             {platforms.map((item) => <option key={item} value={item}>{item}</option>)}
           </select>
         </label>
