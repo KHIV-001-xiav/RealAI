@@ -128,7 +128,7 @@ export async function POST(request: NextRequest) {
     ? body.creativeDirection.trim().slice(0, 500)
     : "";
   const durationSeconds = typeof body.durationSeconds === "number"
-    ? Math.floor(body.durationSeconds)
+    ? body.durationSeconds
     : Number.NaN;
   if (!Number.isInteger(durationSeconds) || durationSeconds < MIN_VIDEO_SECONDS || durationSeconds > MAX_VIDEO_SECONDS) {
     return jsonError("Choose a video duration between 3 and 45 seconds.", 400);
