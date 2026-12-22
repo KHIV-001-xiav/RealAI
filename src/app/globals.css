@@ -1932,3 +1932,186 @@ body {
   .storefront-request-actions .button { width: 100%; }
   .storefront-request-history-list article { align-items: flex-start; flex-direction: column; }
 }
+
+
+/* XiAV Marketing Agent */
+.marketing-agent-panel {
+  display: grid;
+  gap: 17px;
+  margin-top: 24px;
+  padding: clamp(16px, 2.5vw, 24px);
+  border: 1px solid rgba(91, 151, 230, .22);
+  border-radius: 15px;
+  background: linear-gradient(145deg, rgba(14, 31, 53, .94), rgba(7, 18, 33, .96));
+  box-shadow: 0 16px 38px rgba(0, 0, 0, .18);
+}
+.marketing-agent-heading,
+.marketing-agent-result-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px;
+}
+.marketing-agent-heading h2 {
+  margin: 7px 0 8px;
+  color: #e5f0ff;
+  font-size: clamp(1.25rem, 3vw, 1.65rem);
+  letter-spacing: -.035em;
+}
+.marketing-agent-heading .muted {
+  max-width: 690px;
+  margin: 0;
+  line-height: 1.65;
+}
+.marketing-agent-status {
+  flex: 0 0 auto;
+  padding: 6px 10px;
+  border: 1px solid rgba(76, 220, 192, .22);
+  border-radius: 99px;
+  color: #9ce7d5;
+  background: rgba(45, 173, 146, .08);
+  font-size: .65rem;
+  font-weight: 800;
+}
+.marketing-agent-safety {
+  padding: 13px 14px;
+  border: 1px solid rgba(76, 220, 192, .16);
+  border-radius: 10px;
+  background: rgba(38, 143, 124, .07);
+}
+.marketing-agent-safety strong {
+  color: #b9f1df;
+  font-size: .78rem;
+}
+.marketing-agent-safety p {
+  margin: 5px 0 0;
+  color: #91adbe;
+  font-size: .7rem;
+  line-height: 1.65;
+}
+.marketing-agent-form {
+  display: grid;
+  gap: 13px;
+}
+.marketing-field {
+  display: grid;
+  min-width: 0;
+  gap: 6px;
+}
+.marketing-field > span {
+  color: #b5c8e0;
+  font-size: .69rem;
+  font-weight: 700;
+}
+.marketing-field > span small {
+  color: #7f96b1;
+  font-size: .63rem;
+  font-weight: 500;
+}
+.marketing-field input,
+.marketing-field select,
+.marketing-field textarea {
+  width: 100%;
+  min-width: 0;
+  min-height: 42px;
+  padding: 10px 11px;
+  border: 1px solid rgba(136, 166, 209, .2);
+  border-radius: 8px;
+  outline: none;
+  color: #e4efff;
+  background: #101f35;
+  font: inherit;
+  font-size: .74rem;
+}
+.marketing-field textarea {
+  resize: vertical;
+  line-height: 1.55;
+}
+.marketing-field input:focus,
+.marketing-field select:focus,
+.marketing-field textarea:focus {
+  border-color: #5799f7;
+}
+.marketing-field input::placeholder,
+.marketing-field textarea::placeholder {
+  color: #7187a4;
+}
+.marketing-field small {
+  color: #829ab8;
+  font-size: .63rem;
+  line-height: 1.5;
+}
+.marketing-field-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.marketing-agent-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 9px;
+}
+.marketing-agent-actions .button {
+  min-height: 42px;
+}
+.marketing-agent-notice {
+  margin: 0;
+  color: #91b5d7;
+  font-size: .68rem;
+  line-height: 1.6;
+}
+.marketing-agent-result {
+  display: grid;
+  gap: 12px;
+  padding: 15px;
+  border: 1px solid rgba(91, 151, 230, .2);
+  border-radius: 11px;
+  background: rgba(5, 14, 27, .58);
+}
+.marketing-agent-result-heading {
+  align-items: center;
+}
+.marketing-agent-result-heading h3 {
+  margin: 5px 0 0;
+  color: #e0edff;
+  font-size: .95rem;
+}
+.marketing-agent-result pre {
+  max-height: 620px;
+  overflow: auto;
+  margin: 0;
+  padding: 13px;
+  border: 1px solid rgba(136, 166, 209, .13);
+  border-radius: 8px;
+  color: #d5e4f7;
+  background: rgba(12, 27, 46, .8);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font: inherit;
+  font-size: .74rem;
+  line-height: 1.7;
+}
+.marketing-agent-review-note {
+  margin: 0;
+  color: #8ba3bd;
+  font-size: .65rem;
+  line-height: 1.6;
+}
+@media (max-width: 600px) {
+  .marketing-field-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .marketing-agent-heading {
+    flex-direction: column;
+  }
+  .marketing-agent-actions {
+    display: grid;
+    grid-template-columns: 1fr;
+  }
+  .marketing-agent-actions .button {
+    width: 100%;
+  }
+  .marketing-agent-result-heading {
+    align-items: flex-start;
+  }
+}
