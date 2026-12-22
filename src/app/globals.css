@@ -2523,3 +2523,44 @@ body {
     margin-top: 2px;
   }
 }
+
+
+/* Owner-selected video length and transparent cost disclosure */
+.marketing-video-duration-field {
+  display: grid;
+  gap: .55rem;
+}
+.marketing-video-duration-field input[type="range"] {
+  width: 100%;
+  accent-color: #83b7ff;
+  cursor: pointer;
+}
+.marketing-video-duration-scale {
+  display: flex;
+  justify-content: space-between;
+  gap: .5rem;
+  color: #8da5c0;
+  font-size: .65rem;
+}
+.marketing-video-cost-estimate {
+  display: grid;
+  gap: .35rem;
+  padding: .9rem 1rem;
+  border: 1px solid rgba(91, 151, 230, .24);
+  border-radius: .8rem;
+  background: rgba(17, 36, 62, .66);
+}
+.marketing-video-cost-estimate span {
+  color: #a8bdd5;
+  font-size: .72rem;
+}
+.marketing-video-cost-estimate strong {
+  color: #e1efff;
+  font-size: 1.25rem;
+  font-variant-numeric: tabular-nums;
+}
+.marketing-video-cost-estimate small {
+  color: #8da5c0;
+  font-size: .66rem;
+  line-height: 1.55;
+}
