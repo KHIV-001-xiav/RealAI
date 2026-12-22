@@ -2564,3 +2564,122 @@ body {
   font-size: .66rem;
   line-height: 1.55;
 }
+
+
+/* XiAV connected video campaign series planner */
+.marketing-series-planner {
+  display: grid;
+  gap: 1rem;
+  margin: 1.25rem 0;
+  padding: clamp(1rem, 3vw, 1.5rem);
+  border: 1px solid rgba(91, 151, 230, .28);
+  border-radius: 1.1rem;
+  background: linear-gradient(145deg, rgba(13, 28, 49, .96), rgba(7, 17, 32, .98));
+}
+.marketing-series-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+}
+.marketing-series-heading h3 {
+  margin: 6px 0 7px;
+  color: #e3efff;
+  font-size: 1.05rem;
+  letter-spacing: -.025em;
+}
+.marketing-series-heading .muted {
+  max-width: 690px;
+  margin: 0;
+  font-size: .72rem;
+  line-height: 1.6;
+}
+.marketing-series-note {
+  padding: 12px 14px;
+  border: 1px solid rgba(91, 151, 230, .2);
+  border-radius: 10px;
+  background: rgba(31, 67, 111, .17);
+}
+.marketing-series-note strong {
+  color: #d8eaff;
+  font-size: .76rem;
+}
+.marketing-series-note p {
+  margin: 5px 0 0;
+  color: #95acc5;
+  font-size: .68rem;
+  line-height: 1.6;
+}
+.marketing-series-context {
+  display: grid;
+  gap: 4px;
+  padding: 11px 13px;
+  border: 1px solid rgba(136, 166, 209, .15);
+  border-radius: 9px;
+  background: rgba(5, 14, 27, .55);
+}
+.marketing-series-context > span,
+.marketing-series-context small {
+  color: #8fa7c2;
+  font-size: .65rem;
+}
+.marketing-series-context strong {
+  color: #e0edff;
+  font-size: .8rem;
+}
+.marketing-series-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.marketing-series-grid input[type="range"] {
+  width: 100%;
+  accent-color: #83b7ff;
+  cursor: pointer;
+}
+.marketing-series-form,
+.marketing-series-editor {
+  display: grid;
+  gap: 13px;
+}
+.marketing-series-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.marketing-series-actions .button {
+  min-height: 42px;
+}
+.marketing-series-actions .button:disabled {
+  opacity: .55;
+  cursor: not-allowed;
+}
+.marketing-series-cost-note {
+  color: #91a9c4;
+  font-size: .66rem;
+  line-height: 1.5;
+}
+.marketing-series-editor {
+  padding-top: .25rem;
+  border-top: 1px solid rgba(136, 166, 209, .13);
+}
+.marketing-series-planner .marketing-campaign-editor {
+  min-height: 320px;
+  line-height: 1.65;
+}
+@media (max-width: 600px) {
+  .marketing-series-heading {
+    flex-direction: column;
+  }
+  .marketing-series-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .marketing-series-actions {
+    align-items: stretch;
+    flex-direction: column;
+  }
+  .marketing-series-actions .button {
+    width: 100%;
+  }
+}
