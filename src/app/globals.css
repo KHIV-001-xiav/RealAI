@@ -2235,3 +2235,92 @@ body {
     justify-self: start;
   }
 }
+
+
+/* XiAV persistent marketing campaign library */
+.marketing-campaign-library {
+  display: grid;
+  gap: 0.85rem;
+  margin: 1.2rem 0;
+  padding: 1rem;
+  border: 1px solid rgba(91, 151, 230, .2);
+  border-radius: 11px;
+  background: rgba(8, 20, 36, .72);
+}
+.marketing-campaign-library-heading,
+.marketing-campaign-list-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.marketing-campaign-library-heading h3 {
+  margin: 5px 0 0;
+  color: #e0edff;
+  font-size: .95rem;
+}
+.marketing-campaign-list {
+  display: grid;
+  gap: 8px;
+}
+.marketing-campaign-list-item {
+  min-width: 0;
+  padding: 10px 11px;
+  border: 1px solid rgba(136, 166, 209, .14);
+  border-radius: 9px;
+  background: rgba(13, 29, 49, .82);
+}
+.marketing-campaign-list-copy {
+  display: grid;
+  min-width: 0;
+  gap: 4px;
+}
+.marketing-campaign-list-copy strong {
+  overflow-wrap: anywhere;
+  color: #dceaff;
+  font-size: .74rem;
+}
+.marketing-campaign-list-copy span,
+.marketing-campaign-list-copy small {
+  color: #8da5c0;
+  font-size: .64rem;
+  line-height: 1.45;
+}
+.marketing-campaign-list-item .button {
+  flex: 0 0 auto;
+  min-height: 36px;
+  padding: 7px 11px;
+  font-size: .68rem;
+}
+.marketing-campaign-editor {
+  width: 100%;
+  min-height: 250px;
+  padding: 13px;
+  border: 1px solid rgba(136, 166, 209, .18);
+  border-radius: 9px;
+  outline: none;
+  color: #d5e4f7;
+  background: rgba(12, 27, 46, .8);
+  resize: vertical;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font: inherit;
+  font-size: .74rem;
+  line-height: 1.7;
+}
+.marketing-campaign-editor:focus {
+  border-color: #5799f7;
+}
+.marketing-campaign-saved-hint {
+  align-self: center;
+  color: #8ba3bd;
+  font-size: .65rem;
+}
+@media (max-width: 480px) {
+  .marketing-campaign-list-item {
+    align-items: flex-start;
+  }
+  .marketing-campaign-list-item .button {
+    margin-top: 2px;
+  }
+}

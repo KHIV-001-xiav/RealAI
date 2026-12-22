@@ -14,6 +14,24 @@ type ProductChoice = {
 };
 
 type VideoState = "idle" | "queued" | "ready" | "failed";
+type SavedCampaign = {
+  id: string;
+  organization_id: string;
+  product_id: string | null;
+  product_name_snapshot: string | null;
+  title: string;
+  platform: string;
+  goal: string;
+  tone: string;
+  language: string;
+  audience: string | null;
+  campaign_details: string | null;
+  call_to_action: string | null;
+  draft_content: string;
+  status: "draft" | "archived";
+  created_at: string;
+  updated_at: string;
+};
 
 const platforms = ["Instagram", "Facebook", "WhatsApp Status", "TikTok", "YouTube Shorts", "X"] as const;
 const goals = [
@@ -54,9 +72,49 @@ export function MarketingAgent({
   const [videoUrl, setVideoUrl] = useState("");
   const [videoNotice, setVideoNotice] = useState("");
   const [videoBusy, setVideoBusy] = useState(false);
+  const [savedCampaigns, setSavedCampaigns] = useState<SavedCampaign[]>([]);
+  const [campaignsLoading, setCampaignsLoading] = useState(false);
+  const [currentCampaignId, setCurrentCampaignId] = useState<string | null>(null);
+  const [saveBusy, setSaveBusy] = useState(false);
 
   const workspaceProducts = products.filter((product) => product.organization_id === workspaceId);
   const selectedVideoProduct = workspaceProducts.find((product) => product.id === productId);
+
+  useEffect(() => {
+    if (!workspaceId) {
+      setSavedCampaigns([]);
+      setCampaignsLoading(false);
+      return;
+    }
+
+    let cancelled = false;
+    setCampaignsLoading(true);
+    fetch("/api/marketing/campaigns?workspaceId=" + encodeURIComponent(workspaceId), {
+      method: "GET",
+      credentials: "same-origin",
+      cache: "no-store",
+    })
+      .then(async (response) => {
+        const result = await response.json().catch(() => null) as
+          | { ok?: boolean; campaigns?: SavedCampaign[]; error?: string }
+          | null;
+        if (!response.ok || !result?.ok) {
+          throw new Error(result?.error || "Saved campaigns could not be loaded.");
+        }
+        if (!cancelled) setSavedCampaigns(Array.isArray(result.campaigns) ? result.campaigns : []);
+      })
+      .catch((error: unknown) => {
+        if (!cancelled) {
+          setSavedCampaigns([]);
+          setNotice(error instanceof Error ? error.message : "Saved campaigns could not be loaded.");
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setCampaignsLoading(false);
+      });
+
+    return () => { cancelled = true; };
+  }, [workspaceId]);
 
   useEffect(() => {
     if (!videoJobToken || videoState !== "queued") return;
@@ -169,6 +227,81 @@ export function MarketingAgent({
     }
   }
 
+  function openCampaign(campaign: SavedCampaign) {
+    setCurrentCampaignId(campaign.id);
+    setProductId(campaign.product_id ?? "");
+    setPlatform(campaign.platform as (typeof platforms)[number]);
+    setGoal(campaign.goal as (typeof goals)[number]);
+    setTone(campaign.tone as (typeof tones)[number]);
+    setLanguage(campaign.language as (typeof languages)[number]);
+    setAudience(campaign.audience ?? "");
+    setCampaignDetails(campaign.campaign_details ?? "");
+    setCallToAction(campaign.call_to_action ?? "");
+    setDraft(campaign.draft_content);
+    setApproved(false);
+    setCopied(false);
+    setVideoUrl("");
+    setVideoState("idle");
+    setVideoJobToken("");
+    setNotice("Loaded “" + campaign.title + "”. Edit the draft and save your changes when ready.");
+  }
+
+  async function saveCampaign() {
+    if (!draft.trim() || saveBusy) {
+      if (!draft.trim()) setNotice("Write or generate campaign content before saving.");
+      return;
+    }
+    if (!workspaceId) {
+      setNotice("Choose the workspace for this campaign before saving.");
+      return;
+    }
+
+    setSaveBusy(true);
+    setNotice(currentCampaignId ? "Saving your campaign changes…" : "Saving this campaign to the workspace library…");
+    try {
+      const response = await fetch("/api/marketing/campaigns", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          id: currentCampaignId,
+          workspaceId,
+          productId: productId || null,
+          title: platform + " · " + goal,
+          platform,
+          goal,
+          tone,
+          language,
+          audience,
+          campaignDetails,
+          callToAction,
+          draftContent: draft,
+        }),
+      });
+      const result = await response.json().catch(() => null) as
+        | { ok?: boolean; campaign?: SavedCampaign; saved?: "created" | "updated"; error?: string }
+        | null;
+
+      if (!response.ok || !result?.ok || !result.campaign) {
+        setNotice(result?.error || "XiAV could not save this campaign. Try again.");
+        return;
+      }
+
+      const savedCampaign = result.campaign;
+      setCurrentCampaignId(savedCampaign.id);
+      setSavedCampaigns((previous) =>
+        [savedCampaign, ...previous.filter((item) => item.id !== savedCampaign.id)]
+          .sort((a, b) => Date.parse(b.updated_at) - Date.parse(a.updated_at))
+          .slice(0, 30),
+      );
+      setNotice(result.saved === "updated" ? "Campaign changes saved to this workspace." : "Campaign saved to this workspace. You can reopen it later.");
+    } catch {
+      setNotice("XiAV could not reach the campaign library. Your draft is still on this screen.");
+    } finally {
+      setSaveBusy(false);
+    }
+  }
+
   async function generateVideo() {
     if (videoBusy) return;
     if (!workspaceId) {
@@ -266,7 +399,7 @@ export function MarketingAgent({
           <span>Business workspace</span>
           <select
             value={workspaceId}
-            onChange={(event) => { setWorkspaceId(event.target.value); setProductId(""); }}
+            onChange={(event) => { setWorkspaceId(event.target.value); setProductId(""); setCurrentCampaignId(null); setDraft(""); setApproved(false); setCopied(false); }}
             disabled={busy}
             required
           >
@@ -362,6 +495,43 @@ export function MarketingAgent({
         {notice || "Select a workspace and campaign goal to begin."}
       </p>
 
+      {workspaceId && (
+        <section className="marketing-campaign-library" aria-label="Saved marketing campaigns">
+          <div className="marketing-campaign-library-heading">
+            <div>
+              <p className="eyebrow">WORKSPACE CAMPAIGN LIBRARY</p>
+              <h3>Saved campaigns</h3>
+            </div>
+            <span className="marketing-agent-status">{savedCampaigns.length} saved</span>
+          </div>
+          {campaignsLoading ? (
+            <p className="marketing-agent-review-note">Loading saved campaigns…</p>
+          ) : savedCampaigns.length === 0 ? (
+            <p className="marketing-agent-review-note">No saved campaigns yet. Generate a draft and save it here to return to it later.</p>
+          ) : (
+            <div className="marketing-campaign-list">
+              {savedCampaigns.map((campaign) => (
+                <article className="marketing-campaign-list-item" key={campaign.id}>
+                  <div className="marketing-campaign-list-copy">
+                    <strong>{campaign.title}</strong>
+                    <span>{campaign.product_name_snapshot || "Brand campaign"} · {campaign.language}</span>
+                    <small>Updated {new Date(campaign.updated_at).toLocaleString()}</small>
+                  </div>
+                  <button
+                    className="button button-secondary"
+                    type="button"
+                    onClick={() => openCampaign(campaign)}
+                    disabled={busy || saveBusy}
+                  >
+                    {currentCampaignId === campaign.id ? "Open again" : "Open"}
+                  </button>
+                </article>
+              ))}
+            </div>
+          )}
+        </section>
+      )}
+
       <section className="marketing-video-studio" aria-labelledby="marketing-video-title">
         <div className="marketing-agent-result-heading">
           <div>
@@ -447,7 +617,27 @@ export function MarketingAgent({
               <h3>{platform} campaign</h3>
             </div>
           </div>
-          <pre>{draft}</pre>
+          <textarea
+            className="marketing-campaign-editor"
+            value={draft}
+            onChange={(event) => { setDraft(event.target.value); setApproved(false); setCopied(false); }}
+            maxLength={12000}
+            rows={14}
+            aria-label="Edit campaign draft"
+          />
+          <div className="marketing-agent-actions">
+            <button
+              className="button button-primary"
+              type="button"
+              onClick={saveCampaign}
+              disabled={saveBusy || !draft.trim() || !workspaceId}
+            >
+              {saveBusy ? "Saving campaign…" : currentCampaignId ? "Save campaign changes" : "Save campaign to library"}
+            </button>
+            {currentCampaignId && (
+              <span className="marketing-campaign-saved-hint">Editing a saved campaign</span>
+            )}
+          </div>
           <label className="marketing-agent-approval">
             <input
               type="checkbox"
