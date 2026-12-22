@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createClient } from "@/lib/supabase/server";
-import { isSupabaseConfigured } from "@/lib/supabase/env";
+import { isSupabaseConfigured, getSupabasePublicConfig } from "@/lib/supabase/env";
 
 export const runtime = "nodejs";
 
@@ -71,7 +71,7 @@ async function verifyWorkspace(
   };
 }
 
-function validateEdit(editJson: unknown): editJson is Record<string, unknown> {
+function validateEdit(editJson: unknown, workspaceId: string, supabaseUrl: string): editJson is Record<string, unknown> {
   if (!isRecord(editJson) || !isRecord(editJson.timeline)) return false;
   const tracks = editJson.timeline.tracks;
   if (!Array.isArray(tracks) || tracks.length < 1 || tracks.length > 8) return false;
@@ -84,8 +84,27 @@ function validateEdit(editJson: unknown): editJson is Record<string, unknown> {
     for (const clip of track.clips) {
       if (!isRecord(clip) || !isRecord(clip.asset)) return false;
       const asset = clip.asset;
-      if (typeof asset.type !== "string" || asset.type.length > 30) return false;
-      if (asset.src !== undefined && (typeof asset.src !== "string" || asset.src.length > 4096)) return false;
+      if (!["image", "video", "audio", "rich-text", "svg"].includes(String(asset.type))) return false;
+      if (asset.src !== undefined) {
+        if (typeof asset.src !== "string" || asset.src.length > 4096) return false;
+        if (asset.src.startsWith("data:image/svg+xml")) continue;
+        let source: URL;
+        try {
+          source = new URL(asset.src);
+        } catch {
+          return false;
+        }
+        const expectedOrigin = new URL(supabaseUrl).origin;
+        const privateMediaPrefix = "/storage/v1/object/sign/marketing-video-assets/" + workspaceId + "/";
+        const publicProductPrefix = "/storage/v1/object/public/product-images/" + workspaceId + "/";
+        if (
+          source.protocol !== "https:" ||
+          source.origin !== expectedOrigin ||
+          (!source.pathname.startsWith(privateMediaPrefix) && !source.pathname.startsWith(publicProductPrefix))
+        ) return false;
+      } else if (["image", "video", "audio"].includes(String(asset.type))) {
+        return false;
+      }
     }
   }
 
@@ -161,7 +180,8 @@ export async function POST(request: NextRequest) {
   if (!Number.isInteger(durationSeconds) || durationSeconds < 0 || durationSeconds > 900) {
     return jsonError("The project duration must be between 0 and 900 seconds.", 400);
   }
-  if (!validateEdit(editJson)) {
+  const { url: supabaseUrl } = getSupabasePublicConfig();
+  if (!validateEdit(editJson, workspaceId, supabaseUrl)) {
     return jsonError("The editor returned an invalid timeline. Reload the project and try again.", 400);
   }
 
