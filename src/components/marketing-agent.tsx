@@ -59,17 +59,17 @@ export function MarketingAgent({
     const audienceText = audience.trim().slice(0, 120);
     const ctaText = callToAction.trim().slice(0, 100);
     const prompt = [
-      "Act as XiAV's Marketing Agent. Create ONE ready-to-review marketing draft using only verified facts from the selected business workspace.",
-      "Platform: " + platform + ". Campaign goal: " + goal + ". Brand tone: " + tone + ". Output language: " + language + ".",
-      "Target audience supplied by the owner: " + (audienceText || "Not specified; do not invent a location or customer segment.") + ".",
-      "Product requested: " + (selectedProduct ? selectedProduct.name + " (SKU " + selectedProduct.sku + ")" : "No specific product; choose only from active products in the workspace.") + ".",
-      "Owner's campaign notes: " + (details || "None supplied.") + ".",
-      "Owner's requested call to action: " + (ctaText || "Choose a truthful, low-pressure CTA. Do not invent a phone number, address, URL or social handle.") + ".",
-      "First use getInventorySummary to inspect active products and stock completeness. If a product is specified, also use searchProducts to verify that exact product is active and retrieve its current selling price. Use getSalesSummary for the last 30 days only as high-level planning context; it does not prove product-specific sales, popularity, testimonials or customer satisfaction.",
-      "Use exact product names and the recorded selling price/currency only when present. Do not use cost prices. Do not claim a product is available, in stock, fast-selling, popular, best-selling, discounted, guaranteed, locally made, delivered or certified unless the workspace records or owner notes explicitly verify the claim. A zero or incomplete stock ledger is NOT evidence of availability.",
-      "Never invent discounts, scarcity, reviews, customer stories, numbers, product features, locations, delivery terms, contact details, warranties or business history. Never expose customer data. If no suitable active product or reliable facts exist, say what is missing and create only a truthful brand-level draft where possible.",
-      "Return a clear structure with: (1) a strong opening hook, (2) the platform-appropriate post/script, (3) a short CTA, (4) relevant non-spammy hashtags where suitable, (5) a brief creative direction that explicitly asks the owner to use their own real product photo/video, and (6) a short fact-check note identifying anything the owner must confirm. For TikTok include a short spoken script and on-screen text. For WhatsApp Status use concise status frames. Keep the writing natural and suitable for the selected language; flag wording that needs a native-speaker review.",
-      "This is a DRAFT ONLY. Do not publish, schedule, send, save, or claim that an external action happened. No business records may be changed. The owner must review and manually approve the content before posting.",
+      "Create one platform-specific marketing draft for the selected XiAV workspace.",
+      "Platform: " + platform + ". Goal: " + goal + ". Tone: " + tone + ". Language: " + language + ".",
+      "Target audience: " + (audienceText || "Not specified; do not infer a location or customer segment.") + ".",
+      "Product: " + (selectedProduct ? selectedProduct.name + " (SKU " + selectedProduct.sku + ")" : "No specific product; choose only an active catalogue item.") + ".",
+      "Owner notes: " + (details || "None") + ".",
+      "CTA: " + (ctaText || "Use a truthful low-pressure action; never invent contact details, addresses, URLs or social handles.") + ".",
+      "Use getInventorySummary. Verify a chosen product with searchProducts. getSalesSummary (30 days) is broad context only, not product-level proof.",
+      "Use exact active product names, recorded prices and currency. Mention availability only if stock is complete and quantity is positive. Never use cost prices.",
+      "Never invent offers, discounts, urgency, reviews, testimonials, features, locations, delivery, contacts, guarantees, certifications or business history. Do not expose customer data. Mark unknown facts.",
+      "Return a hook, platform-specific copy/script, CTA, relevant hashtags, real-photo/video direction and a fact-check note. TikTok: short script plus on-screen text. WhatsApp Status: concise frames. Flag local-language copy for native review.",
+      "DRAFT ONLY: do not publish, schedule, send or save externally. No business writes. Owner reviews and posts manually. Never generate product photos."
     ].join("\n");
 
     if (prompt.length > 1900) {
@@ -214,7 +214,7 @@ export function MarketingAgent({
           <textarea
             value={campaignDetails}
             onChange={(event) => setCampaignDetails(event.target.value)}
-            maxLength={300}
+            maxLength={240}
             rows={3}
             placeholder="Only include details you can genuinely honour. XiAV will not invent a discount or promise."
             disabled={busy}
@@ -226,7 +226,7 @@ export function MarketingAgent({
           <input
             value={callToAction}
             onChange={(event) => setCallToAction(event.target.value)}
-            maxLength={100}
+            maxLength={80}
             placeholder="e.g. Message us to ask about availability"
             disabled={busy}
           />
