@@ -159,34 +159,32 @@ export function VideoEditorStudio({
         const { Edit, Canvas, Timeline, UIController, Controls } = await import("@shotstack/shotstack-studio");
         const edit = new Edit(blankEdit(aspectRatio));
         const canvas = new Canvas(edit);
+        const ui = UIController.create(edit, canvas);
+        editRef.current = edit;
+        canvasRef.current = canvas;
+        uiRef.current = ui;
+
         await canvas.load();
         await edit.load();
-        if (disposed) {
-          canvas.dispose();
-          return;
-        }
+        if (disposed) return;
 
         const root = rootRef.current;
         const timelineElement = root?.querySelector<HTMLElement>("[data-xiav-shotstack-timeline]");
         if (!root || !timelineElement) throw new Error("The editor workspace could not be prepared.");
 
-        const ui = UIController.create(edit, canvas);
         const timeline = new Timeline(edit, timelineElement);
+        timelineRef.current = timeline;
         await timeline.load();
+
         const controls = new Controls(edit);
-        await controls.load();
         controlsRef.current = controls;
+        await controls.load();
 
         const unsubscribeEditChanged = edit.events.on("edit:changed", () => {
           setRevision((value) => value + 1);
           setProjectDirty(true);
         });
         unsubscribeRef.current = unsubscribeEditChanged;
-
-        editRef.current = edit;
-        canvasRef.current = canvas;
-        timelineRef.current = timeline;
-        uiRef.current = ui;
         setEditorReady(true);
         setEditorError("");
         setNotice("Editor ready. Upload your own footage or add the selected product photo to begin.");
