@@ -1,0 +1,270 @@
+"use client";
+
+import { useState, type FormEvent } from "react";
+
+type WorkspaceChoice = { id: string; name: string };
+type ProductChoice = {
+  id: string;
+  organization_id: string;
+  name: string;
+  sku: string;
+  unit: string;
+  workspace_name: string;
+};
+
+const platforms = ["Instagram", "Facebook", "WhatsApp Status", "TikTok"] as const;
+const goals = [
+  "Increase product enquiries",
+  "Announce a new product",
+  "Promote a confirmed restock",
+  "Build brand awareness",
+  "Educate potential customers",
+] as const;
+const tones = ["Warm and trustworthy", "Confident and bold", "Friendly and conversational", "Professional and informative"] as const;
+const languages = ["English", "Luganda", "Swahili", "Runyankole", "Ateso", "Lusoga"] as const;
+
+export function MarketingAgent({
+  workspaces,
+  products,
+}: {
+  workspaces: WorkspaceChoice[];
+  products: ProductChoice[];
+}) {
+  const [workspaceId, setWorkspaceId] = useState(workspaces.length === 1 ? workspaces[0].id : "");
+  const [productId, setProductId] = useState("");
+  const [platform, setPlatform] = useState<(typeof platforms)[number]>("Instagram");
+  const [goal, setGoal] = useState<(typeof goals)[number]>("Increase product enquiries");
+  const [tone, setTone] = useState<(typeof tones)[number]>("Warm and trustworthy");
+  const [language, setLanguage] = useState<(typeof languages)[number]>("English");
+  const [audience, setAudience] = useState("");
+  const [callToAction, setCallToAction] = useState("");
+  const [campaignDetails, setCampaignDetails] = useState("");
+  const [draft, setDraft] = useState("");
+  const [notice, setNotice] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [copied, setCopied] = useState(false);
+
+  const workspaceProducts = products.filter((product) => product.organization_id === workspaceId);
+
+  async function generateDraft(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (busy) return;
+    if (!workspaceId) {
+      setNotice("Choose the business workspace before creating a campaign.");
+      return;
+    }
+
+    const selectedProduct = workspaceProducts.find((product) => product.id === productId);
+    const details = campaignDetails.trim().slice(0, 300);
+    const audienceText = audience.trim().slice(0, 120);
+    const ctaText = callToAction.trim().slice(0, 100);
+    const prompt = [
+      "Act as XiAV's Marketing Agent. Create ONE ready-to-review marketing draft using only verified facts from the selected business workspace.",
+      "Platform: " + platform + ". Campaign goal: " + goal + ". Brand tone: " + tone + ". Output language: " + language + ".",
+      "Target audience supplied by the owner: " + (audienceText || "Not specified; do not invent a location or customer segment.") + ".",
+      "Product requested: " + (selectedProduct ? selectedProduct.name + " (SKU " + selectedProduct.sku + ")" : "No specific product; choose only from active products in the workspace.") + ".",
+      "Owner's campaign notes: " + (details || "None supplied.") + ".",
+      "Owner's requested call to action: " + (ctaText || "Choose a truthful, low-pressure CTA. Do not invent a phone number, address, URL or social handle.") + ".",
+      "First use getInventorySummary to inspect active products and stock completeness. If a product is specified, also use searchProducts to verify that exact product is active and retrieve its current selling price. Use getSalesSummary for the last 30 days only as high-level planning context; it does not prove product-specific sales, popularity, testimonials or customer satisfaction.",
+      "Use exact product names and the recorded selling price/currency only when present. Do not use cost prices. Do not claim a product is available, in stock, fast-selling, popular, best-selling, discounted, guaranteed, locally made, delivered or certified unless the workspace records or owner notes explicitly verify the claim. A zero or incomplete stock ledger is NOT evidence of availability.",
+      "Never invent discounts, scarcity, reviews, customer stories, numbers, product features, locations, delivery terms, contact details, warranties or business history. Never expose customer data. If no suitable active product or reliable facts exist, say what is missing and create only a truthful brand-level draft where possible.",
+      "Return a clear structure with: (1) a strong opening hook, (2) the platform-appropriate post/script, (3) a short CTA, (4) relevant non-spammy hashtags where suitable, (5) a brief creative direction that explicitly asks the owner to use their own real product photo/video, and (6) a short fact-check note identifying anything the owner must confirm. For TikTok include a short spoken script and on-screen text. For WhatsApp Status use concise status frames. Keep the writing natural and suitable for the selected language; flag wording that needs a native-speaker review.",
+      "This is a DRAFT ONLY. Do not publish, schedule, send, save, or claim that an external action happened. No business records may be changed. The owner must review and manually approve the content before posting.",
+    ].join("\n");
+
+    if (prompt.length > 1900) {
+      setNotice("Please shorten the campaign notes or audience description and try again.");
+      return;
+    }
+
+    setBusy(true);
+    setCopied(false);
+    setDraft("");
+    setNotice("The Marketing Agent is checking this workspace's product and sales records…");
+    try {
+      const response = await fetch("/api/agent", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ message: prompt, workspaceId }),
+      });
+      const result = await response.json().catch(() => null) as
+        | { ok?: boolean; message?: string; error?: string; toolsUsed?: string[] }
+        | null;
+
+      if (!response.ok || !result?.ok || !result.message) {
+        setNotice(result?.error || "XiAV could not create this draft. Check the workspace and try again.");
+        return;
+      }
+
+      setDraft(result.message);
+      const toolsUsed = Array.isArray(result.toolsUsed) ? result.toolsUsed.length : 0;
+      setNotice(
+        "Draft ready. " +
+        (toolsUsed ? "The AI used " + toolsUsed + " authorised read-only business check(s). " : "") +
+        "Nothing was published or changed in your business records.",
+      );
+    } catch {
+      setNotice("XiAV could not reach the AI service. Your business records were not changed.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function copyDraft() {
+    if (!draft) return;
+    try {
+      await navigator.clipboard.writeText(draft);
+      setCopied(true);
+      setNotice("Draft copied. Review it before posting.");
+    } catch {
+      setNotice("Copy is unavailable in this browser. Select the draft text and copy it manually.");
+    }
+  }
+
+  return (
+    <section className="marketing-agent-panel" aria-labelledby="marketing-agent-title">
+      <div className="marketing-agent-heading">
+        <div>
+          <p className="eyebrow">MARKETING WORKFORCE · HUMAN REVIEW</p>
+          <h2 id="marketing-agent-title">Marketing Agent</h2>
+          <p className="muted">
+            Turn your real catalogue into platform-specific campaigns. XiAV checks the selected business workspace before writing.
+          </p>
+        </div>
+        <span className="marketing-agent-status">Draft mode</span>
+      </div>
+
+      <div className="marketing-agent-safety">
+        <strong>Real business facts. Real product media. Your approval.</strong>
+        <p>
+          XiAV writes the copy, not fake product photos or testimonials. It will not invent offers or stock availability. You review and post the final content yourself.
+        </p>
+      </div>
+
+      <form className="marketing-agent-form" onSubmit={generateDraft}>
+        <label className="marketing-field">
+          <span>Business workspace</span>
+          <select
+            value={workspaceId}
+            onChange={(event) => { setWorkspaceId(event.target.value); setProductId(""); }}
+            disabled={busy}
+            required
+          >
+            <option value="">Choose a business workspace</option>
+            {workspaces.map((workspace) => (
+              <option key={workspace.id} value={workspace.id}>{workspace.name}</option>
+            ))}
+          </select>
+        </label>
+
+        <label className="marketing-field">
+          <span>Product to promote</span>
+          <select value={productId} onChange={(event) => setProductId(event.target.value)} disabled={busy || !workspaceId}>
+            <option value="">Choose a suitable active product automatically</option>
+            {workspaceProducts.map((product) => (
+              <option key={product.id} value={product.id}>{product.name} · {product.sku}</option>
+            ))}
+          </select>
+          {workspaceId && workspaceProducts.length === 0 && (
+            <small>No active products are loaded for this workspace. Add a real product first, or request a brand-awareness draft.</small>
+          )}
+        </label>
+
+        <div className="marketing-field-grid">
+          <label className="marketing-field">
+            <span>Platform</span>
+            <select value={platform} onChange={(event) => setPlatform(event.target.value as (typeof platforms)[number])} disabled={busy}>
+              {platforms.map((item) => <option key={item} value={item}>{item}</option>)}
+            </select>
+          </label>
+          <label className="marketing-field">
+            <span>Campaign goal</span>
+            <select value={goal} onChange={(event) => setGoal(event.target.value as (typeof goals)[number])} disabled={busy}>
+              {goals.map((item) => <option key={item} value={item}>{item}</option>)}
+            </select>
+          </label>
+          <label className="marketing-field">
+            <span>Writing tone</span>
+            <select value={tone} onChange={(event) => setTone(event.target.value as (typeof tones)[number])} disabled={busy}>
+              {tones.map((item) => <option key={item} value={item}>{item}</option>)}
+            </select>
+          </label>
+          <label className="marketing-field">
+            <span>Language</span>
+            <select value={language} onChange={(event) => setLanguage(event.target.value as (typeof languages)[number])} disabled={busy}>
+              {languages.map((item) => <option key={item} value={item}>{item}</option>)}
+            </select>
+          </label>
+        </div>
+
+        <label className="marketing-field">
+          <span>Who are you trying to reach? <small>(optional)</small></span>
+          <input
+            value={audience}
+            onChange={(event) => setAudience(event.target.value)}
+            maxLength={120}
+            placeholder="e.g. families in Mbale looking for affordable cooking oil"
+            disabled={busy}
+          />
+        </label>
+
+        <label className="marketing-field">
+          <span>Campaign details or offer <small>(optional)</small></span>
+          <textarea
+            value={campaignDetails}
+            onChange={(event) => setCampaignDetails(event.target.value)}
+            maxLength={300}
+            rows={3}
+            placeholder="Only include details you can genuinely honour. XiAV will not invent a discount or promise."
+            disabled={busy}
+          />
+        </label>
+
+        <label className="marketing-field">
+          <span>Call to action <small>(optional)</small></span>
+          <input
+            value={callToAction}
+            onChange={(event) => setCallToAction(event.target.value)}
+            maxLength={100}
+            placeholder="e.g. Message us to ask about availability"
+            disabled={busy}
+          />
+        </label>
+
+        <div className="marketing-agent-actions">
+          <button className="button button-primary" type="submit" disabled={busy || workspaces.length === 0}>
+            {busy ? "Creating campaign…" : draft ? "Regenerate draft" : "Generate marketing draft"}
+          </button>
+          {draft && (
+            <button className="button button-secondary" type="button" onClick={copyDraft}>
+              {copied ? "Copied" : "Copy full draft"}
+            </button>
+          )}
+        </div>
+      </form>
+
+      <p className="marketing-agent-notice" role="status" aria-live="polite">
+        {notice || "Select a workspace and campaign goal to begin."}
+      </p>
+
+      {draft && (
+        <section className="marketing-agent-result" aria-label="Marketing draft for review">
+          <div className="marketing-agent-result-heading">
+            <div>
+              <p className="eyebrow">YOUR DRAFT · NOT PUBLISHED</p>
+              <h3>{platform} campaign</h3>
+            </div>
+            <button className="button button-secondary" type="button" onClick={copyDraft}>
+              {copied ? "Copied" : "Copy"}
+            </button>
+          </div>
+          <pre>{draft}</pre>
+          <p className="marketing-agent-review-note">
+            Review every price, availability statement and local-language phrase before posting. Add only real photos or videos of the actual product.
+          </p>
+        </section>
+      )}
+    </section>
+  );
+}
