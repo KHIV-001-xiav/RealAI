@@ -18,7 +18,8 @@
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "ai": "7.1.16",
-    "@ai-sdk/groq": "4.0.98"
+    "@ai-sdk/groq": "4.0.98",
+    "@shotstack/shotstack-studio": "2.40.2"
   },
   "devDependencies": {
     "@tailwindcss/postcss": "4.3.5",
