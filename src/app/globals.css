@@ -2149,3 +2149,89 @@ body {
     width: 100%;
   }
 }
+
+
+/* XiAV video marketing preview */
+.marketing-video-studio {
+  display: grid;
+  gap: 1rem;
+  margin-top: 1.5rem;
+  padding: clamp(1rem, 3vw, 1.5rem);
+  border: 1px solid rgba(75, 140, 255, 0.24);
+  border-radius: 1.1rem;
+  background: linear-gradient(145deg, rgba(19, 32, 57, 0.88), rgba(12, 22, 39, 0.96));
+}
+.marketing-video-studio .marketing-agent-result-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+}
+.marketing-video-studio h3 {
+  margin: 0.25rem 0 0.4rem;
+  font-size: clamp(1.15rem, 3vw, 1.4rem);
+}
+.marketing-video-studio .marketing-field {
+  display: grid;
+  gap: 0.45rem;
+}
+.marketing-video-product-state,
+.marketing-video-progress {
+  padding: 0.85rem 1rem;
+  border: 1px solid var(--line);
+  border-radius: 0.75rem;
+  color: var(--muted);
+  background: rgba(5, 11, 22, 0.55);
+  font-size: 0.92rem;
+}
+.marketing-video-progress {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  color: #dbe8ff;
+}
+.marketing-video-spinner {
+  width: 1.1rem;
+  height: 1.1rem;
+  flex: 0 0 auto;
+  border: 2px solid rgba(147, 177, 224, 0.25);
+  border-top-color: var(--cyan);
+  border-radius: 50%;
+  animation: xiav-video-spin 0.9s linear infinite;
+}
+@keyframes xiav-video-spin {
+  to { transform: rotate(360deg); }
+}
+.marketing-video-preview {
+  display: grid;
+  gap: 0.7rem;
+}
+.marketing-video-preview video {
+  display: block;
+  width: 100%;
+  max-height: 620px;
+  margin: 0 auto;
+  border: 1px solid var(--line);
+  border-radius: 0.9rem;
+  background: #03070e;
+}
+.marketing-video-preview a {
+  color: #8fc3ff;
+  font-size: 0.9rem;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.marketing-video-preview .marketing-agent-review-note {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.82rem;
+  line-height: 1.55;
+}
+@media (max-width: 560px) {
+  .marketing-video-studio .marketing-agent-result-heading {
+    display: grid;
+  }
+  .marketing-video-studio .marketing-agent-status {
+    justify-self: start;
+  }
+}
