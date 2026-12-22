@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 
 type WorkspaceChoice = { id: string; name: string };
 type ProductChoice = {
@@ -10,9 +10,12 @@ type ProductChoice = {
   sku: string;
   unit: string;
   workspace_name: string;
+  image_path: string | null;
 };
 
-const platforms = ["Instagram", "Facebook", "WhatsApp Status", "TikTok"] as const;
+type VideoState = "idle" | "queued" | "ready" | "failed";
+
+const platforms = ["Instagram", "Facebook", "WhatsApp Status", "TikTok", "YouTube Shorts", "X"] as const;
 const goals = [
   "Increase product enquiries",
   "Announce a new product",
@@ -44,8 +47,61 @@ export function MarketingAgent({
   const [busy, setBusy] = useState(false);
   const [copied, setCopied] = useState(false);
   const [approved, setApproved] = useState(false);
+  const [creativeDirection, setCreativeDirection] = useState("");
+  const [paidVideoConfirmed, setPaidVideoConfirmed] = useState(false);
+  const [videoState, setVideoState] = useState<VideoState>("idle");
+  const [videoJobToken, setVideoJobToken] = useState("");
+  const [videoUrl, setVideoUrl] = useState("");
+  const [videoNotice, setVideoNotice] = useState("");
+  const [videoBusy, setVideoBusy] = useState(false);
 
   const workspaceProducts = products.filter((product) => product.organization_id === workspaceId);
+  const selectedVideoProduct = workspaceProducts.find((product) => product.id === productId);
+
+  useEffect(() => {
+    if (!videoJobToken || videoState !== "queued") return;
+    let cancelled = false;
+    const pause = (milliseconds: number) => new Promise((resolve) => window.setTimeout(resolve, milliseconds));
+
+    async function pollVideoJob() {
+      for (let attempt = 0; attempt < 120; attempt += 1) {
+        await pause(5_000);
+        if (cancelled) return;
+        try {
+          const response = await fetch("/api/marketing/video?job=" + encodeURIComponent(videoJobToken), {
+            method: "GET",
+            credentials: "same-origin",
+            cache: "no-store",
+          });
+          const result = await response.json().catch(() => null) as
+            | { ok?: boolean; status?: string; videoUrl?: string; error?: string }
+            | null;
+
+          if (result?.status === "COMPLETED" && result.videoUrl) {
+            setVideoUrl(result.videoUrl);
+            setVideoState("ready");
+            setVideoNotice("Your video preview is ready. Watch it and inspect the product carefully before using it.");
+            return;
+          }
+          if (!response.ok || result?.ok === false || result?.status === "FAILED" || result?.status === "CANCELLED") {
+            setVideoState("failed");
+            setVideoNotice(result?.error || "The video preview could not be completed. No social post was published.");
+            return;
+          }
+        } catch {
+          // A temporary network issue should not discard a valid queued job.
+        }
+      }
+
+      if (!cancelled) {
+        setVideoState("failed");
+        setVideoNotice("This video is taking longer than expected. Start a new preview when you are ready.");
+      }
+    }
+
+    void pollVideoJob();
+    return () => { cancelled = true; };
+  }, [videoJobToken, videoState]);
 
   async function generateDraft(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -110,6 +166,63 @@ export function MarketingAgent({
       setNotice("XiAV could not reach the AI service. Your business records were not changed.");
     } finally {
       setBusy(false);
+    }
+  }
+
+  async function generateVideo() {
+    if (videoBusy) return;
+    if (!workspaceId) {
+      setVideoNotice("Choose the business workspace first.");
+      return;
+    }
+    if (!selectedVideoProduct) {
+      setVideoNotice("Choose the exact product whose real photo should be used.");
+      return;
+    }
+    if (!selectedVideoProduct.image_path) {
+      setVideoNotice("This product has no owner-uploaded photo. Add its real photo in Inventory before generating a video.");
+      return;
+    }
+    if (!paidVideoConfirmed) {
+      setVideoNotice("Confirm the estimated generation cost before creating this video.");
+      return;
+    }
+
+    setVideoBusy(true);
+    setVideoState("idle");
+    setVideoJobToken("");
+    setVideoUrl("");
+    setVideoNotice("Preparing your real product photo and sending the video job…");
+    try {
+      const response = await fetch("/api/marketing/video", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          workspaceId,
+          productId: selectedVideoProduct.id,
+          creativeDirection: creativeDirection.trim().slice(0, 500),
+          confirmPaidGeneration: true,
+        }),
+      });
+      const result = await response.json().catch(() => null) as
+        | { ok?: boolean; jobToken?: string; error?: string; message?: string }
+        | null;
+
+      if (!response.ok || !result?.ok || !result.jobToken) {
+        setVideoState("failed");
+        setVideoNotice(result?.error || "XiAV could not start this video job. Your business records were not changed.");
+        return;
+      }
+
+      setVideoJobToken(result.jobToken);
+      setVideoState("queued");
+      setVideoNotice(result.message || "Video production has started. XiAV will show the preview here when it is ready.");
+    } catch {
+      setVideoState("failed");
+      setVideoNotice("XiAV could not reach the video service. No post was published.");
+    } finally {
+      setVideoBusy(false);
     }
   }
 
@@ -248,6 +361,83 @@ export function MarketingAgent({
       <p className="marketing-agent-notice" role="status" aria-live="polite">
         {notice || "Select a workspace and campaign goal to begin."}
       </p>
+
+      <section className="marketing-video-studio" aria-labelledby="marketing-video-title">
+        <div className="marketing-agent-result-heading">
+          <div>
+            <p className="eyebrow">VIDEO CREATION · REAL PRODUCT PHOTO</p>
+            <h3 id="marketing-video-title">Create a video preview</h3>
+            <p className="muted">XiAV animates the actual product photo stored in this workspace. Only workspace owners, admins and managers can start paid video jobs.</p>
+          </div>
+          <span className="marketing-agent-status">AI video preview</span>
+        </div>
+
+        <label className="marketing-field">
+          <span>Product photo</span>
+          <div className="marketing-video-product-state">
+            {selectedVideoProduct
+              ? selectedVideoProduct.image_path
+                ? "Real product photo found for " + selectedVideoProduct.name + "."
+                : selectedVideoProduct.name + " has no uploaded photo yet."
+              : "Choose a specific product in the Product to promote field above."}
+          </div>
+        </label>
+
+        <label className="marketing-field">
+          <span>Creative direction <small>(optional)</small></span>
+          <textarea
+            value={creativeDirection}
+            onChange={(event) => setCreativeDirection(event.target.value)}
+            maxLength={500}
+            rows={3}
+            placeholder="e.g. A slow cinematic camera move, natural light and a clean setting. Keep the actual product unchanged."
+            disabled={videoBusy || videoState === "queued"}
+          />
+        </label>
+
+        <label className="marketing-agent-approval">
+          <input
+            type="checkbox"
+            checked={paidVideoConfirmed}
+            onChange={(event) => setPaidVideoConfirmed(event.target.checked)}
+            disabled={videoBusy || videoState === "queued"}
+          />
+          <span>I approve one five-second AI video generation. The current estimated model cost is about US$0.42, before any taxes or currency conversion.</span>
+        </label>
+
+        <button
+          className="button button-primary marketing-agent-approve-button"
+          type="button"
+          onClick={generateVideo}
+          disabled={videoBusy || videoState === "queued" || !workspaceId || !selectedVideoProduct?.image_path || !paidVideoConfirmed}
+        >
+          {videoBusy ? "Starting video…" : videoState === "queued" ? "Generating video…" : videoState === "ready" ? "Generate another preview" : "Generate 5-second video"}
+        </button>
+
+        <p className="marketing-agent-notice" role="status" aria-live="polite">
+          {videoNotice || "Choose a product with its real photo, confirm the generation cost and create your first video preview."}
+        </p>
+
+        {videoState === "queued" && (
+          <div className="marketing-video-progress" role="status">
+            <span className="marketing-video-spinner" aria-hidden="true" />
+            <span>Video production is running. XiAV is checking the job and will display the result here.</span>
+          </div>
+        )}
+
+        {videoState === "ready" && videoUrl && (
+          <div className="marketing-video-preview">
+            <video controls playsInline preload="metadata">
+              <source src={videoUrl} type="video/mp4" />
+              Your browser does not support video playback.
+            </video>
+            <a href={videoUrl} target="_blank" rel="noreferrer">Open video file</a>
+            <p className="marketing-agent-review-note">
+              This is a silent five-second AI preview, not a finished multi-platform campaign. AI motion can change small product details. Compare the video with the original photo before approval. It has not been published or saved to a permanent XiAV campaign library.
+            </p>
+          </div>
+        )}
+      </section>
 
       {draft && (
         <section className="marketing-agent-result" aria-label="Marketing draft for review">
