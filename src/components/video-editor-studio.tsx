@@ -359,7 +359,7 @@ export function VideoEditorStudio({
       await edit.addClip(1, {
         asset: { type: "image", src: data.publicUrl },
         start: visualTrackEnd(edit),
-        length: 5,
+        length: stillImageSeconds,
       } as Parameters<ShotstackEdit["addClip"]>[1]);
       setRevision((value) => value + 1);
       setNotice("The real photo for " + selectedProduct.name + " has been added to the video timeline.");
