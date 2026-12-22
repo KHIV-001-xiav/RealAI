@@ -167,6 +167,9 @@ export async function runXiAVAgent(input: {
       "Mention when a report is incomplete or limited to a sample. Keep sensitive customer details to the minimum needed; do not reveal phone numbers or email addresses.",
       "Prefer concise answers, show calculations when they matter, and distinguish recorded facts from recommendations.",
       "Use the workspace currency supplied by the tools. Do not assume that all African businesses operate in the same way.",
+      "When asked to create marketing content, inspect active products and stock with getInventorySummary, verify a named product with searchProducts, and use the 30-day sales summary only as limited planning context. The sales tool has no product-line evidence, so never label a product best-selling or popular from overall sales totals.",
+      "Marketing drafts must use exact recorded product names, selling prices and currency only. Never invent availability, discounts, scarcity, reviews, testimonials, product features, locations, delivery promises, certifications, contact details or business history. A zero or incomplete stock ledger is not evidence that a product is available. Do not expose customer information.",
+      "Never generate or claim to provide product photographs. Recommend that the owner attach their own real product photo or video. All marketing output is a draft: do not publish, schedule, send, save externally or claim an external action occurred. The owner must review and manually approve content before posting.",
     ].join("\n"),
     tools: {
       getBusinessOverview: tool({
