@@ -66,6 +66,7 @@ export function MarketingAgent({
   const [copied, setCopied] = useState(false);
   const [approved, setApproved] = useState(false);
   const [creativeDirection, setCreativeDirection] = useState("");
+  const [videoDurationSeconds, setVideoDurationSeconds] = useState(15);
   const [paidVideoConfirmed, setPaidVideoConfirmed] = useState(false);
   const [videoState, setVideoState] = useState<VideoState>("idle");
   const [videoJobToken, setVideoJobToken] = useState("");
@@ -79,6 +80,7 @@ export function MarketingAgent({
 
   const workspaceProducts = products.filter((product) => product.organization_id === workspaceId);
   const selectedVideoProduct = workspaceProducts.find((product) => product.id === productId);
+  const estimatedVideoCostUsd = videoDurationSeconds * 0.246;
 
   useEffect(() => {
     if (!workspaceId) {
@@ -335,6 +337,7 @@ export function MarketingAgent({
           workspaceId,
           productId: selectedVideoProduct.id,
           creativeDirection: creativeDirection.trim().slice(0, 500),
+          durationSeconds: videoDurationSeconds,
           confirmPaidGeneration: true,
         }),
       });
@@ -565,6 +568,36 @@ export function MarketingAgent({
           />
         </label>
 
+        <label className="marketing-field marketing-video-duration-field">
+          <span>Video duration: <strong>{videoDurationSeconds} seconds</strong></span>
+          <input
+            type="range"
+            min={3}
+            max={45}
+            step={1}
+            value={videoDurationSeconds}
+            onChange={(event) => {
+              setVideoDurationSeconds(Number(event.target.value));
+              setPaidVideoConfirmed(false);
+            }}
+            disabled={videoBusy || videoState === "queued"}
+            aria-label="Choose video duration in seconds"
+          />
+          <span className="marketing-video-duration-scale">
+            <span>3 sec</span>
+            <span>15 sec</span>
+            <span>30 sec</span>
+            <span>45 sec</span>
+          </span>
+          <small>Choose any duration from 3 to 45 seconds. Longer campaign films can be assembled from multiple scenes in the future editor.</small>
+        </label>
+
+        <div className="marketing-video-cost-estimate" aria-live="polite">
+          <span>Estimated generation cost · Kling 4.5 · 1080p</span>
+          <strong>US${estimatedVideoCostUsd.toFixed(2)}</strong>
+          <small>Based on US$0.246 per second at the current fal.ai rate. Before taxes, FX conversion or retries.</small>
+        </div>
+
         <label className="marketing-agent-approval">
           <input
             type="checkbox"
@@ -572,7 +605,7 @@ export function MarketingAgent({
             onChange={(event) => setPaidVideoConfirmed(event.target.checked)}
             disabled={videoBusy || videoState === "queued"}
           />
-          <span>I approve one five-second AI video generation. The current estimated model cost is about US$0.42, before any taxes or currency conversion.</span>
+          <span>I approve generating this {videoDurationSeconds}-second 1080p video at the estimated cost of US${estimatedVideoCostUsd.toFixed(2)}.</span>
         </label>
 
         <button
@@ -581,7 +614,7 @@ export function MarketingAgent({
           onClick={generateVideo}
           disabled={videoBusy || videoState === "queued" || !workspaceId || !selectedVideoProduct?.image_path || !paidVideoConfirmed}
         >
-          {videoBusy ? "Starting video…" : videoState === "queued" ? "Generating video…" : videoState === "ready" ? "Generate another preview" : "Generate 5-second video"}
+          {videoBusy ? "Starting video…" : videoState === "queued" ? "Generating video…" : videoState === "ready" ? "Generate another video" : "Generate " + videoDurationSeconds + "-second video"}
         </button>
 
         <p className="marketing-agent-notice" role="status" aria-live="polite">
@@ -603,7 +636,7 @@ export function MarketingAgent({
             </video>
             <a href={videoUrl} target="_blank" rel="noreferrer">Open video file</a>
             <p className="marketing-agent-review-note">
-              This is a silent five-second AI preview, not a finished multi-platform campaign. AI motion can change small product details. Compare the video with the original photo before approval. It has not been published or saved to a permanent XiAV campaign library.
+              This is a silent AI-generated video, not yet a complete multi-platform campaign. AI motion can change small product details. Compare it with the original photo before approval. It has not been published or saved to a permanent XiAV video library.
             </p>
           </div>
         )}
