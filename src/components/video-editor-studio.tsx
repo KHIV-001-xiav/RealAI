@@ -680,7 +680,7 @@ export function VideoEditorStudio({
         <div className="marketing-video-editor-summary">
           <span>{Math.ceil(durationSeconds)} sec total</span>
           <span>{aspectRatio} format</span>
-          <span>{revision ? "Unsaved changes" : "Ready to edit"}</span>
+          <span>{projectDirty ? "Unsaved changes" : "All changes saved"}</span>
         </div>
         <div className="marketing-video-editor-actions">
           <button className="button button-secondary" type="button" onClick={startNewProject} disabled={!editorReady || saving || exporting || uploading}>
