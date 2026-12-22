@@ -2324,3 +2324,202 @@ body {
     margin-top: 2px;
   }
 }
+
+
+/* XiAV market intelligence workspace */
+.market-intelligence-panel {
+  display: grid;
+  gap: 1rem;
+  margin: 1.5rem 0;
+  padding: clamp(1rem, 3vw, 1.5rem);
+  border: 1px solid rgba(75, 140, 255, .24);
+  border-radius: 1.1rem;
+  background: linear-gradient(145deg, rgba(16, 30, 53, .96), rgba(8, 18, 34, .98));
+}
+.market-intelligence-heading,
+.market-intelligence-history-heading,
+.market-intelligence-report-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+}
+.market-intelligence-heading h2 {
+  margin: 7px 0 8px;
+  color: #e5f0ff;
+  font-size: clamp(1.2rem, 3vw, 1.6rem);
+  letter-spacing: -.035em;
+}
+.market-intelligence-heading .muted {
+  max-width: 720px;
+  margin: 0;
+  line-height: 1.6;
+}
+.market-intelligence-safety {
+  padding: 13px 14px;
+  border: 1px solid rgba(76, 220, 192, .16);
+  border-radius: 10px;
+  background: rgba(38, 143, 124, .07);
+}
+.market-intelligence-safety strong {
+  color: #b9f1df;
+  font-size: .78rem;
+}
+.market-intelligence-safety p {
+  margin: 5px 0 0;
+  color: #91adbe;
+  font-size: .7rem;
+  line-height: 1.65;
+}
+.market-intelligence-form {
+  display: grid;
+  gap: 13px;
+}
+.market-intelligence-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 9px;
+}
+.market-intelligence-actions .button {
+  min-height: 42px;
+}
+.market-intelligence-actions .button:disabled {
+  opacity: .55;
+  cursor: not-allowed;
+}
+.market-intelligence-history {
+  display: grid;
+  gap: .8rem;
+  margin-top: .4rem;
+  padding: 1rem;
+  border: 1px solid rgba(91, 151, 230, .2);
+  border-radius: 11px;
+  background: rgba(8, 20, 36, .72);
+}
+.market-intelligence-history-heading {
+  align-items: center;
+}
+.market-intelligence-history-heading h3,
+.market-intelligence-report-heading h3 {
+  margin: 5px 0 0;
+  color: #e0edff;
+  font-size: .95rem;
+}
+.market-intelligence-report-list {
+  display: grid;
+  gap: 8px;
+}
+.market-intelligence-report-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  min-width: 0;
+  padding: 10px 11px;
+  border: 1px solid rgba(136, 166, 209, .14);
+  border-radius: 9px;
+  color: #dceaff;
+  text-align: left;
+  background: rgba(13, 29, 49, .82);
+  cursor: pointer;
+}
+.market-intelligence-report-item.is-selected {
+  border-color: rgba(91, 151, 230, .65);
+  background: rgba(27, 56, 91, .72);
+}
+.market-intelligence-report-item > span:first-child {
+  display: grid;
+  min-width: 0;
+  gap: 4px;
+}
+.market-intelligence-report-item strong {
+  overflow-wrap: anywhere;
+  font-size: .74rem;
+}
+.market-intelligence-report-item small {
+  color: #8da5c0;
+  font-size: .64rem;
+  line-height: 1.45;
+}
+.market-intelligence-open {
+  flex: 0 0 auto;
+  color: #9ec9ff;
+  font-size: .66rem;
+}
+.market-intelligence-report {
+  display: grid;
+  gap: 1rem;
+  padding: 1rem;
+  border: 1px solid rgba(91, 151, 230, .2);
+  border-radius: 11px;
+  background: rgba(5, 14, 27, .58);
+}
+.market-intelligence-report-heading {
+  align-items: center;
+}
+.market-intelligence-report-heading .muted {
+  margin: 6px 0 0;
+  font-size: .68rem;
+}
+.market-intelligence-report-content {
+  max-height: 760px;
+  overflow: auto;
+  margin: 0;
+  padding: 13px;
+  border: 1px solid rgba(136, 166, 209, .13);
+  border-radius: 8px;
+  color: #d5e4f7;
+  background: rgba(12, 27, 46, .8);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font: inherit;
+  font-size: .74rem;
+  line-height: 1.75;
+}
+.market-intelligence-sources {
+  display: grid;
+  gap: .65rem;
+}
+.market-intelligence-sources h4 {
+  margin: 0;
+  color: #dbeaff;
+  font-size: .78rem;
+}
+.market-intelligence-sources ol {
+  display: grid;
+  gap: .7rem;
+  margin: 0;
+  padding-left: 1.25rem;
+}
+.market-intelligence-sources li {
+  padding-left: .2rem;
+  color: #91a9c4;
+  font-size: .7rem;
+  line-height: 1.5;
+}
+.market-intelligence-sources li a {
+  color: #9ec9ff;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.market-intelligence-sources li span {
+  display: block;
+  color: #8199b3;
+  font-size: .63rem;
+}
+@media (max-width: 600px) {
+  .market-intelligence-heading,
+  .market-intelligence-report-heading {
+    flex-direction: column;
+  }
+  .market-intelligence-actions .button {
+    width: 100%;
+  }
+  .market-intelligence-report-item {
+    align-items: flex-start;
+  }
+  .market-intelligence-open {
+    margin-top: 2px;
+  }
+}
