@@ -59,8 +59,8 @@ function cleanFileName(name: string): string {
   return (base || "media-file").slice(-90);
 }
 
-function getMediaDuration(file: File): Promise<number> {
-  if (file.type.startsWith("image/")) return Promise.resolve(5);
+function getMediaDuration(file: File, stillImageSeconds: number): Promise<number> {
+  if (file.type.startsWith("image/")) return Promise.resolve(stillImageSeconds);
 
   return new Promise((resolve) => {
     const element = document.createElement(file.type.startsWith("video/") ? "video" : "audio");
@@ -121,6 +121,9 @@ export function VideoEditorStudio({
   products: ProductChoice[];
 }) {
   const rootRef = useRef<HTMLDivElement>(null);
+  const mediaInputRef = useRef<HTMLInputElement>(null);
+  const cameraPhotoInputRef = useRef<HTMLInputElement>(null);
+  const cameraVideoInputRef = useRef<HTMLInputElement>(null);
   const editRef = useRef<ShotstackEdit | null>(null);
   const canvasRef = useRef<ShotstackCanvas | null>(null);
   const timelineRef = useRef<{ dispose(): void } | null>(null);
@@ -131,6 +134,7 @@ export function VideoEditorStudio({
   const [productId, setProductId] = useState("");
   const [platform, setPlatform] = useState<(typeof platforms)[number]>("Instagram");
   const [aspectRatio, setAspectRatio] = useState<Ratio>("9:16");
+  const [stillImageSeconds, setStillImageSeconds] = useState(5);
   const [projectTitle, setProjectTitle] = useState("New video project");
   const [overlayText, setOverlayText] = useState("");
   const [currentProjectId, setCurrentProjectId] = useState<string | null>(null);
@@ -301,7 +305,7 @@ export function VideoEditorStudio({
           : file.type.startsWith("video/")
             ? "video"
             : "audio";
-        const length = await getMediaDuration(file);
+        const length = await getMediaDuration(file, stillImageSeconds);
         const trackIndex = assetType === "audio" ? 2 : 1;
         const start = assetType === "audio" ? 0 : visualTrackEnd(edit);
 
@@ -323,6 +327,18 @@ export function VideoEditorStudio({
   function visualTrackEnd(edit: ShotstackEdit): number {
     const track = edit.getTrack(1) as unknown as { clips?: Array<{ start?: number; length?: number }> } | undefined;
     return (track?.clips ?? []).reduce((end, clip) => Math.max(end, Number(clip.start ?? 0) + Number(clip.length ?? 0)), 0);
+  }
+
+  function openMediaPicker() {
+    mediaInputRef.current?.click();
+  }
+
+  function openCameraPhoto() {
+    cameraPhotoInputRef.current?.click();
+  }
+
+  function openCameraVideo() {
+    cameraVideoInputRef.current?.click();
   }
 
   async function addSelectedProductPhoto() {
@@ -554,16 +570,72 @@ export function VideoEditorStudio({
       </div>
 
       <div className="marketing-video-editor-tools">
-        <label className="marketing-field">
-          <span>Add real media</span>
+        <div className="marketing-video-editor-import">
+          <div className="marketing-video-editor-import-heading">
+            <span>Add your media</span>
+            <small>Photos, video clips, narration and music · up to 50 MB each.</small>
+          </div>
           <input
+            ref={mediaInputRef}
+            className="marketing-video-editor-hidden-input"
             type="file"
             accept="image/jpeg,image/png,image/webp,video/mp4,video/webm,video/quicktime,audio/mpeg,audio/mp4,audio/wav,audio/webm"
             multiple
             onChange={addMediaFiles}
             disabled={!workspaceId || !editorReady || uploading || exporting}
+            tabIndex={-1}
+            aria-hidden="true"
           />
-          <small>Video, photos, narration and music · up to 50 MB per file.</small>
+          <input
+            ref={cameraPhotoInputRef}
+            className="marketing-video-editor-hidden-input"
+            type="file"
+            accept="image/*"
+            capture="environment"
+            onChange={addMediaFiles}
+            disabled={!workspaceId || !editorReady || uploading || exporting}
+            tabIndex={-1}
+            aria-hidden="true"
+          />
+          <input
+            ref={cameraVideoInputRef}
+            className="marketing-video-editor-hidden-input"
+            type="file"
+            accept="video/*"
+            capture="environment"
+            onChange={addMediaFiles}
+            disabled={!workspaceId || !editorReady || uploading || exporting}
+            tabIndex={-1}
+            aria-hidden="true"
+          />
+          <div className="marketing-video-editor-import-actions">
+            <button className="button button-secondary" type="button" onClick={openMediaPicker} disabled={!workspaceId || !editorReady || uploading || exporting}>
+              Choose files
+            </button>
+            <button className="button button-secondary" type="button" onClick={openCameraPhoto} disabled={!workspaceId || !editorReady || uploading || exporting}>
+              Take photo
+            </button>
+            <button className="button button-secondary" type="button" onClick={openCameraVideo} disabled={!workspaceId || !editorReady || uploading || exporting}>
+              Record video
+            </button>
+          </div>
+        </div>
+        <label className="marketing-field marketing-video-editor-still-duration">
+          <span>Still-photo duration (seconds)</span>
+          <input
+            type="number"
+            inputMode="numeric"
+            min={1}
+            max={60}
+            step={1}
+            value={stillImageSeconds}
+            onChange={(event) => {
+              const nextValue = Number(event.target.value);
+              if (Number.isInteger(nextValue) && nextValue >= 1 && nextValue <= 60) setStillImageSeconds(nextValue);
+            }}
+            disabled={!editorReady || saving || exporting || uploading}
+          />
+          <small>Choose how long each uploaded photo stays on screen. You can trim it later on the timeline.</small>
         </label>
         <div className="marketing-video-editor-product">
           <label className="marketing-field">
