@@ -124,6 +124,7 @@ export function VideoEditorStudio({
   const editRef = useRef<ShotstackEdit | null>(null);
   const canvasRef = useRef<ShotstackCanvas | null>(null);
   const timelineRef = useRef<{ dispose(): void } | null>(null);
+  const controlsRef = useRef<{ dispose(): void } | null>(null);
   const uiRef = useRef<{ dispose(): void } | null>(null);
   const unsubscribeRef = useRef<(() => void) | null>(null);
   const [workspaceId, setWorkspaceId] = useState(workspaces.length === 1 ? workspaces[0].id : "");
@@ -174,7 +175,7 @@ export function VideoEditorStudio({
         await timeline.load();
         const controls = new Controls(edit);
         await controls.load();
-        void controls;
+        controlsRef.current = controls;
 
         const unsubscribeEditChanged = edit.events.on("edit:changed", () => {
           setRevision((value) => value + 1);
@@ -199,6 +200,7 @@ export function VideoEditorStudio({
       disposed = true;
       unsubscribeRef.current?.();
       timelineRef.current?.dispose();
+      controlsRef.current?.dispose();
       uiRef.current?.dispose();
       canvasRef.current?.dispose();
       editRef.current = null;
@@ -426,6 +428,7 @@ export function VideoEditorStudio({
   }
 
   async function openProject(project: ProjectChoice) {
+    if (projectDirty && !window.confirm("Discard the unsaved edits and open another video project?")) return;
     const edit = editRef.current;
     if (!edit || !workspaceId) return;
     setNotice("Opening the saved timeline and refreshing its private media links…");
