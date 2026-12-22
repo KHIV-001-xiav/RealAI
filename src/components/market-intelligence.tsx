@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type FormEvent } from "react";
 
 type WorkspaceChoice = { id: string; name: string };
 type MarketSource = {
@@ -79,7 +79,7 @@ export function MarketIntelligence({ workspaces }: { workspaces: WorkspaceChoice
     return () => { cancelled = true; };
   }, [workspaceId]);
 
-  async function runResearch(event: React.FormEvent<HTMLFormElement>) {
+  async function runResearch(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (generating) return;
     if (!workspaceId) {
