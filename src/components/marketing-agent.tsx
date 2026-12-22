@@ -67,7 +67,7 @@ export function MarketingAgent({
   const [copied, setCopied] = useState(false);
   const [approved, setApproved] = useState(false);
   const [creativeDirection, setCreativeDirection] = useState("");
-  const [videoDurationSeconds, setVideoDurationSeconds] = useState(XIAV_VIDEO_CONFIG.defaultDurationSeconds);
+  const [videoDurationSeconds, setVideoDurationSeconds] = useState<number>(XIAV_VIDEO_CONFIG.defaultDurationSeconds);
   const [paidVideoConfirmed, setPaidVideoConfirmed] = useState(false);
   const [videoState, setVideoState] = useState<VideoState>("idle");
   const [videoJobToken, setVideoJobToken] = useState("");
