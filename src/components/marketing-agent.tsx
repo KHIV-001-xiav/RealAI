@@ -2,6 +2,7 @@
 
 import { useEffect, useState, type FormEvent } from "react";
 import { XIAV_VIDEO_CONFIG, estimateXiAVVideoCostUsd } from "@/lib/marketing/video-config";
+import { CampaignSeriesPlanner, type SavedCampaignRecord } from "./campaign-series-planner";
 
 type WorkspaceChoice = { id: string; name: string };
 type ProductChoice = {
@@ -15,24 +16,7 @@ type ProductChoice = {
 };
 
 type VideoState = "idle" | "queued" | "ready" | "failed";
-type SavedCampaign = {
-  id: string;
-  organization_id: string;
-  product_id: string | null;
-  product_name_snapshot: string | null;
-  title: string;
-  platform: string;
-  goal: string;
-  tone: string;
-  language: string;
-  audience: string | null;
-  campaign_details: string | null;
-  call_to_action: string | null;
-  draft_content: string;
-  status: "draft" | "archived";
-  created_at: string;
-  updated_at: string;
-};
+type SavedCampaign = SavedCampaignRecord;
 
 const platforms = ["Instagram", "Facebook", "WhatsApp Status", "TikTok", "YouTube Shorts", "X"] as const;
 const goals = [
@@ -535,6 +519,20 @@ export function MarketingAgent({
           )}
         </section>
       )}
+
+      <CampaignSeriesPlanner
+        workspaceId={workspaceId}
+        workspaces={workspaces}
+        productId={productId}
+        products={products}
+        onSaved={(campaign) => {
+          setSavedCampaigns((previous) =>
+            [campaign, ...previous.filter((item) => item.id !== campaign.id)]
+              .sort((a, b) => Date.parse(b.updated_at) - Date.parse(a.updated_at))
+              .slice(0, 30),
+          );
+        }}
+      />
 
       <section className="marketing-video-studio" aria-labelledby="marketing-video-title">
         <div className="marketing-agent-result-heading">
