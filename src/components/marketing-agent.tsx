@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, type FormEvent } from "react";
+import { XIAV_VIDEO_CONFIG, estimateXiAVVideoCostUsd } from "@/lib/marketing/video-config";
 
 type WorkspaceChoice = { id: string; name: string };
 type ProductChoice = {
@@ -66,7 +67,7 @@ export function MarketingAgent({
   const [copied, setCopied] = useState(false);
   const [approved, setApproved] = useState(false);
   const [creativeDirection, setCreativeDirection] = useState("");
-  const [videoDurationSeconds, setVideoDurationSeconds] = useState(15);
+  const [videoDurationSeconds, setVideoDurationSeconds] = useState(XIAV_VIDEO_CONFIG.defaultDurationSeconds);
   const [paidVideoConfirmed, setPaidVideoConfirmed] = useState(false);
   const [videoState, setVideoState] = useState<VideoState>("idle");
   const [videoJobToken, setVideoJobToken] = useState("");
@@ -80,7 +81,7 @@ export function MarketingAgent({
 
   const workspaceProducts = products.filter((product) => product.organization_id === workspaceId);
   const selectedVideoProduct = workspaceProducts.find((product) => product.id === productId);
-  const estimatedVideoCostUsd = videoDurationSeconds * 0.246;
+  const estimatedVideoCostUsd = estimateXiAVVideoCostUsd(videoDurationSeconds);
 
   useEffect(() => {
     if (!workspaceId) {
@@ -572,8 +573,8 @@ export function MarketingAgent({
           <span>Video duration: <strong>{videoDurationSeconds} seconds</strong></span>
           <input
             type="range"
-            min={3}
-            max={45}
+            min={XIAV_VIDEO_CONFIG.minDurationSeconds}
+            max={XIAV_VIDEO_CONFIG.maxDurationSeconds}
             step={1}
             value={videoDurationSeconds}
             onChange={(event) => {
@@ -593,7 +594,7 @@ export function MarketingAgent({
         </label>
 
         <div className="marketing-video-cost-estimate" aria-live="polite">
-          <span>Estimated generation cost · Kling 4.5 · 1080p</span>
+          <span>Estimated generation cost · {XIAV_VIDEO_CONFIG.model} · {XIAV_VIDEO_CONFIG.resolution}</span>
           <strong>US${estimatedVideoCostUsd.toFixed(2)}</strong>
           <small>Based on US$0.246 per second at the current fal.ai rate. Before taxes, FX conversion or retries.</small>
         </div>
@@ -636,7 +637,7 @@ export function MarketingAgent({
             </video>
             <a href={videoUrl} target="_blank" rel="noreferrer">Open video file</a>
             <p className="marketing-agent-review-note">
-              This is a silent AI-generated video, not yet a complete multi-platform campaign. AI motion can change small product details. Compare it with the original photo before approval. It has not been published or saved to a permanent XiAV video library.
+              This is an AI-generated video without generated soundtrack, not yet a complete multi-platform campaign. AI motion can change small product details. Compare it with the original photo before approval. It has not been published or saved to a permanent XiAV video library.
             </p>
           </div>
         )}
