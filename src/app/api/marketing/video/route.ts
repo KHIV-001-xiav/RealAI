@@ -2,15 +2,12 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 import { NextResponse, type NextRequest } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
+import { XIAV_VIDEO_CONFIG, estimateXiAVVideoCostUsd } from "@/lib/marketing/video-config";
 
 export const runtime = "nodejs";
 export const maxDuration = 30;
 
-const FAL_ENDPOINT = "kling/v4.5-preview/image-to-video";
-const VIDEO_COST_USD_PER_SECOND = 0.246;
-const MIN_VIDEO_SECONDS = 3;
-const MAX_VIDEO_SECONDS = 45;
-const FAL_QUEUE_URL = "https://queue.fal.run/" + FAL_ENDPOINT;
+const FAL_QUEUE_URL = "https://queue.fal.run/" + XIAV_VIDEO_CONFIG.endpoint;
 const MAX_BODY_BYTES = 8_192;
 const JOB_LIFETIME_SECONDS = 60 * 60;
 
@@ -130,7 +127,7 @@ export async function POST(request: NextRequest) {
   const durationSeconds = typeof body.durationSeconds === "number"
     ? body.durationSeconds
     : Number.NaN;
-  if (!Number.isInteger(durationSeconds) || durationSeconds < MIN_VIDEO_SECONDS || durationSeconds > MAX_VIDEO_SECONDS) {
+  if (!Number.isInteger(durationSeconds) || durationSeconds < XIAV_VIDEO_CONFIG.minDurationSeconds || durationSeconds > XIAV_VIDEO_CONFIG.maxDurationSeconds) {
     return jsonError("Choose a video duration between 3 and 45 seconds.", 400);
   }
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(workspaceId)) {
@@ -205,7 +202,7 @@ export async function POST(request: NextRequest) {
           start_image_url: imageUrl,
           prompt,
           duration: durationSeconds,
-          resolution: "1080p",
+          resolution: XIAV_VIDEO_CONFIG.resolution,
           enable_safety_checker: true,
           negative_prompt: "different product, changed packaging, altered logo, changed label, extra products, fake text, gibberish text, watermark, distorted shape, deformed object, blurry, low quality",
           cfg_scale: 0.65,
@@ -239,8 +236,8 @@ export async function POST(request: NextRequest) {
       productName: productLabel,
       durationSeconds,
       resolution: "1080p",
-      estimatedCostUsd: Number((durationSeconds * VIDEO_COST_USD_PER_SECOND).toFixed(2)),
-      audioIncluded: false,
+      estimatedCostUsd: estimateXiAVVideoCostUsd(durationSeconds),
+      audioIncluded: XIAV_VIDEO_CONFIG.audioIncluded,
       message: "Your " + durationSeconds + "-second 1080p video is in production. XiAV will show the preview here when it is ready.",
     },
     { headers: { "Cache-Control": "no-store" } },
