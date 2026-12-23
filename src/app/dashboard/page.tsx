@@ -129,24 +129,36 @@ export default async function DashboardPage({ searchParams }: DashboardProps) {
     : { count: 0, error: null };
 
   const movementCount = movementCountResult.count ?? 0;
-  const movementRowsResult = movementCountResult.error || movementCount > 10_000
-    ? null
-    : pulseProductIds.length > 0
-      ? await supabase
-          .from("stock_movements")
-          .select("product_id, quantity_delta")
-          .in("organization_id", activeOrganizationIds)
-          .in("product_id", pulseProductIds)
-          .limit(10_000)
-      : { data: [], error: null };
+  const movementRows: Array<{ product_id: string; quantity_delta: number | string }> = [];
+  let movementReadFailed = Boolean(movementCountResult.error);
 
-  const movementRows = movementRowsResult?.data ?? [];
+  // Supabase may cap a single response at 1,000 rows. Read the bounded ledger
+  // in stable pages and mark the snapshot incomplete if any page fails.
+  if (!movementReadFailed && movementCount <= 10_000) {
+    for (let offset = 0; offset < movementCount; offset += 1_000) {
+      const page = await supabase
+        .from("stock_movements")
+        .select("id, product_id, quantity_delta")
+        .in("organization_id", activeOrganizationIds)
+        .in("product_id", pulseProductIds)
+        .order("id", { ascending: true })
+        .range(offset, Math.min(offset + 999, movementCount - 1));
+
+      if (page.error) {
+        movementReadFailed = true;
+        break;
+      }
+      movementRows.push(...(page.data ?? []));
+      if (!page.data?.length) break;
+    }
+  }
+
   const inventorySnapshotComplete =
     !productResult.error &&
     !movementCountResult.error &&
     activeProductCount <= 250 &&
     movementCount <= 10_000 &&
-    !movementRowsResult?.error &&
+    !movementReadFailed &&
     movementRows.length === movementCount;
 
   const pulseStockByProduct = new Map<string, number>();
