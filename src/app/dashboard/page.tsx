@@ -6,6 +6,7 @@ import { isSupabaseConfigured } from "@/lib/supabase/env";
 import { createWorkspaceAction } from "@/app/dashboard/actions";
 import { CommandCentre } from "@/components/command-centre";
 import { DashboardShell } from "@/components/dashboard-shell";
+import { BusinessPulse } from "@/components/business-pulse";
 
 type DashboardProps = {
   searchParams: Promise<{ issue?: string; created?: string }>;
@@ -99,7 +100,7 @@ export default async function DashboardPage({ searchParams }: DashboardProps) {
   if (activeOrganizationIds.length > 0) {
     const { data: productRows } = await supabase
       .from("products")
-      .select("id, organization_id, name, sku, unit")
+      .select("id, organization_id, name, sku, unit, reorder_level", { count: "exact" })
       .in("organization_id", activeOrganizationIds)
       .eq("is_active", true)
       .order("name", { ascending: true })
@@ -114,6 +115,96 @@ export default async function DashboardPage({ searchParams }: DashboardProps) {
       workspace_name: workspaceNameById.get(product.organization_id) ?? "Business workspace",
     }));
   }
+
+  type PulseProduct = { id: string; organization_id: string; reorder_level: number | string | null };
+  const pulseProducts = (productRows ?? []) as PulseProduct[];
+  const activeProductCount = productResult.count ?? pulseProducts.length;
+  const pulseProductIds = pulseProducts.map((product) => product.id);
+
+  const movementCountResult = pulseProductIds.length > 0
+    ? await supabase
+        .from("stock_movements")
+        .select("id", { count: "exact", head: true })
+        .in("organization_id", activeOrganizationIds)
+        .in("product_id", pulseProductIds)
+    : { count: 0, error: null };
+
+  const movementCount = movementCountResult.count ?? 0;
+  const movementRowsResult = movementCountResult.error || movementCount > 10_000
+    ? null
+    : pulseProductIds.length > 0
+      ? await supabase
+          .from("stock_movements")
+          .select("product_id, quantity_delta")
+          .in("organization_id", activeOrganizationIds)
+          .in("product_id", pulseProductIds)
+          .limit(10_000)
+      : { data: [], error: null };
+
+  const movementRows = movementRowsResult?.data ?? [];
+  const inventorySnapshotComplete =
+    !movementCountResult.error &&
+    activeProductCount <= 250 &&
+    movementCount <= 10_000 &&
+    !movementRowsResult?.error &&
+    movementRows.length === movementCount;
+
+  const pulseStockByProduct = new Map<string, number>();
+  if (inventorySnapshotComplete) {
+    for (const movement of movementRows) {
+      pulseStockByProduct.set(
+        movement.product_id,
+        (pulseStockByProduct.get(movement.product_id) ?? 0) + Number(movement.quantity_delta ?? 0),
+      );
+    }
+  }
+
+  const orderCountRows = await Promise.all(workspaces.map(async (workspace) => {
+    const [openResult, paymentResult] = await Promise.all([
+      supabase
+        .from("orders")
+        .select("id", { count: "exact", head: true })
+        .eq("organization_id", workspace.id)
+        .in("status", ["draft", "confirmed", "processing"]),
+      supabase
+        .from("orders")
+        .select("id", { count: "exact", head: true })
+        .eq("organization_id", workspace.id)
+        .neq("status", "cancelled")
+        .in("payment_status", ["unpaid", "partially_paid", "under_review"]),
+    ]);
+
+    return {
+      organizationId: workspace.id,
+      openOrders: openResult.error ? null : openResult.count ?? 0,
+      paymentFollowUp: paymentResult.error ? null : paymentResult.count ?? 0,
+    };
+  }));
+  const orderCountsByOrganization = new Map(orderCountRows.map((row) => [row.organizationId, row]));
+
+  const businessPulse = workspaces.map((workspace) => {
+    const organizationProducts = pulseProducts.filter((product) => product.organization_id === workspace.id);
+    const lowStockProducts = inventorySnapshotComplete
+      ? organizationProducts.filter((product) => {
+          const quantity = pulseStockByProduct.get(product.id) ?? 0;
+          const reorderLevel = Number(product.reorder_level ?? 0);
+          return quantity <= 0 || (reorderLevel > 0 && quantity <= reorderLevel);
+        }).length
+      : null;
+    const counts = orderCountsByOrganization.get(workspace.id);
+
+    return {
+      id: workspace.id,
+      name: workspace.name,
+      currency: workspace.default_currency || "UGX",
+      lowStockProducts,
+      openOrders: counts?.openOrders ?? null,
+      paymentFollowUp: counts?.paymentFollowUp ?? null,
+      inventoryNote: inventorySnapshotComplete
+        ? undefined
+        : "Inventory snapshot is incomplete at this size. Open Inventory for the full record set.",
+    };
+  });
 
   const roleByOrganization = new Map(
     memberships.map((membership) => [membership.organization_id, membership.role]),
@@ -147,6 +238,8 @@ export default async function DashboardPage({ searchParams }: DashboardProps) {
               We could not create that workspace. Try another business name.
             </div>
           )}
+
+          <BusinessPulse workspaces={businessPulse} />
 
           <section className="section-heading">
             <div>
