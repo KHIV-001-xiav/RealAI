@@ -51,12 +51,12 @@ export function BusinessPulse({ workspaces }: { workspaces: BusinessPulseWorkspa
               <div className="business-pulse-metric">
                 <span>Open orders</span>
                 <strong>{metricValue(workspace.openOrders)}</strong>
-                <small>Draft, confirmed or processing</small>
+                <small>{workspace.openOrders === null ? "Count unavailable" : "Draft, confirmed or processing"}</small>
               </div>
               <div className="business-pulse-metric">
                 <span>Payment follow-up</span>
                 <strong>{metricValue(workspace.paymentFollowUp)}</strong>
-                <small>Unpaid, partial or under review</small>
+                <small>{workspace.paymentFollowUp === null ? "Count unavailable" : "Unpaid, partial or under review"}</small>
               </div>
             </div>
 
