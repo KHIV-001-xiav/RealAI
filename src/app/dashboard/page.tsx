@@ -171,7 +171,7 @@ export default async function DashboardPage({ searchParams }: DashboardProps) {
     }
   }
 
-  const orderCountRows = await Promise.all(workspaces.map(async (workspace) => {
+  const orderCountRows: Array<{ organizationId: string; openOrders: number | null; paymentFollowUp: number | null }> = await Promise.all(organizations.map(async (workspace) => {
     const [openResult, paymentResult] = await Promise.all([
       supabase
         .from("orders")
@@ -192,9 +192,9 @@ export default async function DashboardPage({ searchParams }: DashboardProps) {
       paymentFollowUp: paymentResult.error ? null : paymentResult.count ?? 0,
     };
   }));
-  const orderCountsByOrganization = new Map(orderCountRows.map((row) => [row.organizationId, row]));
+  const orderCountsByOrganization = new Map<string, { organizationId: string; openOrders: number | null; paymentFollowUp: number | null }>(orderCountRows.map((row) => [row.organizationId, row]));
 
-  const businessPulse = workspaces.map((workspace) => {
+  const businessPulse = organizations.map((workspace) => {
     const organizationProducts = pulseProducts.filter((product) => product.organization_id === workspace.id);
     const lowStockProducts = inventorySnapshotComplete
       ? organizationProducts.filter((product) => {
