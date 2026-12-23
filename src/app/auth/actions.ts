@@ -166,9 +166,16 @@ export async function requestPasswordResetAction(
   });
 
   if (error) {
+    if (error.status === 429 || error.code === "over_email_send_rate_limit") {
+      return {
+        ...emptyState,
+        error: "XiAV's email service has reached its limit of 2 emails per hour. Please do not retry yet. The team needs to connect a custom email provider before recovery emails can be sent reliably.",
+      };
+    }
+
     return {
       ...emptyState,
-      error: "We could not send the reset email. Please wait a moment and try again.",
+      error: "We could not send the reset email. Please try again later or contact XiAV support.",
     };
   }
 
