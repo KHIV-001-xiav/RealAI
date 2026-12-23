@@ -1,5 +1,3 @@
-"use client";
-
 type BusinessPulseWorkspace = {
   id: string;
   name: string;
