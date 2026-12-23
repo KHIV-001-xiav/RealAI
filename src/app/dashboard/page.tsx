@@ -95,26 +95,25 @@ export default async function DashboardPage({ searchParams }: DashboardProps) {
   }
 
   const activeOrganizationIds = organizations.map((organization) => organization.id);
-  let agentProducts: AgentProduct[] = [];
+  const productResult = activeOrganizationIds.length > 0
+    ? await supabase
+        .from("products")
+        .select("id, organization_id, name, sku, unit, reorder_level", { count: "exact" })
+        .in("organization_id", activeOrganizationIds)
+        .eq("is_active", true)
+        .order("name", { ascending: true })
+        .limit(250)
+    : { data: [], error: null, count: 0 };
+  const productRows = productResult.data ?? [];
 
-  if (activeOrganizationIds.length > 0) {
-    const { data: productRows } = await supabase
-      .from("products")
-      .select("id, organization_id, name, sku, unit, reorder_level", { count: "exact" })
-      .in("organization_id", activeOrganizationIds)
-      .eq("is_active", true)
-      .order("name", { ascending: true })
-      .limit(250);
-
-    const workspaceNameById = new Map(organizations.map((organization) => [
-      organization.id,
-      `${organization.name} · ${organization.default_currency} · ${organization.slug}`,
-    ]));
-    agentProducts = (productRows ?? []).map((product) => ({
-      ...product,
-      workspace_name: workspaceNameById.get(product.organization_id) ?? "Business workspace",
-    }));
-  }
+  const workspaceNameById = new Map(organizations.map((organization) => [
+    organization.id,
+    `${organization.name} · ${organization.default_currency} · ${organization.slug}`,
+  ]));
+  const agentProducts: AgentProduct[] = productRows.map((product) => ({
+    ...product,
+    workspace_name: workspaceNameById.get(product.organization_id) ?? "Business workspace",
+  }));
 
   type PulseProduct = { id: string; organization_id: string; reorder_level: number | string | null };
   const pulseProducts = (productRows ?? []) as PulseProduct[];
@@ -143,6 +142,7 @@ export default async function DashboardPage({ searchParams }: DashboardProps) {
 
   const movementRows = movementRowsResult?.data ?? [];
   const inventorySnapshotComplete =
+    !productResult.error &&
     !movementCountResult.error &&
     activeProductCount <= 250 &&
     movementCount <= 10_000 &&
