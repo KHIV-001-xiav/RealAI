@@ -1,6 +1,7 @@
 "use server";
 
 import { redirect } from "next/navigation";
+import { headers } from "next/headers";
 import { createClient } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
 
@@ -10,6 +11,36 @@ export type AuthActionState = {
 };
 
 const emptyState: AuthActionState = { error: null, message: null };
+
+const TRUSTED_AUTH_HOSTS = new Set([
+  "xiav.com",
+  "www.xiav.com",
+  "xiav-business.vercel.app",
+  "realai-khaki.vercel.app",
+  "realai-khisaivanug-crypto.vercel.app",
+  "realai-git-main-khisaivanug-crypto.vercel.app",
+  "realai-git-feature-xiav-business-pulse-khisaivanug-crypto.vercel.app",
+]);
+
+const SAFE_PREVIEW_ORIGIN =
+  "https://realai-git-feature-xiav-business-pulse-khisaivanug-crypto.vercel.app";
+
+async function getAuthRedirectOrigin(): Promise<string> {
+  const requestHeaders = await headers();
+  const forwardedHost = requestHeaders.get("x-forwarded-host")?.split(",")[0]?.trim();
+  const requestHost = (forwardedHost || requestHeaders.get("host") || "").toLowerCase();
+
+  if (requestHost === "localhost:3000" && process.env.NODE_ENV !== "production") {
+    return "http://localhost:3000";
+  }
+
+  if (TRUSTED_AUTH_HOSTS.has(requestHost)) {
+    return `https://${requestHost}`;
+  }
+
+  // Never send production or preview authentication emails to localhost.
+  return SAFE_PREVIEW_ORIGIN;
+}
 
 function readText(formData: FormData, key: string): string {
   const value = formData.get(key);
@@ -76,7 +107,7 @@ export async function signUpAction(
     return { ...emptyState, error: "Use a password with at least 8 characters." };
   }
 
-  const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000").replace(/\/$/, "");
+  const siteUrl = await getAuthRedirectOrigin();
   const supabase = await createClient();
 
   const { data, error } = await supabase.auth.signUp({
@@ -127,10 +158,7 @@ export async function requestPasswordResetAction(
     return { ...emptyState, error: "Enter the email address for your XiAV account." };
   }
 
-  const siteUrl = (
-    process.env.NEXT_PUBLIC_SITE_URL ||
-    (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : "http://localhost:3000")
-  ).replace(/\/$/, "");
+  const siteUrl = await getAuthRedirectOrigin();
   const supabase = await createClient();
 
   const { error } = await supabase.auth.resetPasswordForEmail(email, {
