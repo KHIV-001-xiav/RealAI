@@ -117,7 +117,12 @@ export default async function DashboardPage({ searchParams }: DashboardProps) {
 
   type PulseProduct = { id: string; organization_id: string; reorder_level: number | string | null };
   const pulseProducts = (productRows ?? []) as PulseProduct[];
-  const activeProductCount = productResult.count ?? pulseProducts.length;
+  const activeProductCount = productResult.count;
+  const productSnapshotComplete =
+    !productResult.error &&
+    activeProductCount !== null &&
+    activeProductCount <= 250 &&
+    pulseProducts.length === activeProductCount;
   const pulseProductIds = pulseProducts.map((product) => product.id);
 
   const movementCountResult = pulseProductIds.length > 0
@@ -128,9 +133,10 @@ export default async function DashboardPage({ searchParams }: DashboardProps) {
         .in("product_id", pulseProductIds)
     : { count: 0, error: null };
 
+  const movementCountKnown = movementCountResult.count !== null;
   const movementCount = movementCountResult.count ?? 0;
   const movementRows: Array<{ product_id: string; quantity_delta: number | string }> = [];
-  let movementReadFailed = Boolean(movementCountResult.error);
+  let movementReadFailed = Boolean(movementCountResult.error) || !movementCountKnown;
 
   // Supabase may cap a single response at 1,000 rows. Read the bounded ledger
   // in stable pages and mark the snapshot incomplete if any page fails.
@@ -154,9 +160,9 @@ export default async function DashboardPage({ searchParams }: DashboardProps) {
   }
 
   const inventorySnapshotComplete =
-    !productResult.error &&
+    productSnapshotComplete &&
+    movementCountKnown &&
     !movementCountResult.error &&
-    activeProductCount <= 250 &&
     movementCount <= 10_000 &&
     !movementReadFailed &&
     movementRows.length === movementCount;
@@ -188,8 +194,8 @@ export default async function DashboardPage({ searchParams }: DashboardProps) {
 
     return {
       organizationId: workspace.id,
-      openOrders: openResult.error ? null : openResult.count ?? 0,
-      paymentFollowUp: paymentResult.error ? null : paymentResult.count ?? 0,
+      openOrders: openResult.error || openResult.count === null ? null : openResult.count,
+      paymentFollowUp: paymentResult.error || paymentResult.count === null ? null : paymentResult.count,
     };
   }));
   const orderCountsByOrganization = new Map<string, { organizationId: string; openOrders: number | null; paymentFollowUp: number | null }>(orderCountRows.map((row) => [row.organizationId, row]));
