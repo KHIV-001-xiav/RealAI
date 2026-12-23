@@ -56,6 +56,12 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
         />
       </label>
 
+      {isLogin ? (
+        <p className="auth-forgot-link">
+          <Link href="/forgot-password">Forgot password?</Link>
+        </p>
+      ) : null}
+
       {state.error && (
         <p className="form-message form-error" role="alert">
           {state.error}
