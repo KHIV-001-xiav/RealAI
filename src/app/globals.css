@@ -2698,3 +2698,21 @@ body {
     font-size: .6rem;
   }
 }
+
+
+/* XiAV account recovery */
+.auth-forgot-link {
+  margin: -.35rem 0 .2rem;
+  text-align: right;
+  font-size: .75rem;
+}
+.auth-forgot-link a {
+  color: #9ec9ff;
+  font-weight: 650;
+  text-decoration: none;
+}
+.auth-forgot-link a:hover {
+  color: #d3e7ff;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
