@@ -93,6 +93,7 @@ type FetchLike = typeof fetch;
 export async function synthesizeSunbirdSpeech(input: {
   text: string;
   locale: Locale;
+  voice?: string;
   fetchImpl?: FetchLike;
 }): Promise<{ ok: true; bytes: Uint8Array; contentType: string } | { ok: false; reason: string }> {
   const language = sunbirdLanguageForLocale(input.locale);
@@ -103,7 +104,7 @@ export async function synthesizeSunbirdSpeech(input: {
   const text = cleanSpeechText(input.text);
   if (!text) return { ok: false, reason: "empty" };
 
-  const voice = sunbirdVoiceForLanguage(language);
+  const voice = input.voice?.trim() || sunbirdVoiceForLanguage(language);
   const cached = readCachedSpeech(language, voice, text);
   if (cached) return { ok: true, bytes: cached.bytes, contentType: cached.contentType };
 

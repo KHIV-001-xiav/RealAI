@@ -9,6 +9,8 @@ import { firstNameFrom, greetingForHour } from "@/lib/copy/plain";
 import type { HomeDashboardData } from "@/lib/dashboard/home-data";
 import { getRequestMessages } from "@/lib/i18n/server";
 import { translate } from "@/lib/i18n/translate";
+import { MakeYoursCard } from "@/components/make-yours-card";
+import { orderHelpersForBusiness, type BusinessType } from "@/lib/profile/prefs";
 
 function kampalaHour(now = new Date()): number {
   const hour = new Intl.DateTimeFormat("en-GB", {
@@ -44,13 +46,20 @@ const HELPER_ICONS: Record<string, string> = {
 export async function HomeScreen({
   displayName,
   data,
+  favouriteApps = [],
+  businessType = null,
+  showMakeYours = false,
 }: {
   displayName: string;
   data: HomeDashboardData;
+  favouriteApps?: string[];
+  businessType?: BusinessType | null;
+  showMakeYours?: boolean;
 }) {
   const { messages } = await getRequestMessages();
   const greeting = greetingForHour(kampalaHour(), messages.greeting);
   const firstName = firstNameFrom(displayName, messages.common.there);
+  const helpers = orderHelpersForBusiness(data.helpers, businessType);
   const emptyWallet = !data.hasSalesToday && data.moneyIn === 0 && data.moneyOut === 0;
   const t = (path: string, vars?: Record<string, string | number>) => translate(messages as never, path, vars);
 
@@ -60,6 +69,8 @@ export async function HomeScreen({
         <h1 className="phone-greeting">
           {greeting}, {firstName}
         </h1>
+
+        <MakeYoursCard show={showMakeYours} />
 
         <section className="home-greeting-banner glass-card">
           <div>
@@ -124,7 +135,7 @@ export async function HomeScreen({
         ) : null}
 
         <div className="home-phone-apps">
-          <AppLauncher badges={data.badges} />
+          <AppLauncher badges={data.badges} favouriteApps={favouriteApps} businessType={businessType} />
         </div>
 
         <div className="home-split">
@@ -170,7 +181,7 @@ export async function HomeScreen({
       <aside className="home-helpers glass-card" aria-labelledby="helpers-title">
         <h2 id="helpers-title">{messages.home.helpers}</h2>
         <ul>
-          {data.helpers.map((helper) => (
+          {helpers.map((helper) => (
             <li key={helper.id}>
               <span
                 className="helper-icon"

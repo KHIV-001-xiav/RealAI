@@ -3,6 +3,7 @@ import { I18nProvider } from "@/components/i18n-provider";
 import { LocaleBootstrap } from "@/components/language-picker";
 import { getRequestLocale } from "@/lib/i18n/server";
 import { htmlLang } from "@/lib/i18n/locales";
+import { loadSignedInPersonalisation } from "@/lib/profile/load";
 import "./globals.css";
 
 const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://xiav.business";
@@ -52,8 +53,13 @@ export default async function RootLayout({
   children: React.ReactNode;
 }>) {
   const locale = await getRequestLocale();
+  const personal = await loadSignedInPersonalisation();
   return (
-    <html lang={htmlLang(locale)}>
+    <html
+      lang={htmlLang(locale)}
+      data-accent={personal?.profile.accent ?? "blue"}
+      data-text-size={personal?.profile.textSize ?? "normal"}
+    >
       <body>
         <I18nProvider locale={locale}>
           <LocaleBootstrap />

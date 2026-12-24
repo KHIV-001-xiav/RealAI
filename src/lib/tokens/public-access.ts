@@ -18,6 +18,7 @@ export type PublicReceiptView = {
   created_at: string;
   items: Array<{ name: string; quantity: number; unit_price: number; line_total: number }>;
   shop_locale?: string | null;
+  shop_logo_url?: string | null;
 };
 
 export type PublicTrackView = {
@@ -35,6 +36,7 @@ export type PublicTrackView = {
   shop_latitude: number | null;
   shop_longitude: number | null;
   shop_locale?: string | null;
+  shop_logo_url?: string | null;
 };
 
 export type PublicDeliveryView = {
@@ -51,6 +53,7 @@ export type PublicDeliveryView = {
   rider_latitude: number | null;
   rider_longitude: number | null;
   shop_locale?: string | null;
+  shop_logo_url?: string | null;
 };
 
 export type PublicSupplyView = {
@@ -65,28 +68,29 @@ export type PublicSupplyView = {
   currency: string;
   expected_delivery_date: string | null;
   shop_locale?: string | null;
+  shop_logo_url?: string | null;
 };
 
 const RECEIPT_KEYS = [
   "receipt_number", "business_name", "order_number", "payment_status",
-  "currency", "total_amount", "created_at", "items", "shop_locale",
+  "currency", "total_amount", "created_at", "items", "shop_locale", "shop_logo_url",
 ] as const;
 
 const TRACK_KEYS = [
   "business_name", "order_number", "status", "payment_status", "needs_delivery",
   "receipt_sent", "buyer_confirmed", "disputed", "delivery_status", "items",
-  "shop_landmark", "shop_latitude", "shop_longitude", "shop_locale",
+  "shop_landmark", "shop_latitude", "shop_longitude", "shop_locale", "shop_logo_url",
 ] as const;
 
 const DELIVERY_KEYS = [
   "business_name", "order_number", "status", "pickup_landmark",
   "dropoff_landmark", "item_count", "pickup_latitude", "pickup_longitude",
-  "dropoff_latitude", "dropoff_longitude", "rider_latitude", "rider_longitude", "shop_locale",
+  "dropoff_latitude", "dropoff_longitude", "rider_latitude", "rider_longitude", "shop_locale", "shop_logo_url",
 ] as const;
 
 const SUPPLY_KEYS = [
   "business_name", "supplier_name", "po_number", "status", "product_name",
-  "quantity", "unit", "unit_price", "currency", "expected_delivery_date", "shop_locale",
+  "quantity", "unit", "unit_price", "currency", "expected_delivery_date", "shop_locale", "shop_logo_url",
 ] as const;
 
 function pickAllowed<T extends Record<string, unknown>>(

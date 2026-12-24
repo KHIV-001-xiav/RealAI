@@ -17,6 +17,9 @@ import { loadLauncherBadges } from "@/lib/dashboard/launcher-badges";
 import { AfricaOutline } from "@/components/africa-outline";
 import { LanguageGlobe } from "@/components/language-picker";
 import { getRequestMessages } from "@/lib/i18n/server";
+import { loadSignedInPersonalisation } from "@/lib/profile/load";
+import { PersonAvatar, ShopMark } from "@/components/person-avatar";
+import { AppearanceBootstrap } from "@/components/appearance-bootstrap";
 
 function navLabel(id: string, messages: Awaited<ReturnType<typeof getRequestMessages>>["messages"]): string {
   const map: Record<string, string> = {
@@ -54,13 +57,18 @@ export async function DashboardShell({
 }) {
   const badges = await loadLauncherBadges();
   const { messages } = await getRequestMessages();
+  const personal = await loadSignedInPersonalisation();
   const isHome = activeSection === "home";
   const app = isHome ? null : navItemById(activeSection === "overview" ? "today" : activeSection);
   const bellCount = typeof notificationCount === "number" ? notificationCount : badges.approvals;
   const showBellBadge = typeof bellCount === "number" && bellCount > 0;
   const ordersCount = badges.orders;
   const showOrdersBadge = typeof ordersCount === "number" && ordersCount > 0;
-  const firstName = firstNameFrom(displayName, messages.common.there);
+  const personName = personal?.displayName || displayName;
+  const firstName = firstNameFrom(personName, messages.common.there);
+  const avatarUrl = personal?.profile.avatarUrl ?? null;
+  const shopName = personal?.shop.shopName || messages.public.shop;
+  const shopLogo = personal?.shop.logoUrl ?? null;
   const appLabel = activeSection === "settings"
     ? messages.nav.settings
     : app
@@ -69,12 +77,20 @@ export async function DashboardShell({
 
   return (
     <main className={isHome ? "dashboard-layout dashboard-layout-home" : "dashboard-layout dashboard-layout-app"}>
+      {personal ? (
+        <AppearanceBootstrap
+          accent={personal.profile.accent}
+          textSize={personal.profile.textSize}
+          voicePreference={personal.profile.voicePreference}
+        />
+      ) : null}
       <div className="africa-glow" aria-hidden="true">
         <AfricaOutline className="africa-glow-map africa-glow-map-one" />
         <AfricaOutline className="africa-glow-map africa-glow-map-two" />
       </div>
       <aside className="desktop-sidebar" aria-label={messages.common.shopApps}>
         <Link className="desktop-brand" href="/dashboard" aria-label={messages.common.xiavHome}>
+          <ShopMark name={shopName} logoUrl={shopLogo} />
           <img src="/xiav-logo.svg" alt="XiAV" width={148} height={52} />
         </Link>
         <nav className="desktop-nav">
@@ -118,7 +134,7 @@ export async function DashboardShell({
           </Link>
           <details className="avatar-menu">
             <summary aria-label={messages.common.accountMenu}>
-              <span className="account-avatar">{firstName.slice(0, 1).toUpperCase()}</span>
+              <PersonAvatar name={firstName} photoUrl={avatarUrl} />
               <span>{firstName}</span>
             </summary>
             <form action={signOutAction}>
@@ -131,6 +147,7 @@ export async function DashboardShell({
         {isHome ? (
           <header className="home-topbar">
             <Link className="home-brand" href="/dashboard" aria-label={messages.common.xiavHome}>
+              <ShopMark name={shopName} logoUrl={shopLogo} />
               <img src="/xiav-logo.svg" alt="XiAV" width={132} height={46} />
             </Link>
             <div className="home-topbar-actions">
@@ -141,7 +158,7 @@ export async function DashboardShell({
               </Link>
               <details className="avatar-menu">
                 <summary aria-label={messages.common.accountMenu}>
-                  <span className="account-avatar">{firstName.slice(0, 1).toUpperCase()}</span>
+                  <PersonAvatar name={firstName} photoUrl={avatarUrl} />
                 </summary>
                 <form action={signOutAction}>
                   <Link className="topbar-signout" href="/dashboard/settings">{messages.settings.open}</Link>
@@ -163,7 +180,7 @@ export async function DashboardShell({
               ) : null}
               <div>
                 <p className="app-topbar-name">{appLabel}</p>
-                <p className="app-topbar-user">{displayName}</p>
+                <p className="app-topbar-user">{personName}</p>
               </div>
             </div>
             <LanguageGlobe />

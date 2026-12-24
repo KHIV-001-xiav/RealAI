@@ -8,6 +8,8 @@ import { FirstRunSetup } from "@/components/first-run-setup";
 import { HomeScreen } from "@/components/home-screen";
 import { loadHomeDashboardData } from "@/lib/dashboard/home-data";
 import { getRequestMessages } from "@/lib/i18n/server";
+import { loadSignedInPersonalisation } from "@/lib/profile/load";
+import { preferredPersonName } from "@/lib/profile/prefs";
 
 type DashboardProps = {
   searchParams: Promise<{ issue?: string; created?: string }>;
@@ -85,12 +87,16 @@ export default async function DashboardHomePage({ searchParams }: DashboardProps
     hasProduct = (count ?? 0) > 0;
   }
 
-  const displayName =
-    profileResult.data?.display_name ||
-    (email.includes("@") ? email.split("@")[0] : email);
+  const personal = await loadSignedInPersonalisation();
+  const displayName = personal?.displayName || preferredPersonName(profileResult.data?.display_name, email);
 
   const data = await loadHomeDashboardData();
   const { messages } = await getRequestMessages();
+  const showMakeYours = Boolean(
+    personal &&
+    !personal.profile.personalisationCardDismissed &&
+    (!personal.profile.avatarUrl || !personal.profile.displayName || !personal.shop.businessType),
+  );
 
   return (
     <DashboardShell
@@ -116,7 +122,13 @@ export default async function DashboardHomePage({ searchParams }: DashboardProps
         workspaceId={organizations[0]?.id ?? ""}
       />
 
-      <HomeScreen displayName={displayName} data={data} />
+      <HomeScreen
+        displayName={displayName}
+        data={data}
+        favouriteApps={personal?.profile.favouriteApps ?? []}
+        businessType={personal?.shop.businessType ?? null}
+        showMakeYours={showMakeYours}
+      />
 
       {membershipResult.error && (
         <p className="muted small-note">

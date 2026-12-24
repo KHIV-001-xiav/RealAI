@@ -7,6 +7,7 @@ import { formatMoney } from "@/lib/money/currency";
 import { I18nProvider } from "@/components/i18n-provider";
 import { LanguageGlobe } from "@/components/language-picker";
 import { getPublicPageMessages } from "@/lib/i18n/server";
+import { ShopMark } from "@/components/person-avatar";
 
 export const dynamic = "force-dynamic";
 
@@ -41,7 +42,10 @@ export default async function ReceiptPage({ params }: { params: Promise<{ id: st
       <main className="public-loop-page receipt-page">
         <div className="public-language"><LanguageGlobe publicPage /></div>
         <p className="eyebrow">{messages.public.receipt}</p>
-        <h1>{receipt.business_name}</h1>
+        <div className="public-shop-brand">
+          <ShopMark name={receipt.business_name} logoUrl={receipt.shop_logo_url} />
+          <h1>{receipt.business_name}</h1>
+        </div>
         <p>{messages.public.receiptNumber.replace("{number}", receipt.receipt_number)}</p>
         <p className="muted">{messages.public.sale.replace("{number}", receipt.order_number)}</p>
         <table className="receipt-table">

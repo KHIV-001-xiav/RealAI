@@ -8,6 +8,7 @@ import { asLatLng, googleMapsDirectionsUrl } from "@/lib/maps/geo";
 import { I18nProvider } from "@/components/i18n-provider";
 import { LanguageGlobe } from "@/components/language-picker";
 import { getPublicPageMessages } from "@/lib/i18n/server";
+import { ShopMark } from "@/components/person-avatar";
 
 export const dynamic = "force-dynamic";
 export const metadata = { robots: { index: false, follow: false } };
@@ -40,7 +41,10 @@ export default async function DeliveryPage({ params }: { params: Promise<{ token
       <main className="public-loop-page">
         <div className="public-language"><LanguageGlobe publicPage /></div>
         <p className="eyebrow">{messages.public.deliveryJob}</p>
-        <h1>{job.business_name}</h1>
+        <div className="public-shop-brand">
+          <ShopMark name={job.business_name} logoUrl={job.shop_logo_url} />
+          <h1>{job.business_name}</h1>
+        </div>
         <p>{messages.public.order.replace("{number}", job.order_number)}</p>
         <p>{messages.public.status.replace("{status}", statusLabel(job.status, messages))}</p>
         <p>{messages.public.pickup.replace("{place}", job.pickup_landmark || messages.public.shop)}</p>

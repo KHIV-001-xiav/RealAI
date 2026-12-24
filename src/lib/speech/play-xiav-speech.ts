@@ -1,6 +1,8 @@
 import { hasLocaleVoice, pickNaturalVoice, speechPlaybackOptions } from "./pick-voice";
 import { toSpokenText } from "./to-spoken-text";
 import type { Locale } from "../i18n/locales";
+import { genderFromVoicePreference } from "./voice-preference";
+import type { VoicePreference } from "../profile/prefs";
 
 export type SpeakResult = {
   spoken: boolean;
@@ -19,7 +21,7 @@ export function stopXiavSpeech() {
   if ("speechSynthesis" in window) window.speechSynthesis.cancel();
 }
 
-function speakInBrowserAndWait(text: string, locale: Locale): Promise<boolean> {
+function speakInBrowserAndWait(text: string, locale: Locale, voicePreference?: VoicePreference): Promise<boolean> {
   if (typeof window === "undefined" || !("speechSynthesis" in window)) return Promise.resolve(false);
   return new Promise((resolve) => {
     const utterance = new SpeechSynthesisUtterance(text);
@@ -27,7 +29,8 @@ function speakInBrowserAndWait(text: string, locale: Locale): Promise<boolean> {
     utterance.lang = options.language;
     utterance.rate = options.rate;
     const voices = window.speechSynthesis.getVoices();
-    const voice = pickNaturalVoice(voices, locale);
+    const gender = voicePreference ? genderFromVoicePreference(voicePreference, locale) : null;
+    const voice = pickNaturalVoice(voices, locale, gender);
     if (voice) utterance.voice = voice as SpeechSynthesisVoice;
     utterance.onend = () => resolve(true);
     utterance.onerror = () => resolve(false);
@@ -36,11 +39,29 @@ function speakInBrowserAndWait(text: string, locale: Locale): Promise<boolean> {
   });
 }
 
+async function readVoicePreference(): Promise<VoicePreference> {
+  try {
+    const stored = window.localStorage.getItem("xiav_voice_preference");
+    return stored ? JSON.parse(stored) as VoicePreference : {};
+  } catch {
+    return {};
+  }
+}
+
+export function persistVoicePreference(prefs: VoicePreference) {
+  try {
+    window.localStorage.setItem("xiav_voice_preference", JSON.stringify(prefs));
+  } catch {
+    // Private mode can block storage. The saved profile still keeps the choice.
+  }
+}
+
 export async function speakXiavText(text: string, locale: Locale): Promise<SpeakResult> {
   const spoken = toSpokenText(text);
   if (!spoken) return { spoken: false, usedSunbird: false, fallbackNote: false };
 
   stopXiavSpeech();
+  const voicePreference = typeof window === "undefined" ? {} : await readVoicePreference();
 
   if (locale === "lg" || locale === "sw") {
     try {
@@ -74,7 +95,7 @@ export async function speakXiavText(text: string, locale: Locale): Promise<Speak
       // Fall through to the browser voice.
     }
 
-    const browserSpoke = await speakInBrowserAndWait(spoken, locale);
+    const browserSpoke = await speakInBrowserAndWait(spoken, locale, voicePreference);
     const voices = typeof window !== "undefined" && "speechSynthesis" in window
       ? window.speechSynthesis.getVoices()
       : [];
@@ -82,7 +103,7 @@ export async function speakXiavText(text: string, locale: Locale): Promise<Speak
     return { spoken: browserSpoke, usedSunbird: false, fallbackNote: missingLocalVoice || !browserSpoke };
   }
 
-  return { spoken: await speakInBrowserAndWait(spoken, locale), usedSunbird: false, fallbackNote: false };
+  return { spoken: await speakInBrowserAndWait(spoken, locale, voicePreference), usedSunbird: false, fallbackNote: false };
 }
 
 export async function sunbirdSpeechConfigured(): Promise<boolean> {

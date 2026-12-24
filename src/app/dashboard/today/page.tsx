@@ -16,6 +16,7 @@ import { buildDailySpokenSummary } from "@/lib/cash-book/daily-summary";
 import { getRequestMessages } from "@/lib/i18n/server";
 import { resolveCurrency } from "@/lib/money/currency";
 import { runShopHousekeeping } from "@/lib/loop/after-confirm";
+import { preferredPersonName } from "@/lib/profile/prefs";
 import {
   dateKeyInZone,
   startOfWeekKey,
@@ -264,9 +265,7 @@ export default async function TodayPage({ searchParams }: DashboardProps) {
     memberships.map((membership) => [membership.organization_id, membership.role]),
   );
 
-  const displayName =
-    profileResult.data?.display_name ||
-    (email.includes("@") ? email.split("@")[0] : email);
+  const displayName = preferredPersonName(profileResult.data?.display_name, email);
 
   const todayKey = dateKeyInZone(new Date()) ?? new Date().toISOString().slice(0, 10);
   const weekStart = startOfWeekKey(todayKey);

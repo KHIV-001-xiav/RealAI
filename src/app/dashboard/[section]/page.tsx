@@ -17,6 +17,7 @@ import { OrdersLoopList } from "@/components/orders-loop-list";
 import { ShopLoopManager } from "@/components/shop-loop-manager";
 import type { OrderLoopInfo } from "@/components/order-loop-panel";
 import { getRequestMessages } from "@/lib/i18n/server";
+import { preferredPersonName } from "@/lib/profile/prefs";
 
 export const dynamic = "force-dynamic";
 
@@ -190,9 +191,7 @@ export default async function DashboardModulePage({
     items: Array.isArray(request.items) ? request.items : [],
     workspace_name: workspaceById.get(request.organization_id)?.name ?? "Business workspace",
   }));
-  const displayName =
-    profileResult.data?.display_name ||
-    (email.includes("@") ? email.split("@")[0] : email);
+  const displayName = preferredPersonName(profileResult.data?.display_name, email);
   const { messages } = await getRequestMessages();
 
   let approvalUnavailable = false;
