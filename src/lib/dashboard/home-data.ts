@@ -1,0 +1,367 @@
+import { createClient } from "@/lib/supabase/server";
+import { isSupabaseConfigured } from "@/lib/supabase/env";
+import { loadStockQuantities } from "@/lib/inventory/stock-quantities";
+import {
+  dateKeyInZone,
+  summarizeCashBook,
+  type CashBookEntry,
+} from "@/lib/cash-book/totals";
+import { resolveCurrency } from "@/lib/money/currency";
+import type { MapPin } from "@/components/maps/delivery-map-inner";
+
+export type HomeStory = {
+  id: string;
+  label: string;
+  href: string;
+  imagePath: string | null;
+  icon: "orders" | "inventory" | "riders" | "suppliers";
+};
+
+export type NeedsYouItem = {
+  id: string;
+  title: string;
+  detail: string;
+  href: string;
+  action: "Approve" | "Reorder" | "Track" | "Open";
+};
+
+export type HelperStatus = {
+  id: string;
+  name: string;
+  line: string;
+  tone: "ok" | "attention" | "idle";
+};
+
+export type HomeDashboardData = {
+  currency: string;
+  moneyIn: number;
+  moneyOut: number;
+  kept: number;
+  hasSalesToday: boolean;
+  cashUnavailable: boolean;
+  stories: HomeStory[];
+  needsYou: NeedsYouItem[];
+  helpers: HelperStatus[];
+  deliveryPins: MapPin[];
+  notificationCount: number | null;
+  badges: { approvals: number | null; orders: number | null; stock: number | null };
+};
+
+const EMPTY_HOME: HomeDashboardData = {
+  currency: "UGX",
+  moneyIn: 0,
+  moneyOut: 0,
+  kept: 0,
+  hasSalesToday: false,
+  cashUnavailable: false,
+  stories: [],
+  needsYou: [],
+  helpers: [
+    { id: "sales", name: "Sales", line: "Nothing waiting", tone: "idle" },
+    { id: "marketing", name: "Marketing", line: "Add a product to draft an advert", tone: "idle" },
+    { id: "stock", name: "Stock", line: "Nothing waiting", tone: "idle" },
+    { id: "money", name: "Money", line: "No sales yet today", tone: "idle" },
+    { id: "delivery", name: "Delivery", line: "No deliveries out", tone: "idle" },
+    { id: "supplies", name: "Supplies", line: "Nothing waiting", tone: "idle" },
+  ],
+  deliveryPins: [],
+  notificationCount: null,
+  badges: { approvals: null, orders: null, stock: null },
+};
+
+export async function loadHomeDashboardData(): Promise<HomeDashboardData> {
+  if (!isSupabaseConfigured()) return EMPTY_HOME;
+
+  try {
+    const supabase = await createClient();
+    const { data: claimsData, error: claimsError } = await supabase.auth.getClaims();
+    const userId = claimsData?.claims?.sub;
+    if (claimsError || typeof userId !== "string") return EMPTY_HOME;
+
+    const { data: memberships, error: membershipError } = await supabase
+      .from("organization_members")
+      .select("organization_id")
+      .eq("user_id", userId);
+    if (membershipError) return EMPTY_HOME;
+
+    const organizationIds = (memberships ?? []).map((row) => row.organization_id);
+    if (organizationIds.length === 0) return { ...EMPTY_HOME, notificationCount: 0, badges: { approvals: 0, orders: 0, stock: 0 } };
+
+    const { data: organizations, error: organizationError } = await supabase
+      .from("organizations")
+      .select("id, default_currency")
+      .in("id", organizationIds)
+      .eq("is_archived", false);
+    if (organizationError) return EMPTY_HOME;
+
+    const activeIds = (organizations ?? []).map((row) => row.id);
+    if (activeIds.length === 0) return { ...EMPTY_HOME, notificationCount: 0, badges: { approvals: 0, orders: 0, stock: 0 } };
+
+    const currency = resolveCurrency(organizations?.[0]?.default_currency);
+    const todayKey = dateKeyInZone(new Date()) ?? new Date().toISOString().slice(0, 10);
+
+    const [
+      cashResult,
+      orderResult,
+      productResult,
+      stockSnapshot,
+      approvalResult,
+      storeOrderResult,
+      deliveryResult,
+      purchaseResult,
+      activityResult,
+    ] = await Promise.all([
+      supabase
+        .from("cash_book_entries")
+        .select("kind,amount,currency,occurred_on")
+        .in("organization_id", activeIds)
+        .eq("occurred_on", todayKey)
+        .limit(200),
+      supabase
+        .from("orders")
+        .select("id,status,total_amount,currency,created_at")
+        .in("organization_id", activeIds)
+        .order("created_at", { ascending: false })
+        .limit(200),
+      supabase
+        .from("products")
+        .select("id,name,reorder_level,image_path")
+        .in("organization_id", activeIds)
+        .eq("is_active", true)
+        .limit(500),
+      loadStockQuantities({ supabase, organizationIds: activeIds }).catch(() => ({
+        quantities: new Map<string, number>(),
+        complete: false,
+        movementCount: 0,
+      })),
+      supabase
+        .from("approval_requests")
+        .select("id,title,created_at")
+        .in("organization_id", activeIds)
+        .eq("status", "pending")
+        .order("created_at", { ascending: false })
+        .limit(8),
+      supabase
+        .from("storefront_order_requests")
+        .select("id,request_number,customer_name,created_at,items")
+        .in("organization_id", activeIds)
+        .eq("status", "new")
+        .order("created_at", { ascending: false })
+        .limit(8),
+      supabase
+        .from("delivery_jobs")
+        .select("id,status,dropoff_landmark,dropoff_latitude,dropoff_longitude,order_id")
+        .in("organization_id", activeIds)
+        .in("status", ["waiting_for_rider", "picked_up"])
+        .limit(20),
+      supabase
+        .from("purchase_orders")
+        .select("id,po_number,status,product_name_snapshot,supplier_note")
+        .in("organization_id", activeIds)
+        .in("status", ["waiting_ok", "sent", "accepted", "no_reply"])
+        .order("created_at", { ascending: false })
+        .limit(12),
+      supabase
+        .from("shop_activity")
+        .select("id,kind,title,detail,href")
+        .in("organization_id", activeIds)
+        .eq("kind", "needs_you")
+        .order("created_at", { ascending: false })
+        .limit(8),
+    ]);
+
+    const cashUnavailable = Boolean(cashResult.error);
+    const cashEntries = (cashResult.data ?? []) as CashBookEntry[];
+    const orders = (orderResult.data ?? []).map((order) => ({
+      status: order.status,
+      total_amount: Number(order.total_amount ?? 0),
+      currency: order.currency,
+      created_at: order.created_at,
+    }));
+    const todayCash = summarizeCashBook({
+      entries: cashEntries,
+      orders,
+      currency,
+      startKey: todayKey,
+      endKey: todayKey,
+    });
+
+    const products = productResult.data ?? [];
+    const lowStock = stockSnapshot.complete
+      ? products.filter((product) => (stockSnapshot.quantities.get(product.id) ?? 0) <= Number(product.reorder_level ?? 0))
+      : [];
+    const newOrders = storeOrderResult.error ? [] : (storeOrderResult.data ?? []);
+    const pendingApprovals = approvalResult.error ? [] : (approvalResult.data ?? []);
+    const deliveries = deliveryResult.error ? [] : (deliveryResult.data ?? []);
+    const purchases = purchaseResult.error ? [] : (purchaseResult.data ?? []);
+    const supplierReplies = purchases.filter((row) => row.status === "accepted" || Boolean(row.supplier_note));
+
+    const stories: HomeStory[] = [];
+    for (const request of newOrders.slice(0, 2)) {
+      stories.push({
+        id: "order-" + request.id,
+        label: "New order",
+        href: "/dashboard/orders",
+        imagePath: null,
+        icon: "orders",
+      });
+    }
+    for (const product of lowStock.slice(0, 2)) {
+      stories.push({
+        id: "stock-" + product.id,
+        label: "Low stock",
+        href: "/dashboard/inventory",
+        imagePath: typeof product.image_path === "string" ? product.image_path : null,
+        icon: "inventory",
+      });
+    }
+    for (const job of deliveries.slice(0, 2)) {
+      stories.push({
+        id: "rider-" + job.id,
+        label: "Rider coming",
+        href: "/dashboard/riders",
+        imagePath: null,
+        icon: "riders",
+      });
+    }
+    for (const purchase of supplierReplies.slice(0, 2)) {
+      stories.push({
+        id: "supplier-" + purchase.id,
+        label: "Supplier replied",
+        href: "/dashboard/supplies",
+        imagePath: null,
+        icon: "suppliers",
+      });
+    }
+
+    const needsYou: NeedsYouItem[] = [];
+    for (const approval of pendingApprovals) {
+      if (needsYou.length >= 3) break;
+      needsYou.push({
+        id: "approval-" + approval.id,
+        title: approval.title,
+        detail: "Waiting for your OK",
+        href: "/dashboard/approvals",
+        action: "Approve",
+      });
+    }
+    for (const request of newOrders) {
+      if (needsYou.length >= 3) break;
+      needsYou.push({
+        id: "order-" + request.id,
+        title: "New order " + request.request_number,
+        detail: request.customer_name || "Customer order",
+        href: "/dashboard/orders",
+        action: "Approve",
+      });
+    }
+    for (const product of lowStock) {
+      if (needsYou.length >= 3) break;
+      needsYou.push({
+        id: "stock-" + product.id,
+        title: product.name + " is running low",
+        detail: "Reorder when you are ready",
+        href: "/dashboard/supplies",
+        action: "Reorder",
+      });
+    }
+    for (const job of deliveries) {
+      if (needsYou.length >= 3) break;
+      needsYou.push({
+        id: "delivery-" + job.id,
+        title: "Delivery on the way",
+        detail: job.dropoff_landmark || "Open riders to track it",
+        href: "/dashboard/riders",
+        action: "Track",
+      });
+    }
+    if (needsYou.length === 0 && !activityResult.error) {
+      for (const row of activityResult.data ?? []) {
+        if (needsYou.length >= 3) break;
+        needsYou.push({
+          id: "activity-" + row.id,
+          title: row.title,
+          detail: row.detail || "Open this to finish it.",
+          href: row.href || "/dashboard",
+          action: "Open",
+        });
+      }
+    }
+
+    const deliveryPins: MapPin[] = deliveries
+      .filter((job) => job.dropoff_latitude != null && job.dropoff_longitude != null)
+      .map((job) => ({
+        id: job.id,
+        label: job.dropoff_landmark || "Delivery",
+        point: {
+          latitude: Number(job.dropoff_latitude),
+          longitude: Number(job.dropoff_longitude),
+        },
+        color: "#22D3EE",
+      }));
+
+    const helpers: HelperStatus[] = [
+      {
+        id: "sales",
+        name: "Sales",
+        line: newOrders.length ? newOrders.length + " new order" + (newOrders.length === 1 ? "" : "s") : "Nothing waiting",
+        tone: newOrders.length ? "attention" : "ok",
+      },
+      {
+        id: "marketing",
+        name: "Marketing",
+        line: products.length ? "Ready to draft an advert from your products" : "Add a product to draft an advert",
+        tone: products.length ? "ok" : "idle",
+      },
+      {
+        id: "stock",
+        name: "Stock",
+        line: !stockSnapshot.complete ? "Stock count is not ready" : lowStock.length ? lowStock.length + " item" + (lowStock.length === 1 ? "" : "s") + " low" : "Nothing waiting",
+        tone: !stockSnapshot.complete ? "idle" : lowStock.length ? "attention" : "ok",
+      },
+      {
+        id: "money",
+        name: "Money",
+        line: todayCash.saleCount + todayCash.confirmedOrderCount > 0 ? "Today’s money is on the wallet card" : "No sales yet today",
+        tone: todayCash.saleCount + todayCash.confirmedOrderCount > 0 ? "ok" : "idle",
+      },
+      {
+        id: "delivery",
+        name: "Delivery",
+        line: deliveries.length ? deliveries.length + " deliver" + (deliveries.length === 1 ? "y" : "ies") + " out" : "No deliveries out",
+        tone: deliveries.length ? "attention" : "ok",
+      },
+      {
+        id: "supplies",
+        name: "Supplies",
+        line: purchases.length ? purchases.length + " supply order" + (purchases.length === 1 ? "" : "s") + " open" : "Nothing waiting",
+        tone: purchases.length ? "attention" : "ok",
+      },
+    ];
+
+    const approvalsCount = approvalResult.error ? null : pendingApprovals.length;
+    const ordersCount = storeOrderResult.error ? null : newOrders.length;
+    const stockCount = productResult.error || !stockSnapshot.complete ? null : lowStock.length;
+    const notificationCount =
+      approvalsCount == null && ordersCount == null
+        ? null
+        : (approvalsCount ?? 0) + (ordersCount ?? 0);
+
+    return {
+      currency,
+      moneyIn: todayCash.moneyIn,
+      moneyOut: todayCash.moneyOut,
+      kept: todayCash.kept,
+      hasSalesToday: todayCash.saleCount + todayCash.confirmedOrderCount > 0 || todayCash.moneyIn > 0,
+      cashUnavailable,
+      stories: stories.slice(0, 8),
+      needsYou,
+      helpers,
+      deliveryPins,
+      notificationCount,
+      badges: { approvals: approvalsCount, orders: ordersCount, stock: stockCount },
+    };
+  } catch {
+    return EMPTY_HOME;
+  }
+}

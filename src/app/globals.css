@@ -1,14 +1,15 @@
 @import "tailwindcss";
 
 :root {
-  --background: #080d19;
-  --panel: #101a2b;
-  --panel-soft: #132039;
-  --text: #f3f7ff;
-  --muted: #94a5bf;
-  --blue: #4b8cff;
-  --cyan: #4be0df;
-  --line: rgba(147, 177, 224, 0.15);
+  --background: #050b1f;
+  --panel: #0a1633;
+  --panel-soft: #102044;
+  --text: #f7fbff;
+  --muted: #9db4d6;
+  --blue: #1e6bff;
+  --cyan: #22d3ee;
+  --violet: #7c5cff;
+  --line: rgba(94, 168, 255, 0.22);
 }
 
 * { box-sizing: border-box; }
@@ -18,9 +19,9 @@ body {
   margin: 0;
   color: var(--text);
   background:
-    radial-gradient(circle at 75% 18%, rgba(34, 96, 185, 0.16), transparent 34rem),
-    radial-gradient(circle at 14% 82%, rgba(42, 198, 205, 0.06), transparent 28rem),
-    var(--background);
+    radial-gradient(circle at 80% 12%, rgba(30, 107, 255, 0.28), transparent 28rem),
+    radial-gradient(circle at 12% 88%, rgba(34, 211, 238, 0.12), transparent 24rem),
+    linear-gradient(180deg, #071433 0%, #050b1f 48%, #06102a 100%);
   font-family: Arial, Helvetica, sans-serif;
 }
 a { color: inherit; text-decoration: none; }
@@ -2894,3 +2895,396 @@ body {
     place-items: center;
   }
 }
+
+/* Founder tech-blue home */
+.africa-glow {
+  pointer-events: none;
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  opacity: .18;
+  background:
+    radial-gradient(circle at 78% 22%, rgba(34, 211, 238, .35), transparent 16rem);
+}
+.dashboard-layout,
+.dashboard-main,
+.desktop-sidebar {
+  position: relative;
+  z-index: 1;
+}
+.glass-card,
+.wallet-card,
+.needs-you-card,
+.delivery-map-card,
+.home-helpers,
+.home-greeting-banner,
+.cash-book-panel,
+.first-run-setup,
+.daily-summary-card,
+.plan-card,
+.module-stat,
+.module-form-card,
+.workspace-card,
+.loop-card,
+.dashboard-metric-card,
+.dashboard-panel-card,
+.dashboard-trend-card {
+  background: rgba(10, 24, 56, .78);
+  border: 1px solid rgba(34, 211, 238, .28);
+  box-shadow: 0 0 0 1px rgba(30, 107, 255, .08), 0 12px 30px rgba(0, 0, 0, .22);
+}
+@supports ((backdrop-filter: blur(12px)) or (-webkit-backdrop-filter: blur(12px))) {
+  .glass-card,
+  .wallet-card,
+  .needs-you-card,
+  .delivery-map-card,
+  .home-helpers,
+  .home-greeting-banner,
+  .cash-book-panel,
+  .first-run-setup,
+  .daily-summary-card,
+  .plan-card,
+  .module-stat,
+  .module-form-card,
+  .workspace-card,
+  .loop-card,
+  .dashboard-metric-card,
+  .dashboard-panel-card,
+  .dashboard-trend-card,
+  .phone-bottom-bar,
+  .desktop-topbar,
+  .home-topbar,
+  .app-topbar {
+    background: rgba(8, 20, 48, .52);
+    -webkit-backdrop-filter: blur(16px);
+    backdrop-filter: blur(16px);
+  }
+}
+.desktop-sidebar,
+.desktop-topbar {
+  display: none;
+}
+.home-brand img,
+.desktop-brand img {
+  display: block;
+  width: min(148px, 42vw);
+  height: auto;
+  object-fit: contain;
+}
+.home-topbar-actions,
+.icon-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.icon-button {
+  position: relative;
+  width: 44px;
+  height: 44px;
+  justify-content: center;
+  border-radius: 14px;
+  color: #d7ecff;
+  background: rgba(30, 107, 255, .12);
+  border: 1px solid rgba(34, 211, 238, .25);
+}
+.avatar-menu {
+  position: relative;
+}
+.avatar-menu summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  list-style: none;
+  cursor: pointer;
+}
+.avatar-menu summary::-webkit-details-marker { display: none; }
+.avatar-menu form {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 8px);
+  z-index: 5;
+  padding: 8px;
+  border-radius: 12px;
+  background: #0a1633;
+  border: 1px solid var(--line);
+}
+.home-screen {
+  display: grid;
+  gap: 16px;
+}
+.home-greeting-banner,
+.wallet-card,
+.needs-you-card,
+.delivery-map-card,
+.home-helpers {
+  padding: 16px;
+  border-radius: 22px;
+}
+.home-greeting-banner h1,
+.wallet-card h2,
+.needs-you-card h2,
+.delivery-map-card h2,
+.home-helpers h2 {
+  margin: 0;
+}
+.wallet-card-top,
+.needs-you-top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.wallet-card-top a,
+.needs-you-top a {
+  margin-left: auto;
+  color: #8fdfff;
+  font-size: .78rem;
+  font-weight: 700;
+}
+.wallet-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.wallet-grid span,
+.needs-you-card li span,
+.home-helpers li span {
+  display: block;
+  color: var(--muted);
+  font-size: .72rem;
+}
+.wallet-grid strong {
+  display: block;
+  margin-top: 4px;
+  font-size: .92rem;
+}
+.wallet-empty {
+  margin: 0;
+  color: #d7ecff;
+  font-weight: 700;
+}
+.talk-hero-mic {
+  width: 108px;
+  height: 108px;
+  background:
+    radial-gradient(circle at 35% 30%, #7dd3fc, #1e6bff 46%, #0b3ea8 100%);
+  box-shadow: 0 0 0 8px rgba(34, 211, 238, .12), 0 0 36px rgba(30, 107, 255, .55);
+}
+.story-row {
+  display: flex;
+  gap: 14px;
+  overflow-x: auto;
+  padding: 4px 2px 8px;
+  scrollbar-width: none;
+}
+.story-bubble {
+  flex: 0 0 auto;
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  width: 76px;
+  color: #e8f4ff;
+  font-size: .7rem;
+  font-weight: 700;
+  text-align: center;
+}
+.story-avatar {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  overflow: hidden;
+  border-radius: 50%;
+  color: #fff;
+  background: rgba(30, 107, 255, .28);
+  border: 2px solid rgba(34, 211, 238, .55);
+  box-shadow: 0 0 16px rgba(30, 107, 255, .28);
+}
+.story-photo {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.story-avatar:has(.story-photo) svg {
+  display: none;
+}
+.app-launcher {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.app-launcher-icon {
+  border: 1px solid rgba(255, 255, 255, .18);
+  box-shadow: 0 0 18px rgba(30, 107, 255, .28);
+}
+.needs-you-count {
+  min-width: 22px;
+  height: 22px;
+  border-radius: 99px;
+  background: #1e6bff;
+  color: #fff;
+  font-size: .72rem;
+  font-weight: 800;
+  line-height: 22px;
+  text-align: center;
+}
+.needs-you-card ul,
+.home-helpers ul {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.needs-you-card li,
+.home-helpers li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, .04);
+}
+.needs-you-card li div,
+.home-helpers li div {
+  min-width: 0;
+  flex: 1;
+}
+.needs-you-action {
+  min-height: 36px;
+  padding: 0 12px;
+  font-size: .75rem;
+}
+.helper-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #64748b;
+}
+.helper-dot-ok { background: #22d3ee; box-shadow: 0 0 10px #22d3ee; }
+.helper-dot-attention { background: #fbbf24; box-shadow: 0 0 10px #fbbf24; }
+.home-helpers { display: none; }
+.home-split { display: grid; gap: 14px; }
+.phone-camera-button {
+  display: grid;
+  place-items: center;
+  width: 58px;
+  height: 58px;
+  margin-top: -22px;
+  border-radius: 50%;
+  color: #fff;
+  background: radial-gradient(circle at 35% 30%, #7dd3fc, #1e6bff 55%, #0b3ea8);
+  box-shadow: 0 0 22px rgba(30, 107, 255, .55);
+}
+.phone-bottom-bar {
+  grid-template-columns: 1fr 1fr 64px 1fr 1fr;
+  align-items: end;
+}
+.button-primary {
+  background: linear-gradient(110deg, #1e6bff, #1554d6);
+}
+@media (prefers-reduced-motion: reduce) {
+  .talk-hero-mic,
+  .phone-camera-button,
+  .app-launcher-icon {
+    box-shadow: none;
+  }
+}
+@media (min-width: 1024px) {
+  .dashboard-layout,
+  .dashboard-layout-home,
+  .dashboard-layout-app {
+    grid-template-columns: 240px minmax(0, 1fr);
+  }
+  .desktop-sidebar {
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+    min-height: 100vh;
+    padding: 22px 16px;
+    border-right: 1px solid var(--line);
+    background: rgba(5, 11, 31, .72);
+  }
+  .desktop-nav {
+    display: grid;
+    gap: 6px;
+  }
+  .desktop-nav-link {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 44px;
+    padding: 0 12px;
+    border-radius: 12px;
+    color: #c5d7f2;
+  }
+  .desktop-nav-link svg {
+    width: 18px;
+    height: 18px;
+  }
+  .desktop-nav-link-active {
+    color: #fff;
+    background: rgba(30, 107, 255, .28);
+    box-shadow: inset 0 0 0 1px rgba(34, 211, 238, .28);
+  }
+  .desktop-topbar {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-height: 72px;
+    padding: 12px 22px;
+    border-bottom: 1px solid var(--line);
+  }
+  .desktop-search {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex: 1;
+    max-width: 420px;
+    min-height: 44px;
+    padding: 0 12px;
+    border-radius: 14px;
+    border: 1px solid var(--line);
+    background: rgba(255, 255, 255, .04);
+  }
+  .desktop-search input {
+    width: 100%;
+    border: 0;
+    outline: none;
+    color: var(--text);
+    background: transparent;
+  }
+  .working-pill {
+    margin: 0 0 0 auto;
+    padding: 8px 14px;
+    border-radius: 99px;
+    color: #e8fbff;
+    background: rgba(30, 107, 255, .28);
+    border: 1px solid rgba(34, 211, 238, .45);
+    box-shadow: 0 0 18px rgba(34, 211, 238, .25);
+    font-size: .78rem;
+    font-weight: 800;
+  }
+  .home-topbar,
+  .app-topbar,
+  .phone-bottom-bar,
+  .home-phone-apps {
+    display: none;
+  }
+  .home-screen {
+    grid-template-columns: minmax(0, 1fr) 280px;
+    align-items: start;
+  }
+  .home-helpers {
+    display: grid;
+    gap: 12px;
+  }
+  .home-split {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+  .dashboard-content {
+    padding: 22px;
+  }
+}
+

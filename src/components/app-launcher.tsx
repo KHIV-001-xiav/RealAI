@@ -23,7 +23,7 @@ export function AppLauncher({ badges }: { badges: LauncherBadges }) {
             className="app-launcher-item"
             aria-label={showBadge ? item.label + ", " + badgeLabel : item.label}
           >
-            <span className="app-launcher-icon" style={{ background: item.color }}>
+            <span className={"app-launcher-icon app-launcher-icon-" + item.id} style={{ background: item.color }}>
               <AppGlyph id={item.id} />
               {showBadge ? (
                 <span className="app-launcher-badge" aria-hidden="true">

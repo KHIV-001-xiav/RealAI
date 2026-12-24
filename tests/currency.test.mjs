@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { formatMoney, resolveCurrency } from "../src/lib/money/currency.ts";
 import { formatCurrencyTotals } from "../src/lib/dashboard/metrics.ts";
 import { toSpokenText } from "../src/lib/speech/to-spoken-text.ts";
-import { NAV_ITEMS } from "../src/lib/copy/plain.ts";
+import { NAV_ITEMS, firstNameFrom, greetingForHour } from "../src/lib/copy/plain.ts";
 import { badgeForApp } from "../src/lib/dashboard/badge-for-app.ts";
 
 test("missing or invalid currency defaults to UGX without inventing another code", () => {
@@ -32,11 +32,18 @@ test("saved business currency is kept when it is a real code", () => {
 test("launcher keeps every existing shop app and only badges real counts", () => {
   assert.deepEqual(
     NAV_ITEMS.map((item) => item.shortLabel),
-    ["Today", "Money", "Customers", "Stock", "Orders", "Talk to XiAV", "Needs OK", "My shop", "Riders", "Suppliers", "Supplies", "Plans"],
+    ["Sell", "Money", "Stock", "Orders", "Customers", "Riders", "Suppliers", "Supplies", "Needs OK", "My shop", "Plans", "Talk"],
   );
-  assert.equal(NAV_ITEMS.find((item) => item.id === "today")?.href, "/dashboard/today");
+  assert.equal(NAV_ITEMS.find((item) => item.id === "sell")?.href, "/dashboard/storefront#sell");
   assert.equal(badgeForApp("approvals", { approvals: 3, orders: 0, stock: null }), 3);
   assert.equal(badgeForApp("orders", { approvals: 3, orders: 0, stock: null }), 0);
   assert.equal(badgeForApp("inventory", { approvals: 3, orders: 0, stock: null }), null);
   assert.equal(badgeForApp("money", { approvals: 3, orders: 2, stock: 1 }), null);
+});
+
+test("home greeting uses the first name and time of day", () => {
+  assert.equal(firstNameFrom("Khisa Ivan"), "Khisa");
+  assert.equal(greetingForHour(8), "Good morning");
+  assert.equal(greetingForHour(14), "Good afternoon");
+  assert.equal(greetingForHour(19), "Good evening");
 });

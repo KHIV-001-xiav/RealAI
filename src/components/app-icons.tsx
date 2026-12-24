@@ -21,6 +21,52 @@ function Svg({ children, className }: { children: ReactNode; className?: string 
   );
 }
 
+export function SellIcon(props: IconProps) {
+  return (
+    <Svg {...props}>
+      <rect x="6" y="4" width="12" height="16" rx="2" />
+      <path d="M9 9h6M9 13h6M9 17h3" />
+    </Svg>
+  );
+}
+
+export function BellIcon(props: IconProps) {
+  return (
+    <Svg {...props}>
+      <path d="M6 16h12l-1.2-2.2V10a4.8 4.8 0 0 0-9.6 0v3.8L6 16Z" />
+      <path d="M10 16a2 2 0 0 0 4 0" />
+    </Svg>
+  );
+}
+
+export function CameraIcon(props: IconProps) {
+  return (
+    <Svg {...props}>
+      <path d="M4 8h3l1.5-2h7L17 8h3v11H4V8Z" />
+      <circle cx="12" cy="13.5" r="3.2" />
+    </Svg>
+  );
+}
+
+export function MoreIcon(props: IconProps) {
+  return (
+    <Svg {...props}>
+      <circle cx="6" cy="12" r="1.4" />
+      <circle cx="12" cy="12" r="1.4" />
+      <circle cx="18" cy="12" r="1.4" />
+    </Svg>
+  );
+}
+
+export function SearchIcon(props: IconProps) {
+  return (
+    <Svg {...props}>
+      <circle cx="11" cy="11" r="6" />
+      <path d="m20 20-3.5-3.5" />
+    </Svg>
+  );
+}
+
 export function HomeIcon(props: IconProps) {
   return (
     <Svg {...props}>
@@ -158,6 +204,7 @@ export function BackIcon(props: IconProps) {
 
 const ICONS: Record<string, (props: IconProps) => ReactNode> = {
   today: TodayIcon,
+  sell: SellIcon,
   money: MoneyIcon,
   customers: CustomersIcon,
   inventory: StockIcon,

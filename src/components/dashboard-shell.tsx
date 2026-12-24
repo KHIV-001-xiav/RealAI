@@ -2,48 +2,109 @@ import Image from "next/image";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { signOutAction } from "@/app/auth/actions";
-import { AppGlyph, BackIcon, HomeIcon, TalkIcon, ApprovalsIcon } from "@/components/app-icons";
-import { navItemById } from "@/lib/copy/plain";
+import {
+  AppGlyph,
+  BackIcon,
+  BellIcon,
+  CameraIcon,
+  HomeIcon,
+  MoreIcon,
+  OrdersIcon,
+  SearchIcon,
+  TalkIcon,
+} from "@/components/app-icons";
+import { firstNameFrom, navItemById, SIDEBAR_ITEMS } from "@/lib/copy/plain";
 import { loadLauncherBadges } from "@/lib/dashboard/launcher-badges";
 
 export async function DashboardShell({
   email,
   displayName,
   activeSection,
+  notificationCount,
   children,
 }: {
   email: string;
   displayName: string;
   activeSection: string;
+  notificationCount?: number | null;
   children: ReactNode;
 }) {
   const badges = await loadLauncherBadges();
   const isHome = activeSection === "home";
   const app = isHome ? null : navItemById(activeSection === "overview" ? "today" : activeSection);
-  const approvalsCount = badges.approvals;
-  const showApprovalsBadge = typeof approvalsCount === "number" && approvalsCount > 0;
+  const bellCount = typeof notificationCount === "number" ? notificationCount : badges.approvals;
+  const showBellBadge = typeof bellCount === "number" && bellCount > 0;
+  const ordersCount = badges.orders;
+  const showOrdersBadge = typeof ordersCount === "number" && ordersCount > 0;
+  const firstName = firstNameFrom(displayName);
 
   return (
     <main className={isHome ? "dashboard-layout dashboard-layout-home" : "dashboard-layout dashboard-layout-app"}>
-      <section className="dashboard-main">
-        {isHome ? (
-          <header className="home-topbar">
-            <Link className="home-brand" href="/dashboard" aria-label="XiAV home">
-              <Image
-                src="/xiav-app-icon.webp"
-                alt=""
-                width={40}
-                height={40}
-                unoptimized
-              />
-              <span>
-                <strong>XiAV</strong>
-                <small>{displayName}</small>
-              </span>
+      <div className="africa-glow" aria-hidden="true" />
+      <aside className="desktop-sidebar" aria-label="Shop apps">
+        <Link className="desktop-brand" href="/dashboard" aria-label="XiAV home">
+          <Image src="/xiav-primary-logo.webp" alt="XiAV" width={148} height={56} unoptimized />
+        </Link>
+        <nav className="desktop-nav">
+          {SIDEBAR_ITEMS.map((item) => (
+            <Link
+              key={item.id}
+              href={item.href}
+              className={
+                (isHome && item.id === "home") || activeSection === item.id
+                  ? "desktop-nav-link desktop-nav-link-active"
+                  : "desktop-nav-link"
+              }
+              aria-current={(isHome && item.id === "home") || activeSection === item.id ? "page" : undefined}
+            >
+              <AppGlyph id={item.id === "home" ? "home" : item.id} />
+              {item.label}
             </Link>
+          ))}
+        </nav>
+      </aside>
+
+      <section className="dashboard-main">
+        <header className="desktop-topbar">
+          <form className="desktop-search" action="/dashboard/inventory" method="get">
+            <SearchIcon />
+            <input name="q" type="search" placeholder="Search stock" aria-label="Search stock" />
+          </form>
+          <p className="working-pill">XiAV is working for you</p>
+          <Link className="icon-button" href="/dashboard/approvals" aria-label={showBellBadge ? "Alerts, " + bellCount + " waiting" : "Alerts"}>
+            <BellIcon />
+            {showBellBadge ? <span className="app-launcher-badge">{bellCount > 99 ? "99+" : bellCount}</span> : null}
+          </Link>
+          <details className="avatar-menu">
+            <summary aria-label="Account menu">
+              <span className="account-avatar">{firstName.slice(0, 1).toUpperCase()}</span>
+              <span>{firstName}</span>
+            </summary>
             <form action={signOutAction}>
               <button className="topbar-signout" type="submit">Sign out</button>
             </form>
+          </details>
+        </header>
+
+        {isHome ? (
+          <header className="home-topbar">
+            <Link className="home-brand" href="/dashboard" aria-label="XiAV home">
+              <Image src="/xiav-primary-logo.webp" alt="XiAV" width={132} height={48} unoptimized />
+            </Link>
+            <div className="home-topbar-actions">
+              <Link className="icon-button" href="/dashboard/approvals" aria-label={showBellBadge ? "Alerts, " + bellCount + " waiting" : "Alerts"}>
+                <BellIcon />
+                {showBellBadge ? <span className="app-launcher-badge">{bellCount > 99 ? "99+" : bellCount}</span> : null}
+              </Link>
+              <details className="avatar-menu">
+                <summary aria-label="Account menu">
+                  <span className="account-avatar">{firstName.slice(0, 1).toUpperCase()}</span>
+                </summary>
+                <form action={signOutAction}>
+                  <button className="topbar-signout" type="submit">Sign out</button>
+                </form>
+              </details>
+            </div>
           </header>
         ) : (
           <header className="app-topbar">
@@ -66,7 +127,9 @@ export async function DashboardShell({
             </form>
           </header>
         )}
+
         <div className="dashboard-content">{children}</div>
+
         <nav className="phone-bottom-bar" aria-label="Phone shortcuts">
           <Link
             href="/dashboard"
@@ -78,6 +141,21 @@ export async function DashboardShell({
             <span>Home</span>
           </Link>
           <Link
+            href="/dashboard/orders"
+            className={activeSection === "orders" ? "phone-bottom-link phone-bottom-link-active" : "phone-bottom-link"}
+            aria-current={activeSection === "orders" ? "page" : undefined}
+            aria-label={showOrdersBadge ? "Orders, " + ordersCount + " new" : "Orders"}
+          >
+            <span className="phone-bottom-icon-wrap">
+              <OrdersIcon />
+              {showOrdersBadge ? <span className="app-launcher-badge">{ordersCount > 99 ? "99+" : ordersCount}</span> : null}
+            </span>
+            <span>Orders</span>
+          </Link>
+          <Link className="phone-camera-button" href="/dashboard/storefront#sell" aria-label="Take a product photo to list and advertise">
+            <CameraIcon />
+          </Link>
+          <Link
             href="/dashboard/ai-team"
             className={activeSection === "ai-team" ? "phone-bottom-link phone-bottom-link-active" : "phone-bottom-link"}
             aria-current={activeSection === "ai-team" ? "page" : undefined}
@@ -87,20 +165,13 @@ export async function DashboardShell({
             <span>Talk</span>
           </Link>
           <Link
-            href="/dashboard/approvals"
-            className={activeSection === "approvals" ? "phone-bottom-link phone-bottom-link-active" : "phone-bottom-link"}
-            aria-current={activeSection === "approvals" ? "page" : undefined}
-            aria-label={showApprovalsBadge ? "Needs OK, " + approvalsCount + " waiting" : "Needs OK"}
+            href="/dashboard/plans"
+            className={activeSection === "plans" ? "phone-bottom-link phone-bottom-link-active" : "phone-bottom-link"}
+            aria-current={activeSection === "plans" ? "page" : undefined}
+            aria-label="More"
           >
-            <span className="phone-bottom-icon-wrap">
-              <ApprovalsIcon />
-              {showApprovalsBadge ? (
-                <span className="app-launcher-badge" aria-hidden="true">
-                  {approvalsCount > 99 ? "99+" : approvalsCount}
-                </span>
-              ) : null}
-            </span>
-            <span>Needs OK</span>
+            <MoreIcon />
+            <span>More</span>
           </Link>
         </nav>
         <span className="sr-only">{email}</span>

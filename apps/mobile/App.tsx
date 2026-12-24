@@ -328,17 +328,37 @@ export default function App() {
     <Text style={s.small}>Account deletion is not yet available inside this initial build. A secure deletion and data-retention process is still required before public App Store submission.</Text>
   </PageScroll>;
 
-  const openApp=(id:MobileAppId)=>{setTab(id as Tab);setQuery("");};
+  const openApp=(id:MobileAppId)=>{setTab((id==="sell"?"storefront":id) as Tab);setQuery("");};
   const launcherApps=MOBILE_APPS.map(app=>({
     ...app,
     badge: app.id==="approvals"?(approvalsKnown?pendingApprovals.length:null):app.id==="orders"?newOrders:app.id==="stock"?(loading?null:lowStock.length):null
   }));
   const currentApp=MOBILE_APPS.find(app=>app.id===tab)??(tab==="settings"?{id:"settings" as MobileAppId,label:"More",color:"#5C7CFA",glyph:"Me"}:tab==="trade"?{id:"trade" as MobileAppId,label:"Trade",color:"#5C7CFA",glyph:"Tr"}:null);
+  const hour=Number(new Intl.DateTimeFormat("en-GB",{timeZone:"Africa/Kampala",hour:"numeric",hour12:false}).format(new Date()));
+  const greeting=(hour<12?"Good morning":hour<17?"Good afternoon":"Good evening")+", "+((session.user.email??"there").split("@")[0]);
+  const emptyWallet=todayCash.moneyIn===0&&todayCash.moneyOut===0;
+  const stories=[
+    ...(newOrders?[{id:"orders",label:"New order",tab:"orders" as Tab}]:[]),
+    ...lowStock.slice(0,2).map(p=>({id:p.id,label:"Low stock",tab:"stock" as Tab})),
+  ];
+  const needsYou=[
+    ...pendingApprovals.slice(0,2).map(item=>({id:item.id,title:item.title,detail:"Waiting for your OK",tab:"approvals" as Tab,action:"Approve"})),
+    ...lowStock.slice(0,1).map(p=>({id:p.id,title:p.name+" is running low",detail:"Reorder when you are ready",tab:"supplies" as Tab,action:"Reorder"})),
+  ].slice(0,3);
   const home=()=> <PageScroll>
+    <Text style={s.pageTitle}>{greeting}</Text>
+    <Panel>
+      <Text style={s.cardTitle}>Today</Text>
+      {emptyWallet?<Text style={s.muted}>No sales yet today</Text>:<View style={s.stats}><StatCard label="MONEY IN" value={money(todayCash.moneyIn,shopCurrency)} detail={shopCurrency}/><StatCard label="MONEY OUT" value={money(todayCash.moneyOut,shopCurrency)} detail={shopCurrency} tone="amber"/><StatCard label="YOU KEPT" value={money(todayCash.kept,shopCurrency)} detail={shopCurrency} tone="green"/></View>}
+    </Panel>
     <TalkHero onPress={()=>setTab("talk")}/>
+    {stories.length?<ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{gap:12,paddingVertical:8}}>{stories.map(story=><Pressable key={story.id} onPress={()=>setTab(story.tab)} style={{alignItems:"center",width:76}}><View style={{width:64,height:64,borderRadius:32,borderWidth:2,borderColor:palette.cyan,alignItems:"center",justifyContent:"center",backgroundColor:palette.surfaceRaised}}><Text style={s.strong}>{story.label.slice(0,1)}</Text></View><Text style={s.small}>{story.label}</Text></Pressable>)}</ScrollView>:null}
     {!products.length&&canManage(workspace?.role??"")?<Panel><Text style={s.cardTitle}>Finish setup</Text><Text style={s.muted}>1. Business saved. 2. Write what you sell. 3. Add your first product.</Text><Field label="WHAT DO YOU SELL?" value={setupSell} onChangeText={setSetupSell} placeholder="e.g. maize flour, soap"/><ActionButton title="Add first product" onPress={()=>{setPCategory(setupSell);setProductModal(true);}}/></Panel>:null}
     <AppLauncher apps={launcherApps} onOpen={openApp}/>
-    <ActionButton title="More" variant="quiet" onPress={()=>setTab("settings")}/>
+    <Panel>
+      <Text style={s.cardTitle}>Needs you</Text>
+      {needsYou.length?needsYou.map(item=><Pressable key={item.id} style={s.listRow} onPress={()=>setTab(item.tab)}><View style={{flex:1}}><Text style={s.strong}>{item.title}</Text><Text style={s.small}>{item.detail}</Text></View><Text style={s.link}>{item.action}</Text></Pressable>):<Text style={s.muted}>Nothing needs you right now.</Text>}
+    </Panel>
   </PageScroll>;
   const moneyPage=()=> <PageScroll>
     {workspace&&session?<CashBookCard organizationId={workspace.id} userId={session.user.id} role={workspace.role} currency={shopCurrency} today={todayCash} week={weekCash} entries={cashEntries} unavailable={cashUnavailable} onSaved={refreshData}/>:null}
@@ -391,10 +411,10 @@ export default function App() {
     <View style={s.main}>{content}</View>
     <View style={s.tabBar}>
       <Pressable onPress={()=>{setTab("home");setQuery("");}} style={s.tab}><Text style={[s.tabText,tab==="home"&&s.tabTextOn]}>Home</Text></Pressable>
+      <Pressable onPress={()=>{setTab("orders");setQuery("");}} style={s.tab}><Text style={[s.tabText,tab==="orders"&&s.tabTextOn]}>Orders</Text></Pressable>
+      <Pressable onPress={()=>{setTab("storefront");setQuery("");}} style={[s.tab,{marginTop:-18}]}><View style={{width:54,height:54,borderRadius:27,backgroundColor:palette.blue,alignItems:"center",justifyContent:"center",borderWidth:2,borderColor:palette.cyan}}><Text style={{color:"#fff",fontWeight:"800"}}>Cam</Text></View></Pressable>
       <Pressable onPress={()=>{setTab("talk");setQuery("");}} style={s.tab}><Text style={[s.tabText,tab==="talk"&&s.tabTextOn]}>Talk</Text></Pressable>
-      <Pressable onPress={()=>{setTab("approvals");setQuery("");}} style={s.tab}>
-        <Text style={[s.tabText,tab==="approvals"&&s.tabTextOn]}>Needs OK{approvalsKnown&&pendingApprovals.length? " ("+pendingApprovals.length+")":""}</Text>
-      </Pressable>
+      <Pressable onPress={()=>{setTab("settings");setQuery("");}} style={s.tab}><Text style={[s.tabText,tab==="settings"&&s.tabTextOn]}>More</Text></Pressable>
     </View>
 
     <FormModal visible={switcher} title="Your businesses" subtitle="Switch between private workspaces." onClose={()=>setSwitcher(false)}>

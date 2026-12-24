@@ -91,7 +91,6 @@ export function TalkHero() {
         <TalkIcon />
       </button>
       <h1 id="talk-hero-title">Tap and tell XiAV what you need</h1>
-      <p className="talk-hero-copy">Speaking is the easiest way. You can also tap an app below.</p>
       {notice ? <p className="talk-hero-notice" aria-live="polite">{notice}</p> : null}
     </section>
   );

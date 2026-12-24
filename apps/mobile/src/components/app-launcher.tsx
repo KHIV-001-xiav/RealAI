@@ -4,6 +4,7 @@ import { palette } from "./ui";
 
 export type MobileAppId =
   | "today"
+  | "sell"
   | "money"
   | "customers"
   | "stock"
@@ -27,18 +28,18 @@ export type LauncherApp = {
 };
 
 export const MOBILE_APPS: LauncherApp[] = [
-  { id: "today", label: "Today", color: "#2F80ED", glyph: "T" },
-  { id: "money", label: "Money", color: "#12B886", glyph: "M" },
-  { id: "customers", label: "Customers", color: "#F08C00", glyph: "C" },
-  { id: "stock", label: "Stock", color: "#7048E8", glyph: "S" },
-  { id: "orders", label: "Orders", color: "#E03131", glyph: "O" },
-  { id: "talk", label: "Talk to XiAV", color: "#0CA678", glyph: "Xi" },
-  { id: "approvals", label: "Needs OK", color: "#F59F00", glyph: "OK" },
-  { id: "storefront", label: "My shop", color: "#1C7ED6", glyph: "Sh" },
-  { id: "riders", label: "Riders", color: "#1098AD", glyph: "R" },
-  { id: "suppliers", label: "Suppliers", color: "#D6336C", glyph: "Su" },
-  { id: "supplies", label: "Supplies", color: "#5C7CFA", glyph: "Sp" },
-  { id: "plans", label: "Plans", color: "#845EF7", glyph: "P" },
+  { id: "sell", label: "Sell", color: "#1E6BFF", glyph: "S" },
+  { id: "money", label: "Money", color: "#22D3EE", glyph: "M" },
+  { id: "stock", label: "Stock", color: "#1E6BFF", glyph: "St" },
+  { id: "orders", label: "Orders", color: "#3B82F6", glyph: "O" },
+  { id: "customers", label: "Customers", color: "#2563EB", glyph: "C" },
+  { id: "riders", label: "Riders", color: "#22D3EE", glyph: "R" },
+  { id: "suppliers", label: "Suppliers", color: "#7C5CFF", glyph: "Su" },
+  { id: "supplies", label: "Supplies", color: "#6366F1", glyph: "Sp" },
+  { id: "approvals", label: "Needs OK", color: "#1E6BFF", glyph: "OK" },
+  { id: "storefront", label: "My shop", color: "#22D3EE", glyph: "Sh" },
+  { id: "plans", label: "Plans", color: "#7C5CFF", glyph: "P" },
+  { id: "talk", label: "Talk", color: "#1E6BFF", glyph: "Xi" },
 ];
 
 export function TalkHero({ onPress, listening }: { onPress: () => void; listening?: boolean }) {
@@ -120,19 +121,21 @@ export function InnerAppBar({
 const styles = StyleSheet.create({
   hero: { alignItems: "center", gap: 8, marginBottom: 18 },
   mic: {
-    width: 96,
-    height: 96,
-    borderRadius: 48,
+    width: 108,
+    height: 108,
+    borderRadius: 54,
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: "#0CA678",
+    backgroundColor: "#1E6BFF",
+    borderWidth: 3,
+    borderColor: "#22D3EE",
   },
   micOn: { borderWidth: 3, borderColor: "#8ff0d4" },
   micGlyph: { color: "#fff", fontSize: 36, fontWeight: "800" },
   heroTitle: { color: palette.text, fontSize: 20, fontWeight: "800", textAlign: "center" },
   heroCopy: { color: palette.muted, fontSize: 13, textAlign: "center" },
   grid: { flexDirection: "row", flexWrap: "wrap", marginHorizontal: -4 },
-  item: { width: "33.33%", alignItems: "center", marginBottom: 18, paddingHorizontal: 4, minHeight: 96 },
+  item: { width: "25%", alignItems: "center", marginBottom: 18, paddingHorizontal: 4, minHeight: 96 },
   icon: {
     width: 68,
     height: 68,

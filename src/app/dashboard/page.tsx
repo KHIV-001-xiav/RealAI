@@ -5,9 +5,8 @@ import { createClient } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
 import { DashboardShell } from "@/components/dashboard-shell";
 import { FirstRunSetup } from "@/components/first-run-setup";
-import { AppLauncher } from "@/components/app-launcher";
-import { TalkHero } from "@/components/talk-hero";
-import { loadLauncherBadges } from "@/lib/dashboard/launcher-badges";
+import { HomeScreen } from "@/components/home-screen";
+import { loadHomeDashboardData } from "@/lib/dashboard/home-data";
 
 type DashboardProps = {
   searchParams: Promise<{ issue?: string; created?: string }>;
@@ -90,10 +89,15 @@ export default async function DashboardHomePage({ searchParams }: DashboardProps
     profileResult.data?.display_name ||
     (email.includes("@") ? email.split("@")[0] : email);
 
-  const badges = await loadLauncherBadges();
+  const data = await loadHomeDashboardData();
 
   return (
-    <DashboardShell email={email} displayName={displayName} activeSection="home">
+    <DashboardShell
+      email={email}
+      displayName={displayName}
+      activeSection="home"
+      notificationCount={data.notificationCount}
+    >
       {params.created === "1" && (
         <div className="inline-notice success-notice" role="status">
           Your business is saved. Next, add what you sell.
@@ -105,15 +109,13 @@ export default async function DashboardHomePage({ searchParams }: DashboardProps
         </div>
       )}
 
-      <TalkHero />
-
       <FirstRunSetup
         hasBusiness={organizations.length > 0}
         hasProduct={hasProduct}
         workspaceId={organizations[0]?.id ?? ""}
       />
 
-      <AppLauncher badges={badges} />
+      <HomeScreen displayName={displayName} data={data} />
 
       {membershipResult.error && (
         <p className="muted small-note">
