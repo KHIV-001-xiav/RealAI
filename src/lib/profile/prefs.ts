@@ -242,3 +242,14 @@ export function profileFromRow(row: Record<string, unknown> | null | undefined):
 export function canEditShopBrand(role: string | null | undefined): boolean {
   return role === "owner" || role === "admin";
 }
+
+export function isPublicStorageUrl(url: string, bucket: "avatars" | "shop-logos"): boolean {
+  if (!url || url.length > 500) return false;
+  try {
+    const parsed = new URL(url);
+    if (parsed.protocol !== "https:" && parsed.protocol !== "http:") return false;
+    return parsed.pathname.includes("/storage/v1/object/public/" + bucket + "/");
+  } catch {
+    return false;
+  }
+}

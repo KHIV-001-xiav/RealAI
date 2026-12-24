@@ -1049,6 +1049,10 @@ export const lg: Messages = {
     saved: "Kiterekeddwa.",
     saveFailed: "XiAV teyasobodde kutereka ekyo. Gezaako nate.",
     photoFailed: "XiAV teyasobodde kutereka kifaananyi. Gezaako ekitono.",
+    photoReadFailed: "XiAV teyasobodde kusoma kifaananyi ekyo. Gezaako ekirala, oba kozesa nga bwe kiri.",
+    usePhotoAsIs: "Kozesa ekifaananyi nga bwe kiri",
+    savingPhoto: "Ntereka ekifaananyi kyo...",
+    photoSaved: "Ekifaananyi kiterekeddwa",
   },
   settings: {
     title: "Enteekateeka",

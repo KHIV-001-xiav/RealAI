@@ -3801,15 +3801,50 @@ body {
   gap: 12px;
   min-height: 44px;
 }
+.photo-sheet-root {
+  position: fixed;
+  inset: 0;
+  z-index: 120;
+}
+.photo-sheet-backdrop {
+  position: absolute;
+  inset: 0;
+  border: 0;
+  background: rgba(2, 8, 20, 0.72);
+}
+.photo-sheet {
+  position: fixed;
+  inset: 0;
+  z-index: 121;
+  display: grid;
+  align-content: start;
+  gap: 12px;
+  padding: 16px 16px calc(24px + env(safe-area-inset-bottom));
+  overflow: auto;
+  background: rgba(8, 18, 42, 0.98);
+}
+.photo-sheet h2 {
+  margin: 0;
+  font-size: 1.15rem;
+}
+.photo-crop-loading {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  margin: 0;
+}
 .photo-crop-stage {
   position: relative;
-  width: 240px;
-  height: 240px;
-  margin: 0 auto;
+  width: min(280px, calc(100vw - 48px));
+  height: min(280px, calc(100vw - 48px));
+  margin: 8px auto;
   overflow: hidden;
   border-radius: 18px;
   background: #071433;
   touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
 }
 .photo-crop-stage img {
   position: absolute;

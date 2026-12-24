@@ -12,6 +12,7 @@ import {
   parseNotificationPrefs,
   parseTextSize,
   parseVoicePreference,
+  isPublicStorageUrl,
   type Accent,
   type BusinessType,
   type NotificationPrefs,
@@ -51,6 +52,9 @@ export async function saveAvatarUrlAction(avatarUrl: string | null): Promise<Act
   const { messages } = await getRequestMessages();
   const auth = await requireUser();
   if (!auth) return { ok: false, message: messages.errors.signIn };
+  if (avatarUrl && !isPublicStorageUrl(avatarUrl, "avatars")) {
+    return { ok: false, message: messages.profile.photoFailed };
+  }
   const { error } = await auth.supabase
     .from("profiles")
     .update({ avatar_url: avatarUrl })
@@ -78,7 +82,12 @@ export async function saveShopBrandAction(input: {
     return { ok: false, message: messages.profile.logoDenied };
   }
   const patch: { logo_url?: string | null; business_type?: BusinessType | null } = {};
-  if ("logoUrl" in input) patch.logo_url = input.logoUrl ?? null;
+  if ("logoUrl" in input) {
+    if (input.logoUrl && !isPublicStorageUrl(input.logoUrl, "shop-logos")) {
+      return { ok: false, message: messages.profile.photoFailed };
+    }
+    patch.logo_url = input.logoUrl ?? null;
+  }
   if ("businessType" in input) patch.business_type = parseBusinessType(input.businessType);
   const { error } = await auth.supabase.from("organizations").update(patch).eq("id", input.organizationId);
   if (error) return { ok: false, message: messages.profile.saveFailed };

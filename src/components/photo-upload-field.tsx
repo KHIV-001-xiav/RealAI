@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { createClient } from "@/lib/supabase/client";
+import { useRouter } from "next/navigation";
 import { PhotoCropper } from "@/components/photo-cropper";
 import { PersonAvatar, ShopMark } from "@/components/person-avatar";
 import { useI18n } from "@/components/i18n-provider";
@@ -22,33 +22,51 @@ export function PhotoUploadField({
   onSaved: (url: string | null) => Promise<{ ok: boolean; message: string }>;
 }) {
   const { t } = useI18n();
+  const router = useRouter();
   const cameraRef = useRef<HTMLInputElement>(null);
   const galleryRef = useRef<HTMLInputElement>(null);
   const [file, setFile] = useState<File | null>(null);
+  const [previewUrl, setPreviewUrl] = useState<string | null>(currentUrl);
   const [notice, setNotice] = useState("");
+  const [detail, setDetail] = useState("");
   const [busy, setBusy] = useState(false);
-  const bucket = kind === "avatar" ? "avatars" : "shop-logos";
 
   async function saveBlob(blob: Blob) {
     setBusy(true);
-    setNotice("");
+    setNotice(t("profile.savingPhoto"));
+    setDetail("");
     try {
-      const supabase = createClient();
-      const path = folder + "/" + crypto.randomUUID() + ".jpg";
-      const { error } = await supabase.storage.from(bucket).upload(path, blob, {
-        contentType: "image/jpeg",
-        upsert: false,
+      const form = new FormData();
+      form.append("photo", blob, "photo.jpg");
+      form.append("kind", kind);
+      if (kind === "logo") form.append("organizationId", folder);
+      const response = await fetch("/api/profile/photo", {
+        method: "POST",
+        credentials: "same-origin",
+        body: form,
       });
-      if (error) {
+      const payload = await response.json().catch(() => null) as {
+        ok?: boolean;
+        url?: string;
+        error?: string;
+        detail?: string | null;
+      } | null;
+      if (!response.ok || !payload?.ok || !payload.url) {
+        const message = payload?.error || t("profile.photoFailed");
+        console.error("XiAV photo upload failed", payload?.detail || message);
         setNotice(t("profile.photoFailed"));
+        setDetail(payload?.detail || message);
         return;
       }
-      const publicUrl = supabase.storage.from(bucket).getPublicUrl(path).data.publicUrl;
-      const result = await onSaved(publicUrl);
-      setNotice(result.message);
-      if (result.ok) setFile(null);
-    } catch {
+      setPreviewUrl(payload.url);
+      setFile(null);
+      setNotice(t("profile.photoSaved"));
+      router.refresh();
+    } catch (error) {
+      const message = error instanceof Error ? error.message : t("profile.photoFailed");
+      console.error("XiAV photo upload failed", error);
       setNotice(t("profile.photoFailed"));
+      setDetail(message);
     } finally {
       setBusy(false);
     }
@@ -57,8 +75,13 @@ export function PhotoUploadField({
   async function removePhoto() {
     if (busy || disabled) return;
     setBusy(true);
+    setDetail("");
     const result = await onSaved(null);
-    setNotice(result.message);
+    setNotice(result.ok ? t("profile.photoSaved") : result.message);
+    if (result.ok) {
+      setPreviewUrl(null);
+      router.refresh();
+    }
     setBusy(false);
   }
 
@@ -66,9 +89,9 @@ export function PhotoUploadField({
     <div className="photo-upload-field">
       <div className="photo-upload-preview">
         {kind === "avatar" ? (
-          <PersonAvatar name={name} photoUrl={currentUrl} className="profile-photo-preview" />
+          <PersonAvatar name={name} photoUrl={previewUrl} className="profile-photo-preview" />
         ) : (
-          <ShopMark name={name} logoUrl={currentUrl} className="shop-logo-preview" />
+          <ShopMark name={name} logoUrl={previewUrl} className="shop-logo-preview" />
         )}
       </div>
       <div className="profile-actions">
@@ -78,7 +101,7 @@ export function PhotoUploadField({
         <button className="button button-secondary" type="button" disabled={disabled || busy} onClick={() => galleryRef.current?.click()}>
           {t("profile.choosePhoto")}
         </button>
-        {currentUrl ? (
+        {previewUrl ? (
           <button className="button button-secondary" type="button" disabled={disabled || busy} onClick={() => void removePhoto()}>
             {t("common.remove")}
           </button>
@@ -109,6 +132,7 @@ export function PhotoUploadField({
       />
       {file ? <PhotoCropper file={file} onCancel={() => setFile(null)} onCropped={(blob) => void saveBlob(blob)} /> : null}
       {notice ? <p className="inline-notice" role="status">{notice}</p> : null}
+      {detail ? <p className="muted small-note">{detail}</p> : null}
     </div>
   );
 }

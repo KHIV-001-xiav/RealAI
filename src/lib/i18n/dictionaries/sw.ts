@@ -1049,6 +1049,10 @@ export const sw: Messages = {
     saved: "Imehifadhiwa.",
     saveFailed: "XiAV haikuweza kuhifadhi hilo. Tafadhali jaribu tena.",
     photoFailed: "XiAV haikuweza kuhifadhi picha hiyo. Jaribu picha ndogo.",
+    photoReadFailed: "XiAV haikuweza kufungua picha hiyo. Jaribu picha nyingine, au tumia picha kama ilivyo.",
+    usePhotoAsIs: "Tumia picha kama ilivyo",
+    savingPhoto: "Inahifadhi picha yako...",
+    photoSaved: "Picha imehifadhiwa",
   },
   settings: {
     title: "Mipangilio",
