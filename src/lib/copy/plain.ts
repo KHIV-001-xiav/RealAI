@@ -57,5 +57,8 @@ export function greetingForHour(hour: number, labels?: { morning: string; aftern
 
 export function firstNameFrom(displayName: string, fallback = "there"): string {
   const first = displayName.trim().split(/\s+/)[0];
-  return first || fallback;
+  if (!first) return fallback;
+  const generic = ["shop", "business", "store", "duka", "dduuka"];
+  if (generic.includes(first.toLowerCase())) return fallback;
+  return first;
 }

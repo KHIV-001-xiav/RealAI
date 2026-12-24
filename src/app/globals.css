@@ -10,6 +10,40 @@
   --cyan: #22d3ee;
   --violet: #7c5cff;
   --line: rgba(94, 168, 255, 0.22);
+  --accent: var(--blue);
+  --accent-soft: rgba(30, 107, 255, 0.28);
+}
+
+html[data-accent="teal"] {
+  --blue: #0f9d9a;
+  --cyan: #2dd4bf;
+  --accent: #0f9d9a;
+  --accent-soft: rgba(15, 157, 154, 0.28);
+  --line: rgba(45, 212, 191, 0.28);
+}
+html[data-accent="purple"] {
+  --blue: #7c5cff;
+  --cyan: #a78bfa;
+  --accent: #7c5cff;
+  --accent-soft: rgba(124, 92, 255, 0.28);
+  --line: rgba(167, 139, 250, 0.28);
+}
+html[data-accent="green"] {
+  --blue: #12b886;
+  --cyan: #34d399;
+  --accent: #12b886;
+  --accent-soft: rgba(18, 184, 134, 0.28);
+  --line: rgba(52, 211, 153, 0.28);
+}
+html[data-accent="gold"] {
+  --blue: #d4a017;
+  --cyan: #f3c36b;
+  --accent: #d4a017;
+  --accent-soft: rgba(212, 160, 23, 0.28);
+  --line: rgba(243, 195, 107, 0.3);
+}
+html[data-text-size="large"] {
+  font-size: 112.5%;
 }
 
 * { box-sizing: border-box; }
@@ -3577,5 +3611,141 @@ body {
 }
 .public-loop-page .public-language {
   padding: 0 0 12px;
+}
+
+.account-avatar.has-photo,
+.profile-photo-preview.has-photo,
+.shop-mark.has-photo,
+.shop-logo-preview.has-photo {
+  overflow: hidden;
+  padding: 0;
+}
+.account-avatar img,
+.profile-photo-preview img,
+.shop-mark img,
+.shop-logo-preview img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.shop-mark,
+.shop-logo-preview {
+  display: grid;
+  width: 36px;
+  height: 36px;
+  place-items: center;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: var(--accent-soft);
+  color: #dff4ff;
+  font-weight: 800;
+  flex: 0 0 auto;
+}
+.shop-logo-preview,
+.profile-photo-preview {
+  display: grid;
+  place-items: center;
+  width: 84px;
+  height: 84px;
+  overflow: hidden;
+  border-radius: 50%;
+  font-size: 1.4rem;
+  background: #1a3c6d;
+  color: #b9d9ff;
+  font-weight: 800;
+}
+.profile-settings,
+.profile-card,
+.photo-upload-field,
+.make-yours-card {
+  display: grid;
+  gap: 12px;
+}
+.profile-card,
+.make-yours-card,
+.photo-cropper {
+  padding: 18px;
+  margin: 0 0 16px;
+}
+.profile-actions,
+.choice-grid,
+.app-launcher-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+}
+.app-launcher-toolbar {
+  justify-content: space-between;
+  margin: 0 0 10px;
+}
+.choice-grid .button { min-height: 42px; }
+.toggle-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+}
+.photo-crop-stage {
+  position: relative;
+  width: 240px;
+  height: 240px;
+  margin: 0 auto;
+  overflow: hidden;
+  border-radius: 18px;
+  background: #071433;
+  touch-action: none;
+}
+.photo-crop-stage img {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  max-width: none;
+  user-select: none;
+}
+.photo-crop-circle {
+  position: absolute;
+  inset: 12px;
+  border: 2px solid #fff;
+  border-radius: 50%;
+  box-shadow: 0 0 0 999px rgba(5, 11, 31, 0.55);
+  pointer-events: none;
+}
+.app-launcher-item.is-pinned .app-launcher-icon {
+  outline: 2px solid var(--cyan);
+}
+.app-launcher-edit {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  padding: 0;
+}
+.app-launcher-move {
+  display: flex;
+  gap: 6px;
+  justify-content: center;
+}
+.app-launcher-move button {
+  min-width: 32px;
+  min-height: 32px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: rgba(255,255,255,.04);
+  color: var(--text);
+}
+.public-shop-brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.public-shop-brand h1 { margin: 0; }
+.desktop-brand,
+.home-brand {
+  gap: 10px;
 }
 

@@ -6,8 +6,12 @@ import {
   cleanSpeechText,
   isSunbirdConfigured,
   SUNBIRD_TEXT_CAP,
+  sunbirdLanguageForLocale,
   synthesizeSunbirdSpeech,
 } from "@/lib/speech/sunbird";
+import { parseVoicePreference } from "@/lib/profile/prefs";
+import { sunbirdVoiceForPreference } from "@/lib/speech/voice-preference";
+import { createClient } from "@/lib/supabase/server";
 
 export const runtime = "nodejs";
 export const maxDuration = 30;
@@ -56,7 +60,23 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  const result = await synthesizeSunbirdSpeech({ text, locale });
+  let voice: string | undefined;
+  try {
+    const supabase = await createClient();
+    const { data } = await supabase
+      .from("profiles")
+      .select("voice_preference")
+      .eq("id", auth.userId)
+      .maybeSingle();
+    const language = sunbirdLanguageForLocale(locale);
+    if (language) {
+      voice = sunbirdVoiceForPreference(language, parseVoicePreference(data?.voice_preference));
+    }
+  } catch {
+    voice = undefined;
+  }
+
+  const result = await synthesizeSunbirdSpeech({ text, locale, voice });
   if (!result.ok) {
     return NextResponse.json(
       { ok: false, fallback: true, error: "XiAV could not speak just now." },

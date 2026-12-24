@@ -6,6 +6,7 @@ import { PLAN_CATALOG } from "@/lib/plans/catalog";
 import { LanguageSettings } from "@/components/language-picker";
 import { getRequestMessages } from "@/lib/i18n/server";
 import Link from "next/link";
+import { preferredPersonName } from "@/lib/profile/prefs";
 
 export const dynamic = "force-dynamic";
 
@@ -18,7 +19,7 @@ export default async function PlansPage() {
 
   const email = typeof claims.email === "string" ? claims.email : "Signed-in account";
   const { data: profile } = await supabase.from("profiles").select("display_name").eq("id", claims.sub).maybeSingle();
-  const displayName = profile?.display_name || (email.includes("@") ? email.split("@")[0] : email);
+  const displayName = preferredPersonName(profile?.display_name, email);
   const { messages } = await getRequestMessages();
   const planCopy = {
     free: {

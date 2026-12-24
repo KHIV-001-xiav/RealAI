@@ -12,6 +12,7 @@ import {
 } from "@/lib/cash-book/totals";
 import { resolveCurrency } from "@/lib/money/currency";
 import { getRequestMessages } from "@/lib/i18n/server";
+import { preferredPersonName } from "@/lib/profile/prefs";
 
 export const dynamic = "force-dynamic";
 
@@ -77,7 +78,7 @@ export default async function MoneyPage() {
 
   const today = summarizeCashBook({ entries, orders, currency, startKey: todayKey, endKey: todayKey });
   const week = summarizeCashBook({ entries, orders, currency, startKey: weekStart, endKey: todayKey });
-  const displayName = profileResult.data?.display_name || (email.includes("@") ? email.split("@")[0] : email);
+  const displayName = preferredPersonName(profileResult.data?.display_name, email);
   const { messages } = await getRequestMessages();
 
   return (

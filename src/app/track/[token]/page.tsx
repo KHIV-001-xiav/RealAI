@@ -9,6 +9,7 @@ import { asLatLng, googleMapsSearchUrl } from "@/lib/maps/geo";
 import { I18nProvider } from "@/components/i18n-provider";
 import { LanguageGlobe } from "@/components/language-picker";
 import { getPublicPageMessages } from "@/lib/i18n/server";
+import { ShopMark } from "@/components/person-avatar";
 
 export const dynamic = "force-dynamic";
 export const metadata = { robots: { index: false, follow: false } };
@@ -42,7 +43,10 @@ export default async function TrackPage({ params }: { params: Promise<{ token: s
       <main className="public-loop-page">
         <div className="public-language"><LanguageGlobe publicPage /></div>
         <p className="eyebrow">{messages.public.yourOrder}</p>
-        <h1>{track.business_name}</h1>
+        <div className="public-shop-brand">
+          <ShopMark name={track.business_name} logoUrl={track.shop_logo_url} />
+          <h1>{track.business_name}</h1>
+        </div>
         <p>{messages.public.order.replace("{number}", track.order_number)}</p>
         <ol className="loop-timeline">
           {steps.map((step) => (

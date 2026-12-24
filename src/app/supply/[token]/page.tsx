@@ -6,6 +6,7 @@ import { SupplyActions } from "@/components/public-loop-forms";
 import { I18nProvider } from "@/components/i18n-provider";
 import { LanguageGlobe } from "@/components/language-picker";
 import { getPublicPageMessages } from "@/lib/i18n/server";
+import { ShopMark } from "@/components/person-avatar";
 
 export const dynamic = "force-dynamic";
 export const metadata = { robots: { index: false, follow: false } };
@@ -25,7 +26,10 @@ export default async function SupplyPage({ params }: { params: Promise<{ token: 
       <main className="public-loop-page">
         <div className="public-language"><LanguageGlobe publicPage /></div>
         <p className="eyebrow">{messages.public.supplyOrder}</p>
-        <h1>{supply.business_name}</h1>
+        <div className="public-shop-brand">
+          <ShopMark name={supply.business_name} logoUrl={supply.shop_logo_url} />
+          <h1>{supply.business_name}</h1>
+        </div>
         <p>{messages.public.hello.replace("{name}", supply.supplier_name)}</p>
         <p>{messages.public.order.replace("{number}", supply.po_number)}</p>
         <p>{supply.product_name} × {supply.quantity} {supply.unit}</p>
