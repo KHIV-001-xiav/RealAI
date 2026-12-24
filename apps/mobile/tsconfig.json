@@ -13,5 +13,10 @@
     "../../src/lib/plans/**/*.ts",
     "../../src/lib/copy/**/*.ts",
     "../../src/lib/money/**/*.ts"
+  ],
+  "exclude": [
+    "../../src/lib/speech/auth-user.ts",
+    "../../src/lib/speech/sunbird.ts",
+    "../../src/lib/speech/play-xiav-speech.ts"
   ]
 }
