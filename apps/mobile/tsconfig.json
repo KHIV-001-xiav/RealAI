@@ -11,6 +11,7 @@
     "../../src/lib/speech/**/*.ts",
     "../../src/lib/cash-book/**/*.ts",
     "../../src/lib/plans/**/*.ts",
-    "../../src/lib/copy/**/*.ts"
+    "../../src/lib/copy/**/*.ts",
+    "../../src/lib/money/**/*.ts"
   ]
 }

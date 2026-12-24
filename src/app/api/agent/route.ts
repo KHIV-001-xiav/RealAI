@@ -4,6 +4,7 @@ import { createClient as createCookieClient } from "@/lib/supabase/server";
 import { getSupabasePublicConfig, isSupabaseConfigured } from "@/lib/supabase/env";
 import { resolveXiAVAIProvider } from "@/lib/ai/provider";
 import { runXiAVAgent } from "@/lib/ai/xiav-agent";
+import { resolveCurrency } from "@/lib/money/currency";
 
 export const runtime = "nodejs";
 export const maxDuration = 30;
@@ -128,7 +129,7 @@ export async function POST(request: NextRequest) {
         id: organization.id,
         name: organization.name,
         slug: organization.slug,
-        currency: organization.default_currency || "UGX",
+        currency: resolveCurrency(organization.default_currency),
       },
       prompt: message,
       userId,

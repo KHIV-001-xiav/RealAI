@@ -6,6 +6,7 @@ import {
   CASH_BOOK_EXPENSE_CATEGORIES,
   CASH_BOOK_SALE_CATEGORIES,
   formatMoney,
+  resolveCurrency,
   type CashBookKind,
   type CashBookTotals,
 } from "../../../../src/lib/cash-book/totals";
@@ -68,7 +69,7 @@ export function CashBookCard({
         organization_id: organizationId,
         kind,
         amount: value,
-        currency,
+        currency: resolveCurrency(currency),
         description: description.trim(),
         category: category || null,
         recorded_by: userId,

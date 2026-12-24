@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
+import { resolveCurrency } from "@/lib/money/currency";
 
 function readText(formData: FormData, key: string): string {
   const value = formData.get(key);
@@ -70,7 +71,7 @@ export async function saveStorefrontSettings(formData: FormData): Promise<void> 
       store_name: storeName,
       description,
       whatsapp_phone: whatsappPhone,
-      currency: organization.default_currency ?? "UGX",
+      currency: resolveCurrency(organization.default_currency),
       is_published: isPublished,
       updated_at: new Date().toISOString(),
     },

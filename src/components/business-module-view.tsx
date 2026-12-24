@@ -20,6 +20,7 @@ import {
 import { ProductPhoto } from "@/components/product-photo";
 import { followUpDraft, summarizeCustomerActivity } from "@/lib/crm/customer-activity";
 import { createClient as createBrowserSupabaseClient } from "@/lib/supabase/client";
+import { formatMoney, resolveCurrency } from "@/lib/money/currency";
 
 type Workspace = { id: string; name: string; slug: string; default_currency: string; role: string };
 
@@ -62,8 +63,7 @@ type Order = {
   lines: Array<{ product_name_snapshot: string; quantity: number; unit_price: number }>;
 };
 
-const currencyFormat = (value: number, currency: string) =>
-  new Intl.NumberFormat("en-UG", { style: "currency", currency, maximumFractionDigits: 0 }).format(value);
+const currencyFormat = (value: number, currency: string) => formatMoney(value, currency);
 
 export function BusinessModuleView({
   section, workspaces, customers, products, orders, stockLoadFailed = false,
@@ -548,7 +548,7 @@ export function BusinessModuleView({
           {orderWorkspaceProducts.length === 0 && <p className="module-helper">There are no products yet. Open My stock and add a product before writing a sale.</p>}
           <div className="order-total-estimate">
             <span>Estimated total</span>
-            <strong>{currencyFormat(estimatedOrderTotal, workspaces.find((workspace) => workspace.id === orderWorkspaceId)?.default_currency ?? "UGX")}</strong>
+            <strong>{currencyFormat(estimatedOrderTotal, resolveCurrency(workspaces.find((workspace) => workspace.id === orderWorkspaceId)?.default_currency))}</strong>
             <small>XiAV checks the saved prices and confirms the final total.</small>
           </div>
           <label className="field">

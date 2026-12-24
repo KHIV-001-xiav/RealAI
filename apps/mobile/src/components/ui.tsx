@@ -15,17 +15,17 @@ import {
 import { Image } from "expo-image";
 
 export const palette = {
-  background: "#071426",
-  surface: "#0D1D33",
-  surfaceRaised: "#122742",
-  surfaceSoft: "#172F4D",
-  line: "rgba(151, 184, 224, 0.15)",
-  text: "#F1F6FF",
-  muted: "#93A8C5",
-  subtle: "#6F86A5",
-  blue: "#3989F5",
-  blueLight: "#A7D2FF",
-  cyan: "#48D5D5",
+  background: "#050B1F",
+  surface: "#0A1633",
+  surfaceRaised: "#102044",
+  surfaceSoft: "#16305C",
+  line: "rgba(94, 168, 255, 0.22)",
+  text: "#F7FBFF",
+  muted: "#9DB4D6",
+  subtle: "#7F97B8",
+  blue: "#1E6BFF",
+  blueLight: "#8FDFFF",
+  cyan: "#22D3EE",
   green: "#66DAB6",
   amber: "#F3C36B",
   red: "#F28C91",
@@ -45,8 +45,8 @@ export function BrandMark({ size = 42 }: { size?: number }) {
 export function BrandLogo({ width = 216 }: { width?: number }) {
   return (
     <Image
-      source={require("../../assets/xiav-primary-logo.webp")}
-      style={{ width, height: width * 0.54 }}
+      source={require("../../assets/xiav-logo.png")}
+      style={{ width, height: width * (460 / 1300) }}
       contentFit="contain"
       accessibilityLabel="XiAV — Intelligence, Innovation, Impact"
     />

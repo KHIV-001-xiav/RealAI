@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { Alert, Linking, Pressable, Share, StyleSheet, Switch, Text, View } from "react-native";
 import { supabase } from "../lib/supabase";
 import { ActionButton, Badge, EmptyState, Field, PageScroll, Panel, SectionTitle, palette } from "./ui";
+import { formatMoney, resolveCurrency } from "../../../../src/lib/cash-book/totals";
 
 type Workspace = {
   id: string;
@@ -57,7 +58,7 @@ const canManageRequests = (role: string) => ["owner", "admin", "manager", "staff
 const slugify = (value: string) =>
   value.toLowerCase().trim().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 80).replace(/-+$/g, "");
 const money = (value: number | string, currency: string) =>
-  currency + " " + Math.round(Number(value) || 0).toLocaleString("en-UG");
+  formatMoney(Number(value) || 0, resolveCurrency(currency));
 const dateLabel = (value: string) => {
   const date = new Date(value);
   return Number.isNaN(date.getTime())
@@ -183,7 +184,7 @@ export function StorefrontManager({ workspace, products, onChanged }: Props) {
           store_name: name,
           description: details,
           whatsapp_phone: phone,
-          currency: workspace.default_currency || "UGX",
+          currency: resolveCurrency(workspace.default_currency),
           is_published: published,
           updated_at: new Date().toISOString(),
         },
@@ -350,7 +351,7 @@ export function StorefrontManager({ workspace, products, onChanged }: Props) {
                   <Text style={styles.productName}>{product.name}</Text>
                   <Text style={styles.helper}>{product.sku} · {product.unit}</Text>
                 </View>
-                <Text style={styles.price}>{money(product.selling_price, workspace.default_currency || "UGX")}</Text>
+                <Text style={styles.price}>{money(product.selling_price, workspace.default_currency)}</Text>
               </View>
             )) : (
               <EmptyState title="No active products yet" detail="Add products in Stock. They will appear in your customer catalogue after you publish the store." />

@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { manageStorefrontOrderRequest } from "@/app/dashboard/storefront-order-actions";
+import { formatMoney } from "@/lib/money/currency";
 
 type RequestLine = {
   product_id: string;
@@ -30,15 +31,7 @@ export type StorefrontOrderRequest = {
 };
 
 function formatPrice(value: number, currency: string): string {
-  try {
-    return new Intl.NumberFormat("en-UG", {
-      style: "currency",
-      currency: currency.trim(),
-      maximumFractionDigits: 2,
-    }).format(value);
-  } catch {
-    return currency.trim() + " " + value.toLocaleString("en-UG");
-  }
+  return formatMoney(value, currency);
 }
 
 export function StorefrontOrderQueue({

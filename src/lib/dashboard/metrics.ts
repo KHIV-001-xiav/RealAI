@@ -1,3 +1,5 @@
+import { formatMoney, resolveCurrency } from "../money/currency";
+
 export type DashboardOrder = {
   status: string;
   payment_status: string;
@@ -39,7 +41,7 @@ export type DashboardMetrics = {
 };
 
 function addCurrency(map: Map<string, number>, currency: string, amount: number) {
-  const key = currency.trim() || "UGX";
+  const key = resolveCurrency(currency);
   map.set(key, (map.get(key) ?? 0) + amount);
 }
 
@@ -113,19 +115,9 @@ export function summarizeDashboard(input: {
   };
 }
 
-export function formatCurrencyTotals(totals: CurrencyTotal[]): string {
-  if (totals.length === 0) return "0";
+export function formatCurrencyTotals(totals: CurrencyTotal[], fallbackCurrency = "UGX"): string {
+  if (totals.length === 0) return formatMoney(0, fallbackCurrency);
   return totals
-    .map((item) => {
-      try {
-        return new Intl.NumberFormat("en-UG", {
-          style: "currency",
-          currency: item.currency,
-          maximumFractionDigits: 0,
-        }).format(item.amount);
-      } catch {
-        return item.currency + " " + Math.round(item.amount).toLocaleString("en-UG");
-      }
-    })
+    .map((item) => formatMoney(item.amount, item.currency))
     .join(" · ");
 }

@@ -130,8 +130,16 @@ function parseStockDraft(commandText: string): { quantity: number; productQuery:
   return { quantity, productQuery };
 }
 
-export function CommandCentre({ workspaces, products }: { workspaces: WorkspaceChoice[]; products: AgentProductChoice[] }) {
-  const [command, setCommand] = useState("");
+export function CommandCentre({
+  workspaces,
+  products,
+  initialCommand = "",
+}: {
+  workspaces: WorkspaceChoice[];
+  products: AgentProductChoice[];
+  initialCommand?: string;
+}) {
+  const [command, setCommand] = useState(initialCommand);
   const [listening, setListening] = useState(false);
   const [notice, setNotice] = useState("");
   const [reply, setReply] = useState("");
@@ -282,7 +290,7 @@ export function CommandCentre({ workspaces, products }: { workspaces: WorkspaceC
     }
 
     const recognition = new SpeechRecognitionApi();
-    recognition.lang = "en-US";
+    recognition.lang = "en-UG";
     recognition.interimResults = true;
     recognition.continuous = false;
     recognition.onresult = (event) => {

@@ -7,6 +7,7 @@ import {
   CASH_BOOK_EXPENSE_CATEGORIES,
   CASH_BOOK_SALE_CATEGORIES,
   formatMoney,
+  resolveCurrency,
   type CashBookKind,
   type CashBookTotals,
 } from "@/lib/cash-book/totals";
@@ -45,7 +46,7 @@ export function CashBookPanel({
   const [saving, setSaving] = useState(false);
   const [notice, setNotice] = useState("");
 
-  const currency = workspaces[0]?.default_currency || today.currency || "UGX";
+  const currency = resolveCurrency(workspaces[0]?.default_currency || today.currency);
   const categories = kind === "expense" ? CASH_BOOK_EXPENSE_CATEGORIES : CASH_BOOK_SALE_CATEGORIES;
 
   const recent = useMemo(() => entries.slice(0, 8), [entries]);

@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
 import { StorefrontCatalogue } from "@/components/storefront-catalogue";
+import { formatMoney, resolveCurrency } from "@/lib/money/currency";
 
 import type { Metadata } from "next";
 
@@ -63,16 +64,7 @@ type PublicProduct = {
 };
 
 function formatPrice(value: number | string, currency: string): string {
-  const amount = Number(value);
-  try {
-    return new Intl.NumberFormat("en-UG", {
-      style: "currency",
-      currency: currency.trim(),
-      maximumFractionDigits: 2,
-    }).format(amount);
-  } catch {
-    return currency.trim() + " " + amount.toLocaleString("en-UG");
-  }
+  return formatMoney(Number(value), currency);
 }
 
 export default async function PublicStorePage({
@@ -132,7 +124,7 @@ export default async function PublicStorePage({
     <main className="public-store-page">
       <nav className="public-store-nav">
         <Link href="/" aria-label="XiAV home">
-          <Image src="/xiav-primary-logo.webp" alt="XiAV" width={132} height={64} unoptimized />
+          <Image src="/xiav-logo.svg" alt="XiAV" width={132} height={47} unoptimized />
         </Link>
         <span className="public-store-powered">A XiAV business storefront</span>
       </nav>
@@ -152,7 +144,7 @@ export default async function PublicStorePage({
           ) : (
             <span className="public-store-contact-note">Contact details have not been added yet.</span>
           )}
-          <span className="public-store-currency">Prices in {store.currency.trim()}</span>
+          <span className="public-store-currency">Prices in {resolveCurrency(store.currency)}</span>
         </div>
       </section>
 
@@ -178,7 +170,7 @@ export default async function PublicStorePage({
         ) : (
           <StorefrontCatalogue
             products={products}
-            currency={store.currency}
+            currency={resolveCurrency(store.currency)}
             storeName={store.store_name}
             storeSlug={store.store_slug}
           />

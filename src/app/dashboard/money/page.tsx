@@ -10,6 +10,7 @@ import {
   type CashBookEntry,
   type CashBookOrder,
 } from "@/lib/cash-book/totals";
+import { resolveCurrency } from "@/lib/money/currency";
 
 export const dynamic = "force-dynamic";
 
@@ -36,10 +37,10 @@ export default async function MoneyPage() {
   const workspaces = (organizations ?? []).map((organization) => ({
     id: organization.id,
     name: organization.name,
-    default_currency: organization.default_currency || "UGX",
+    default_currency: resolveCurrency(organization.default_currency),
     role: memberships.find((item) => item.organization_id === organization.id)?.role ?? "member",
   }));
-  const currency = workspaces[0]?.default_currency || "UGX";
+  const currency = resolveCurrency(workspaces[0]?.default_currency);
   const todayKey = dateKeyInZone(new Date()) ?? new Date().toISOString().slice(0, 10);
   const weekStart = startOfWeekKey(todayKey);
 

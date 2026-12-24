@@ -7,29 +7,22 @@ import { StorefrontManager } from "./src/components/storefront-manager";
 import { TradeNetwork } from "./src/components/trade-network";
 import { CashBookCard } from "./src/components/cash-book";
 import { ShopLoopMobile } from "./src/components/shop-loop";
+import { AppLauncher, InnerAppBar, MOBILE_APPS, TalkHero, type MobileAppId } from "./src/components/app-launcher";
 import { ActionButton, Badge, BrandMark, BrandLogo, EmptyState, Field, PageScroll, Panel, SectionTitle, StatCard, palette } from "./src/components/ui";
 import * as Speech from "expo-speech";
-import { dateKeyInZone, startOfWeekKey, summarizeCashBook, type CashBookKind } from "../../src/lib/cash-book/totals";
+import { dateKeyInZone, formatMoney, resolveCurrency, startOfWeekKey, summarizeCashBook, type CashBookKind } from "../../src/lib/cash-book/totals";
 import { buildDailySpokenSummary } from "../../src/lib/cash-book/daily-summary";
 import { toSpokenText } from "../../src/lib/speech/to-spoken-text";
 import { PLAN_CATALOG } from "../../src/lib/plans/catalog";
 import { friendlyError } from "../../src/lib/copy/friendly-error";
 
-type Tab = "today" | "stock" | "orders" | "customers" | "storefront" | "trade" | "settings";
+type Tab = "home" | "today" | "money" | "stock" | "orders" | "customers" | "talk" | "approvals" | "storefront" | "riders" | "suppliers" | "supplies" | "plans" | "trade" | "settings";
 type Workspace = { id:string; name:string; slug:string; country_code:string; default_currency:string; role:string };
 type Product = { id:string; name:string; sku:string; category:string|null; unit:string; selling_price:number; reorder_level:number };
 type Customer = { id:string; name:string; business_name:string|null; phone:string|null; email:string|null };
 type Order = { id:string; order_number:string; customer_id:string|null; status:string; payment_status:string; total_amount:number; currency:string; created_at:string };
-const tabs:Array<{key:Tab;label:string;glyph:string}> = [
-  {key:"today",label:"Today",glyph:"⌂"},{key:"stock",label:"My stock",glyph:"▦"},
-  {key:"orders",label:"Sales",glyph:"↗"},{key:"customers",label:"Customers",glyph:"♙"},
-  {key:"storefront",label:"My shop",glyph:"◇"},{key:"trade",label:"Trade",glyph:"⇄"},{key:"settings",label:"More",glyph:"⚙"}
-];
 const uid = () => "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, c => { const r=Math.floor(Math.random()*16); return (c==="x"?r:(r&3)|8).toString(16); });
-const money = (n:number,c="UGX") => {
-  try { return new Intl.NumberFormat("en-UG",{style:"currency",currency:c,maximumFractionDigits:0}).format(Number(n)||0); }
-  catch { return c+" "+Math.round(Number(n)||0).toLocaleString("en-UG"); }
-};
+const money = (n:number,c="UGX") => formatMoney(Number(n)||0, resolveCurrency(c));
 const dateLabel = (s:string) => { const d=new Date(s); return Number.isNaN(d.getTime())?"Recently":d.toLocaleDateString("en-UG",{day:"numeric",month:"short"}); };
 const canWrite = (role:string) => ["owner","admin","manager","staff"].includes(role);
 const canManage = (role:string) => ["owner","admin","manager"].includes(role);
@@ -91,7 +84,10 @@ function FormModal({visible,title,subtitle,onClose,children}:{visible:boolean;ti
 
 export default function App() {
   const [session,setSession]=useState<Session|null>(null); const [ready,setReady]=useState(false);
-  const [tab,setTab]=useState<Tab>("today"); const [workspaces,setWorkspaces]=useState<Workspace[]>([]);
+  const [tab,setTab]=useState<Tab>("home"); const [workspaces,setWorkspaces]=useState<Workspace[]>([]);
+  const [pendingApprovals,setPendingApprovals]=useState<Array<{id:string;title:string}>>([]);
+  const [approvalsKnown,setApprovalsKnown]=useState(false);
+  const [newOrders,setNewOrders]=useState<number|null>(null);
   const [workspace,setWorkspace]=useState<Workspace|null>(null); const [workspaceLoading,setWorkspaceLoading]=useState(false);
   const [loading,setLoading]=useState(false); const [busy,setBusy]=useState(false); const [notice,setNotice]=useState("");
   const [products,setProducts]=useState<Product[]>([]); const [customers,setCustomers]=useState<Customer[]>([]);
@@ -131,7 +127,7 @@ export default function App() {
       const {data:orgs,error}=await supabase.from("organizations").select("id,name,slug,country_code,default_currency").in("id",ids).eq("is_archived",false).order("created_at");
       if(error)throw error;
       const roles=new Map((members??[]).map(x=>[x.organization_id,x.role]));
-      const list:Workspace[]=(orgs??[]).map(x=>({...x,role:roles.get(x.id)??"member"}));
+      const list:Workspace[]=(orgs??[]).map(x=>({...x,default_currency:resolveCurrency(x.default_currency),role:roles.get(x.id)??"member"}));
       setWorkspaces(list);setWorkspace(old=>list.find(x=>x.id===old?.id)??list[0]??null);
     }catch{setNotice("XiAV could not load business access. Please try again.");}
     finally{setWorkspaceLoading(false);}
@@ -145,15 +141,20 @@ export default function App() {
     if(!workspace?.id)return;setLoading(true);setProducts([]);setCustomers([]);setOrders([]);setStock({});
     try{
       const id=workspace.id;
-      const [p,c,o,cash]=await Promise.all([
+      const [p,c,o,cash,approvals,storeOrders]=await Promise.all([
         supabase.from("products").select("id,name,sku,category,unit,selling_price,reorder_level").eq("organization_id",id).eq("is_active",true).order("name").limit(500),
         supabase.from("customers").select("id,name,business_name,phone,email").eq("organization_id",id).eq("is_active",true).order("name").limit(500),
         supabase.from("orders").select("id,order_number,customer_id,status,payment_status,total_amount,currency,created_at").eq("organization_id",id).order("created_at",{ascending:false}).limit(200),
-        supabase.from("cash_book_entries").select("id,kind,amount,currency,description,category,occurred_on").eq("organization_id",id).order("created_at",{ascending:false}).limit(200)
+        supabase.from("cash_book_entries").select("id,kind,amount,currency,description,category,occurred_on").eq("organization_id",id).order("created_at",{ascending:false}).limit(200),
+        supabase.from("approval_requests").select("id,title,status").eq("organization_id",id).eq("status","pending").order("created_at",{ascending:false}).limit(50),
+        supabase.from("storefront_order_requests").select("id",{count:"exact",head:true}).eq("organization_id",id).eq("status","new")
       ]);
       const failure=[p,c,o].find(x=>x.error);if(failure?.error)throw failure.error;
       setCashUnavailable(Boolean(cash.error));
       setCashEntries(cash.error?[]:((cash.data??[]) as typeof cashEntries));
+      setApprovalsKnown(!approvals.error);
+      setPendingApprovals(approvals.error?[]:((approvals.data??[]) as Array<{id:string;title:string}>));
+      setNewOrders(storeOrders.error?null:(storeOrders.count??0));
       const movements:{product_id:string;quantity_delta:number}[]=[];
       for(let offset=0;;offset+=1000){
         const page=await supabase.from("stock_movements").select("id,created_at,product_id,quantity_delta").eq("organization_id",id).order("created_at",{ascending:true}).order("id",{ascending:true}).range(offset,offset+999);
@@ -273,36 +274,15 @@ export default function App() {
 
   const todayKey=dateKeyInZone(new Date())??new Date().toISOString().slice(0,10);
   const weekStart=startOfWeekKey(todayKey);
-  const todayCash=summarizeCashBook({entries:cashEntries,orders,currency:workspace?.default_currency??"UGX",startKey:todayKey,endKey:todayKey});
-  const weekCash=summarizeCashBook({entries:cashEntries,orders,currency:workspace?.default_currency??"UGX",startKey:weekStart,endKey:todayKey});
+  const shopCurrency=resolveCurrency(workspace?.default_currency);
+  const todayCash=summarizeCashBook({entries:cashEntries,orders,currency:shopCurrency,startKey:todayKey,endKey:todayKey});
+  const weekCash=summarizeCashBook({entries:cashEntries,orders,currency:shopCurrency,startKey:weekStart,endKey:todayKey});
   const spokenSummary=buildDailySpokenSummary({itemsSold:0,today:todayCash,lowStockNames:lowStock.map(p=>p.name),inactiveCustomerCount:0});
 
   const today=()=> <PageScroll>
     <View style={s.intro}><Text style={s.eyebrow}>TODAY</Text><Text style={s.pageTitle}>Hello.</Text><Text style={s.muted}>Here is {workspace?.name??"your shop"} in plain words.</Text></View>
     {!products.length&&canManage(workspace?.role??"")?<Panel><Text style={s.cardTitle}>Finish setup</Text><Text style={s.muted}>1. Business saved. 2. Write what you sell. 3. Add your first product.</Text><Field label="WHAT DO YOU SELL?" value={setupSell} onChangeText={setSetupSell} placeholder="e.g. maize flour, soap"/><ActionButton title="Add first product" onPress={()=>{setPCategory(setupSell);setProductModal(true);}}/></Panel>:null}
     <Panel><Text style={s.cardTitle}>Daily summary</Text><Text style={s.muted}>{spokenSummary}</Text><ActionButton title="Hear today's summary" onPress={()=>{const spoken=toSpokenText(spokenSummary); if(spoken) Speech.speak(spoken,{language:"en-UG",rate:0.92});}}/></Panel>
-    {workspace&&session?<CashBookCard organizationId={workspace.id} userId={session.user.id} role={workspace.role} currency={workspace.default_currency} today={todayCash} week={weekCash} entries={cashEntries} unavailable={cashUnavailable} onSaved={refreshData}/>:null}
-    <VoiceAssistant
-      workspace={workspace!}
-      accessToken={session.access_token}
-      apiBaseUrl={process.env.EXPO_PUBLIC_XIAV_API_URL}
-      products={products}
-      customers={customers}
-      orders={orders}
-      stock={stock}
-      onPrepareProduct={(draft) => {
-        setPName(draft.name); setPSku(draft.sku); setPCategory(draft.category); setPUnit(draft.unit);
-        setPPrice(draft.sellingPrice); setPCost(draft.costPrice); setPReorder(draft.reorderLevel); setPOpening(draft.initialQuantity);
-        setProductModal(true);
-      }}
-      onPrepareCustomer={(draft) => {
-        setCName(draft.name); setCBusiness(draft.businessName); setCPhone(draft.phone); setCEmail(draft.email);
-        setCustomerModal(true);
-      }}
-      onPrepareStock={(product, quantity) => {
-        setReceiptProduct(product); setReceiptQty(String(quantity)); setReceiptNote(""); setReceiptModal(true);
-      }}
-    />
     <View style={s.stats}><StatCard label="PRODUCTS" value={products.length} detail="In My stock"/><StatCard label="CUSTOMERS" value={customers.length} detail="People who buy" tone="cyan"/><StatCard label="SALES" value={orders.length} detail="Written down" tone="green"/><StatCard label="RUNNING LOW" value={lowStock.length} detail="Need a refill soon" tone="amber"/></View>
     <SectionTitle title="Needs attention" detail="Things to check today."/>
     {lowStock.length?lowStock.slice(0,5).map(p=><Pressable key={p.id} style={s.listRow} onPress={()=>setTab("stock")}><View style={{flex:1}}><Text style={s.strong}>{p.name} is running low</Text><Text style={s.small}>Tap to open My stock</Text></View><Badge tone="amber">{stock[p.id]??0} left</Badge></Pressable>):<Panel><Text style={s.strong}>Stock looks fine</Text><Text style={s.muted}>When something is running low, it will show here. Tap My stock to add products.</Text></Panel>}
@@ -344,14 +324,81 @@ export default function App() {
     <Panel><Text style={s.kicker}>MY BUSINESS</Text><Text style={s.cardTitle}>{workspace?.name??"No business selected"}</Text><Text style={s.muted}>{workspace?workspace.default_currency+" · "+workspace.role:"Save a business name to begin."}</Text><ActionButton title="Switch business" onPress={()=>setSwitcher(true)} variant="secondary"/><ActionButton title="Add another business" onPress={()=>setWorkspaceModal(true)} variant="quiet"/></Panel>
     <Panel><Text style={s.kicker}>PLANS</Text><Text style={s.cardTitle}>{PLAN_CATALOG.free.name}</Text><Text style={s.muted}>{PLAN_CATALOG.free.priceLabel}. {PLAN_CATALOG.free.summary}</Text><Text style={s.muted}>{PLAN_CATALOG.pro.name}: {PLAN_CATALOG.pro.priceLabel}. {PLAN_CATALOG.pro.summary}</Text><Text style={s.small}>No payment is taken in the app today. Prices and payment methods still need the founder’s decision.</Text></Panel>
     <Panel><Text style={s.kicker}>YOUR OK</Text><Text style={s.muted}>XiAV does not send money or messages for you. A saved sale is not a payment until you mark it paid.</Text></Panel>
-    {workspace?<ShopLoopMobile workspace={workspace}/>:null}
     <ActionButton title="Sign out" onPress={()=>void signOut()} variant="danger"/>
     <Text style={s.small}>Account deletion is not yet available inside this initial build. A secure deletion and data-retention process is still required before public App Store submission.</Text>
   </PageScroll>;
 
-  const content= !workspace
+  const openApp=(id:MobileAppId)=>{setTab((id==="sell"?"storefront":id) as Tab);setQuery("");};
+  const launcherApps=MOBILE_APPS.map(app=>({
+    ...app,
+    badge: app.id==="approvals"?(approvalsKnown?pendingApprovals.length:null):app.id==="orders"?newOrders:app.id==="stock"?(loading?null:lowStock.length):null
+  }));
+  const currentApp=MOBILE_APPS.find(app=>app.id===tab)??(tab==="settings"?{id:"settings" as MobileAppId,label:"More",color:"#5C7CFA",glyph:"Me"}:tab==="trade"?{id:"trade" as MobileAppId,label:"Trade",color:"#5C7CFA",glyph:"Tr"}:null);
+  const hour=Number(new Intl.DateTimeFormat("en-GB",{timeZone:"Africa/Kampala",hour:"numeric",hour12:false}).format(new Date()));
+  const greeting=(hour<12?"Good morning":hour<17?"Good afternoon":"Good evening")+", "+((session.user.email??"there").split("@")[0]);
+  const emptyWallet=todayCash.moneyIn===0&&todayCash.moneyOut===0;
+  const stories=[
+    ...(newOrders?[{id:"orders",label:"New order",tab:"orders" as Tab}]:[]),
+    ...lowStock.slice(0,2).map(p=>({id:p.id,label:"Low stock",tab:"stock" as Tab})),
+  ];
+  const needsYou=[
+    ...pendingApprovals.slice(0,2).map(item=>({id:item.id,title:item.title,detail:"Waiting for your OK",tab:"approvals" as Tab,action:"Approve"})),
+    ...lowStock.slice(0,1).map(p=>({id:p.id,title:p.name+" is running low",detail:"Reorder when you are ready",tab:"supplies" as Tab,action:"Reorder"})),
+  ].slice(0,3);
+  const home=()=> <PageScroll>
+    <Text style={s.pageTitle}>{greeting}</Text>
+    <Panel>
+      <Text style={s.cardTitle}>Today</Text>
+      {emptyWallet?<Text style={s.muted}>No sales yet today</Text>:<View style={s.stats}><StatCard label="MONEY IN" value={Math.round(todayCash.moneyIn).toLocaleString("en-UG")} detail={shopCurrency}/><StatCard label="MONEY OUT" value={Math.round(todayCash.moneyOut).toLocaleString("en-UG")} detail={shopCurrency} tone="amber"/><StatCard label="YOU KEPT" value={Math.round(todayCash.kept).toLocaleString("en-UG")} detail={shopCurrency} tone="green"/></View>}
+    </Panel>
+    <TalkHero onPress={()=>setTab("talk")}/>
+    {stories.length?<ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{gap:12,paddingVertical:8}}>{stories.map(story=><Pressable key={story.id} onPress={()=>setTab(story.tab)} style={{alignItems:"center",width:76}}><View style={{width:64,height:64,borderRadius:32,borderWidth:2,borderColor:palette.cyan,alignItems:"center",justifyContent:"center",backgroundColor:palette.surfaceRaised}}><Text style={s.strong}>{story.label.slice(0,1)}</Text></View><Text style={s.small}>{story.label}</Text></Pressable>)}</ScrollView>:null}
+    {!products.length&&canManage(workspace?.role??"")?<Panel><Text style={s.cardTitle}>Finish setup</Text><Text style={s.muted}>1. Business saved. 2. Write what you sell. 3. Add your first product.</Text><Field label="WHAT DO YOU SELL?" value={setupSell} onChangeText={setSetupSell} placeholder="e.g. maize flour, soap"/><ActionButton title="Add first product" onPress={()=>{setPCategory(setupSell);setProductModal(true);}}/></Panel>:null}
+    <AppLauncher apps={launcherApps} onOpen={openApp}/>
+    <Panel>
+      <Text style={s.cardTitle}>Needs you</Text>
+      {needsYou.length?needsYou.map(item=><Pressable key={item.id} style={s.listRow} onPress={()=>setTab(item.tab)}><View style={{flex:1}}><Text style={s.strong}>{item.title}</Text><Text style={s.small}>{item.detail}</Text></View><Text style={s.link}>{item.action}</Text></Pressable>):<Text style={s.muted}>Nothing needs you right now.</Text>}
+    </Panel>
+  </PageScroll>;
+  const moneyPage=()=> <PageScroll>
+    {workspace&&session?<CashBookCard organizationId={workspace.id} userId={session.user.id} role={workspace.role} currency={shopCurrency} today={todayCash} week={weekCash} entries={cashEntries} unavailable={cashUnavailable} onSaved={refreshData}/>:null}
+  </PageScroll>;
+  const talkPage=()=> <PageScroll>
+    <VoiceAssistant
+      workspace={workspace!}
+      accessToken={session.access_token}
+      apiBaseUrl={process.env.EXPO_PUBLIC_XIAV_API_URL}
+      products={products}
+      customers={customers}
+      orders={orders}
+      stock={stock}
+      onPrepareProduct={(draft) => {
+        setPName(draft.name); setPSku(draft.sku); setPCategory(draft.category); setPUnit(draft.unit);
+        setPPrice(draft.sellingPrice); setPCost(draft.costPrice); setPReorder(draft.reorderLevel); setPOpening(draft.initialQuantity);
+        setProductModal(true);
+      }}
+      onPrepareCustomer={(draft) => {
+        setCName(draft.name); setCBusiness(draft.businessName); setCPhone(draft.phone); setCEmail(draft.email);
+        setCustomerModal(true);
+      }}
+      onPrepareStock={(product, quantity) => {
+        setReceiptProduct(product); setReceiptQty(String(quantity)); setReceiptNote(""); setReceiptModal(true);
+      }}
+    />
+  </PageScroll>;
+  const approvalsPage=()=> <PageScroll>
+    <Panel><Text style={s.cardTitle}>Waiting for your OK</Text><Text style={s.muted}>XiAV will not change records until you decide. Open XiAV on the web to approve or say no.</Text></Panel>
+    {!approvalsKnown?<Panel><Text style={s.muted}>XiAV could not load items waiting for your OK.</Text></Panel>:pendingApprovals.length?pendingApprovals.map(item=><Panel key={item.id}><Text style={s.strong}>{item.title}</Text></Panel>):<Panel><Text style={s.muted}>Nothing is waiting for your OK.</Text></Panel>}
+    <ActionButton title="Open Needs OK on the web" variant="secondary" onPress={()=>void Linking.openURL("https://xiav.business/dashboard/approvals")}/>
+  </PageScroll>;
+  const plansPage=()=> <PageScroll>
+    <Panel><Text style={s.kicker}>PLANS</Text><Text style={s.cardTitle}>{PLAN_CATALOG.free.name}</Text><Text style={s.muted}>{PLAN_CATALOG.free.priceLabel}. {PLAN_CATALOG.free.summary}</Text><Text style={s.muted}>{PLAN_CATALOG.pro.name}: {PLAN_CATALOG.pro.priceLabel}. {PLAN_CATALOG.pro.summary}</Text></Panel>
+  </PageScroll>;
+
+  const inner= !workspace
     ? <PageScroll><View style={s.intro}><Text style={s.eyebrow}>WELCOME TO XIAV</Text><Text style={s.pageTitle}>Start with your shop.</Text><Text style={s.muted}>1. Business name. 2. What you sell. 3. First product.</Text></View><Panel><EmptyState title="No business yet" detail="Write the name customers know. Then add what you sell." action={<ActionButton title="Save my business" onPress={()=>setWorkspaceModal(true)}/>} /></Panel></PageScroll>
-    : tab==="today"?today():tab==="stock"?stockPage():tab==="orders"?ordersPage():tab==="customers"?customersPage():tab==="storefront"?<StorefrontManager workspace={workspace} products={products} onChanged={refreshData}/>:tab==="trade"?<TradeNetwork workspace={workspace} products={products} stock={stock} userId={session.user.id}/>:settingsPage();
+    : tab==="home"?home():tab==="today"?today():tab==="money"?moneyPage():tab==="stock"?stockPage():tab==="orders"?ordersPage():tab==="customers"?customersPage():tab==="talk"?talkPage():tab==="approvals"?approvalsPage():tab==="storefront"?<StorefrontManager workspace={workspace} products={products} onChanged={refreshData}/>:tab==="riders"?<PageScroll><ShopLoopMobile workspace={workspace} section="riders"/></PageScroll>:tab==="suppliers"?<PageScroll><ShopLoopMobile workspace={workspace} section="suppliers"/></PageScroll>:tab==="supplies"?<PageScroll><ShopLoopMobile workspace={workspace} section="supplies"/></PageScroll>:tab==="plans"?plansPage():tab==="trade"?<TradeNetwork workspace={workspace} products={products} stock={stock} userId={session.user.id}/>:settingsPage();
+  const content=<>{workspace&&tab!=="home"&&currentApp?<InnerAppBar title={currentApp.label} color={currentApp.color} glyph={currentApp.glyph} onBack={()=>setTab("home")}/>:null}{inner}</>;
 
   return <SafeAreaView style={s.app}>
     <StatusBar barStyle="light-content"/>
@@ -362,10 +409,16 @@ export default function App() {
     {notice?<Pressable style={s.notice} onPress={()=>setNotice("")}><Text style={s.noticeText}>{notice}</Text><Text style={s.close}>×</Text></Pressable>:null}
     {loading||workspaceLoading?<View style={s.sync}><ActivityIndicator color={palette.cyan}/><Text style={s.small}>Loading your shop…</Text></View>:null}
     <View style={s.main}>{content}</View>
-    <View style={s.tabBar}>{tabs.map(t=><Pressable key={t.key} onPress={()=>{setTab(t.key);setQuery("");}} style={s.tab}><Text style={[s.tabGlyph,tab===t.key&&s.tabOn]}>{t.glyph}</Text><Text style={[s.tabText,tab===t.key&&s.tabTextOn]}>{t.label}</Text></Pressable>)}</View>
+    <View style={s.tabBar}>
+      <Pressable onPress={()=>{setTab("home");setQuery("");}} style={s.tab}><Text style={[s.tabText,tab==="home"&&s.tabTextOn]}>Home</Text></Pressable>
+      <Pressable onPress={()=>{setTab("orders");setQuery("");}} style={s.tab}><Text style={[s.tabText,tab==="orders"&&s.tabTextOn]}>Orders</Text></Pressable>
+      <Pressable onPress={()=>{setTab("storefront");setQuery("");}} style={[s.tab,{marginTop:-18}]}><View style={{width:54,height:54,borderRadius:27,backgroundColor:palette.blue,alignItems:"center",justifyContent:"center",borderWidth:2,borderColor:palette.cyan}}><Text style={{color:"#fff",fontWeight:"800"}}>Cam</Text></View></Pressable>
+      <Pressable onPress={()=>{setTab("talk");setQuery("");}} style={s.tab}><Text style={[s.tabText,tab==="talk"&&s.tabTextOn]}>Talk</Text></Pressable>
+      <Pressable onPress={()=>{setTab("settings");setQuery("");}} style={s.tab}><Text style={[s.tabText,tab==="settings"&&s.tabTextOn]}>More</Text></Pressable>
+    </View>
 
     <FormModal visible={switcher} title="Your businesses" subtitle="Switch between private workspaces." onClose={()=>setSwitcher(false)}>
-      {workspaces.map(w=><Pressable key={w.id} style={[s.workspaceOption,workspace?.id===w.id&&s.workspaceSelected]} onPress={()=>{setWorkspace(w);setSwitcher(false);setTab("today");setQuery("");}}><BrandMark size={29}/><View style={{flex:1}}><Text style={s.strong}>{w.name}</Text><Text style={s.small}>{w.country_code} · {w.role}</Text></View>{workspace?.id===w.id?<Badge tone="green">Active</Badge>:null}</Pressable>)}
+      {workspaces.map(w=><Pressable key={w.id} style={[s.workspaceOption,workspace?.id===w.id&&s.workspaceSelected]} onPress={()=>{setWorkspace(w);setSwitcher(false);setTab("home");setQuery("");}}><BrandMark size={29}/><View style={{flex:1}}><Text style={s.strong}>{w.name}</Text><Text style={s.small}>{w.country_code} · {w.role}</Text></View>{workspace?.id===w.id?<Badge tone="green">Active</Badge>:null}</Pressable>)}
       <ActionButton title="Create another business" onPress={()=>{setSwitcher(false);setWorkspaceModal(true);}} variant="secondary"/>
     </FormModal>
     <FormModal visible={workspaceModal} title="Save your business" subtitle="Records stay private to this shop." onClose={()=>setWorkspaceModal(false)}>

@@ -8,6 +8,7 @@ import {
   CASH_BOOK_SALE_CATEGORIES,
   type CashBookKind,
 } from "@/lib/cash-book/totals";
+import { resolveCurrency } from "@/lib/money/currency";
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
@@ -79,7 +80,7 @@ export async function recordCashBookEntry(input: {
     organization_id: organizationId,
     kind,
     amount,
-    currency: organization.default_currency || "UGX",
+    currency: resolveCurrency(organization.default_currency),
     description,
     category: category || null,
     recorded_by: userId,

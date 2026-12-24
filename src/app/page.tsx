@@ -22,7 +22,7 @@ export default function HomePage() {
       />
       <nav className="landing-nav">
         <Link className="brand-lockup landing-brand" href="/" aria-label="XiAV home">
-          <Image src="/xiav-primary-logo.webp" alt="XiAV — Intelligence, Innovation, Impact" width={174} height={84} priority unoptimized />
+          <Image src="/xiav-logo.svg" alt="XiAV — Intelligence, Innovation, Impact" width={174} height={62} priority unoptimized />
         </Link>
         <div className="landing-nav-actions">
           <Link className="nav-login" href="/login">Sign in</Link>

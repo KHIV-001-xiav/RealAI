@@ -3,16 +3,13 @@
 import { createClient } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
 import { loadStockQuantities } from "@/lib/inventory/stock-quantities";
+import { formatMoney, resolveCurrency } from "@/lib/money/currency";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 export type AgentReply = { ok: boolean; message: string; productId?: string };
 
-function formatAmount(value: number): string {
-  return new Intl.NumberFormat("en-UG", {
-    style: "currency",
-    currency: "UGX",
-    maximumFractionDigits: 0,
-  }).format(value);
+function formatAmount(value: number, currency?: string | null): string {
+  return formatMoney(value, currency);
 }
 
 async function isActiveWorkspace(
@@ -115,8 +112,8 @@ export async function runBusinessCommand(command: string): Promise<AgentReply> {
     if (error) return { ok: false, message: "I couldn't read your orders. Try again in a moment." };
     const orders = data ?? [];
     const total = orders.reduce((sum, order) => sum + Number(order.total_amount), 0);
-    const detail = orders.slice(0, 6).map((order) => `• ${order.order_number}: ${order.status}, ${order.payment_status}, ${formatAmount(Number(order.total_amount))}`).join("\n");
-    return { ok: true, message: orders.length ? `Latest orders: ${orders.length} shown. Combined value: ${formatAmount(total)}.\n\n${detail}` : "There are no orders in your workspace yet." };
+    const detail = orders.slice(0, 6).map((order) => `• ${order.order_number}: ${order.status}, ${order.payment_status}, ${formatAmount(Number(order.total_amount), order.currency)}`).join("\n");
+    return { ok: true, message: orders.length ? `Latest orders: ${orders.length} shown. Combined value: ${formatAmount(total, orders[0]?.currency)}.\n\n${detail}` : "There are no orders in your workspace yet." };
   }
 
   if (/customer|client/.test(request)) {
@@ -641,7 +638,7 @@ export async function createOrderWithApproval(
     orderId: result.order_id,
     orderNumber: result.order_number,
     totalAmount: Number(result.total_amount ?? 0),
-    currency: result.currency ?? "UGX",
+    currency: resolveCurrency(result.currency),
     created: result.created === true,
     message: result.created === false
       ? `Order ${result.order_number} was already submitted. XiAV returned the existing draft to prevent a duplicate.`

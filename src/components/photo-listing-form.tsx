@@ -71,7 +71,7 @@ export function PhotoListingForm({ workspaces }: { workspaces: Workspace[] }) {
     : null;
 
   return (
-    <section className="loop-card">
+    <section className="loop-card" id="sell">
       <p className="eyebrow">PHOTO TO SHOP</p>
       <h2>Post a product from a photo</h2>
       <p className="muted">Take a picture, say the price, then tap OK, post it in Waiting for your OK.</p>
