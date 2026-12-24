@@ -8,6 +8,7 @@ import { MarketingAgent } from "@/components/marketing-agent";
 import { MarketIntelligence } from "@/components/market-intelligence";
 import { StorefrontSettings } from "@/components/storefront-settings";
 import { StorefrontOrderQueue, type StorefrontOrderRequest } from "@/components/storefront-order-queue";
+import { loadStockQuantities } from "@/lib/inventory/stock-quantities";
 
 export const dynamic = "force-dynamic";
 
@@ -79,7 +80,7 @@ export default async function DashboardModulePage({
 
   const activeOrganizationIds = workspaces.map((workspace) => workspace.id);
 
-  const [customerResult, productResult, orderResult, movementResult] = await Promise.all([
+  const [customerResult, productResult, orderResult, stockSnapshot] = await Promise.all([
     activeOrganizationIds.length > 0
       ? supabase.from("customers").select("id,organization_id,name,business_name,phone,email,is_active,created_at").in("organization_id", activeOrganizationIds).order("created_at", { ascending: false }).limit(500)
       : Promise.resolve({ data: [], error: null }),
@@ -90,8 +91,12 @@ export default async function DashboardModulePage({
       ? supabase.from("orders").select("id,organization_id,order_number,customer_id,status,payment_status,total_amount,currency,created_at").in("organization_id", activeOrganizationIds).order("created_at", { ascending: false }).limit(500)
       : Promise.resolve({ data: [], error: null }),
     activeOrganizationIds.length > 0
-      ? supabase.from("stock_movements").select("product_id,quantity_delta").in("organization_id", activeOrganizationIds)
-      : Promise.resolve({ data: [], error: null }),
+      ? loadStockQuantities({ supabase, organizationIds: activeOrganizationIds }).catch(() => ({
+          quantities: new Map<string, number>(),
+          complete: false,
+          movementCount: 0,
+        }))
+      : Promise.resolve({ quantities: new Map<string, number>(), complete: true, movementCount: 0 }),
   ]);
 
   const { data: storefrontRows } = section === "storefront" && activeOrganizationIds.length > 0
@@ -131,10 +136,8 @@ export default async function DashboardModulePage({
     current.push(item);
     orderLinesById.set(item.order_id, current);
   }
-  const stockByProduct = new Map<string, number>();
-  for (const movement of movementResult.data ?? []) {
-    stockByProduct.set(movement.product_id, (stockByProduct.get(movement.product_id) ?? 0) + Number(movement.quantity_delta));
-  }
+  const stockByProduct = stockSnapshot.quantities;
+  const stockLoadFailed = !stockSnapshot.complete;
 
   const workspaceById = new Map(workspaces.map((workspace) => [workspace.id, workspace]));
   const workspaceLabelById = new Map(workspaces.map((workspace) => [
@@ -181,7 +184,7 @@ export default async function DashboardModulePage({
         <BusinessModuleView section="customers" workspaces={workspaces} customers={customers} products={products} orders={orders} />
       )}
       {section === "inventory" && (
-        <BusinessModuleView section="inventory" workspaces={workspaces} customers={customers} products={products} orders={orders} />
+        <BusinessModuleView section="inventory" workspaces={workspaces} customers={customers} products={products} orders={orders} stockLoadFailed={stockLoadFailed} />
       )}
       {section === "orders" && (
         <StorefrontOrderQueue

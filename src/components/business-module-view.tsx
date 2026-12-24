@@ -1,13 +1,16 @@
 "use client";
 
-import { useMemo, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import {
   createCustomerWithApproval,
   createOrderWithApproval,
   createProductWithApproval,
   recordReceivedStockWithApproval,
+  updateProductPhotoWithApproval,
 } from "@/app/dashboard/agent-actions";
+import { ProductPhoto } from "@/components/product-photo";
+import { createClient as createBrowserSupabaseClient } from "@/lib/supabase/client";
 
 type Workspace = { id: string; name: string; slug: string; default_currency: string; role: string };
 
@@ -22,7 +25,26 @@ type Product = {
   id: string; organization_id: string; name: string; sku: string; category: string | null;
   unit: string; cost_price: number | null; selling_price: number; reorder_level: number;
   quantity: number; is_active: boolean; workspace_name: string; currency: string;
+  image_path: string | null;
 };
+
+const ALLOWED_PHOTO_TYPES = ["image/jpeg", "image/png", "image/webp"];
+
+async function hashPhoto(file: File): Promise<string> {
+  const digest = await crypto.subtle.digest("SHA-256", await file.arrayBuffer());
+  return Array.from(new Uint8Array(digest)).map((byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
+function photoExtension(file: File): string {
+  return file.type === "image/jpeg" ? "jpg" : file.type.split("/")[1] ?? "jpg";
+}
+
+function validatePhoto(file: File): string | null {
+  if (!ALLOWED_PHOTO_TYPES.includes(file.type) || file.size > 5 * 1024 * 1024) {
+    return "Use a JPG, PNG or WebP photo smaller than 5 MB.";
+  }
+  return null;
+}
 type Order = {
   id: string; organization_id: string; order_number: string; status: string;
   payment_status: string; total_amount: number; currency: string; created_at: string;
@@ -34,13 +56,14 @@ const currencyFormat = (value: number, currency: string) =>
   new Intl.NumberFormat("en-UG", { style: "currency", currency, maximumFractionDigits: 0 }).format(value);
 
 export function BusinessModuleView({
-  section, workspaces, customers, products, orders,
+  section, workspaces, customers, products, orders, stockLoadFailed = false,
 }: {
   section: "customers" | "inventory" | "orders";
   workspaces: Workspace[];
   customers: Customer[];
   products: Product[];
   orders: Order[];
+  stockLoadFailed?: boolean;
 }) {
   const router = useRouter();
   const [query, setQuery] = useState("");
@@ -49,6 +72,36 @@ export function BusinessModuleView({
   const [customerFormOpen, setCustomerFormOpen] = useState(false);
   const [productFormOpen, setProductFormOpen] = useState(false);
   const [receiptFormOpen, setReceiptFormOpen] = useState(false);
+  const [productPhoto, setProductPhoto] = useState<File | null>(null);
+  const [productPhotoPreview, setProductPhotoPreview] = useState<string | null>(null);
+  const [photoEditProductId, setPhotoEditProductId] = useState("");
+  const [replacementPhoto, setReplacementPhoto] = useState<File | null>(null);
+  const [replacementPhotoPreview, setReplacementPhotoPreview] = useState<string | null>(null);
+  const [photoSaving, setPhotoSaving] = useState(false);
+  const cameraInputRef = useRef<HTMLInputElement>(null);
+  const galleryInputRef = useRef<HTMLInputElement>(null);
+  const editCameraInputRef = useRef<HTMLInputElement>(null);
+  const editGalleryInputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (!productPhoto) {
+      setProductPhotoPreview(null);
+      return;
+    }
+    const previewUrl = URL.createObjectURL(productPhoto);
+    setProductPhotoPreview(previewUrl);
+    return () => URL.revokeObjectURL(previewUrl);
+  }, [productPhoto]);
+
+  useEffect(() => {
+    if (!replacementPhoto) {
+      setReplacementPhotoPreview(null);
+      return;
+    }
+    const previewUrl = URL.createObjectURL(replacementPhoto);
+    setReplacementPhotoPreview(previewUrl);
+    return () => URL.revokeObjectURL(previewUrl);
+  }, [replacementPhoto]);
   const [workspaceId, setWorkspaceId] = useState(workspaces.length === 1 && ["owner", "admin", "manager"].includes(workspaces[0]?.role ?? "") ? workspaces[0].id : "");
   const [customerName, setCustomerName] = useState("");
   const [businessName, setBusinessName] = useState("");
@@ -102,23 +155,129 @@ export function BusinessModuleView({
   async function submitProduct(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!workspaceId || !productName.trim() || !sku.trim() || saving) return;
+    if (productPhoto) {
+      const photoError = validatePhoto(productPhoto);
+      if (photoError) {
+        setNotice(photoError);
+        return;
+      }
+    }
     setSaving(true);
-    setNotice("Saving product…");
+    setNotice(productPhoto ? "Saving product photo and details…" : "Saving product…");
+    let uploadedImagePath: string | null = null;
     try {
       const result = await createProductWithApproval({
         organizationId: workspaceId, sku, name: productName, category, unit,
         costPrice: costPrice.trim() ? Number(costPrice) : null,
         sellingPrice: Number(sellingPrice), reorderLevel: Number(reorderLevel),
       });
-      setNotice(result.message);
-      if (result.ok) {
-        setSku(""); setProductName(""); setCategory(""); setUnit("unit");
-        setCostPrice(""); setSellingPrice("0"); setReorderLevel("0");
-        setProductFormOpen(false); router.refresh();
+      if (!result.ok) {
+        setNotice(result.message);
+        return;
       }
-    } catch {
-      setNotice("XiAV could not confirm the product was saved. Please try again.");
+
+      if (productPhoto && result.productId) {
+        const imageHash = await hashPhoto(productPhoto);
+        const imagePath = `${workspaceId}/${crypto.randomUUID()}.${photoExtension(productPhoto)}`;
+        const supabase = createBrowserSupabaseClient();
+        const { error: uploadError } = await supabase.storage.from("product-images").upload(
+          imagePath,
+          productPhoto,
+          { contentType: productPhoto.type, upsert: false },
+        );
+        if (uploadError) throw uploadError;
+        uploadedImagePath = imagePath;
+        const photoResult = await updateProductPhotoWithApproval({
+          productId: result.productId,
+          imagePath,
+          imageHash,
+        });
+        if (!photoResult.ok) {
+          await supabase.storage.from("product-images").remove([imagePath]);
+          uploadedImagePath = null;
+          setNotice(`${result.message} The photo was not attached: ${photoResult.message}`);
+          setSku(""); setProductName(""); setCategory(""); setUnit("unit");
+          setCostPrice(""); setSellingPrice("0"); setReorderLevel("0"); setProductPhoto(null);
+          setProductFormOpen(false); router.refresh();
+          return;
+        }
+        uploadedImagePath = null;
+      } else if (productPhoto && !result.productId) {
+        setNotice(`${result.message} Add the photo from Inventory because the new product id was not returned.`);
+        setProductFormOpen(false); router.refresh();
+        return;
+      }
+
+      setNotice(result.message);
+      setSku(""); setProductName(""); setCategory(""); setUnit("unit");
+      setCostPrice(""); setSellingPrice("0"); setReorderLevel("0"); setProductPhoto(null);
+      setProductFormOpen(false); router.refresh();
+    } catch (error) {
+      if (uploadedImagePath) {
+        try {
+          await createBrowserSupabaseClient().storage.from("product-images").remove([uploadedImagePath]);
+        } catch {
+          // Preserve the original save error if storage cleanup also fails.
+        }
+      }
+      const message = error instanceof Error ? error.message.toLowerCase() : "";
+      setNotice(message.includes("row-level security") || message.includes("permission")
+        ? "XiAV could not upload the photo with this account's permissions. The product may already be saved; add the photo from Inventory."
+        : "XiAV could not confirm the product was saved. Please try again.");
     } finally { setSaving(false); }
+  }
+
+  async function submitReplacementPhoto(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const target = products.find((item) => item.id === photoEditProductId);
+    if (!target || !replacementPhoto || photoSaving) return;
+    const photoError = validatePhoto(replacementPhoto);
+    if (photoError) {
+      setNotice(photoError);
+      return;
+    }
+
+    setPhotoSaving(true);
+    setNotice("Uploading the original product photo…");
+    let imagePath: string | null = null;
+    const supabase = createBrowserSupabaseClient();
+    try {
+      const imageHash = await hashPhoto(replacementPhoto);
+      imagePath = `${target.organization_id}/${crypto.randomUUID()}.${photoExtension(replacementPhoto)}`;
+      const { error: uploadError } = await supabase.storage.from("product-images").upload(
+        imagePath,
+        replacementPhoto,
+        { contentType: replacementPhoto.type, upsert: false },
+      );
+      if (uploadError) throw uploadError;
+
+      const result = await updateProductPhotoWithApproval({ productId: target.id, imagePath, imageHash });
+      setNotice(result.message);
+      if (!result.ok) {
+        await supabase.storage.from("product-images").remove([imagePath]);
+        imagePath = null;
+        return;
+      }
+      setPhotoEditProductId("");
+      setReplacementPhoto(null);
+      if (editCameraInputRef.current) editCameraInputRef.current.value = "";
+      if (editGalleryInputRef.current) editGalleryInputRef.current.value = "";
+      router.refresh();
+    } catch (error) {
+      if (imagePath) {
+        try {
+          await supabase.storage.from("product-images").remove([imagePath]);
+        } catch {
+          // Preserve the original update error if cleanup also fails.
+        }
+      }
+      const message = error instanceof Error ? error.message.toLowerCase() : "";
+      setNotice(message.includes("row-level security") || message.includes("permission")
+        ? "XiAV could not upload the photo with this account's permissions."
+        : "The product photo could not be saved. Check the file and try again.");
+    } finally {
+      setPhotoSaving(false);
+    }
   }
 
   async function submitReceipt(event: FormEvent<HTMLFormElement>) {
@@ -232,8 +391,8 @@ export function BusinessModuleView({
         ) : section === "inventory" ? (
           <>
             <article className="module-stat"><span>Active products</span><strong>{products.length}</strong></article>
-            <article className="module-stat"><span>Low / out of stock</span><strong>{products.filter((x) => x.quantity <= x.reorder_level).length}</strong></article>
-            <article className="module-stat"><span>Units on hand*</span><strong>{products.reduce((total, item) => total + item.quantity, 0).toLocaleString("en-UG")}</strong></article>
+            <article className="module-stat"><span>Low / out of stock</span><strong>{stockLoadFailed ? "—" : products.filter((x) => x.quantity <= x.reorder_level).length}</strong></article>
+            <article className="module-stat"><span>Units on hand*</span><strong>{stockLoadFailed ? "—" : products.reduce((total, item) => total + item.quantity, 0).toLocaleString("en-UG")}</strong></article>
           </>
         ) : (
           <>
@@ -245,6 +404,9 @@ export function BusinessModuleView({
       </div>
 
       {notice && <p className="inline-notice" role="status">{notice}</p>}
+      {section === "inventory" && stockLoadFailed && (
+        <p className="inline-notice" role="status">Stock quantities could not be calculated completely from the inventory ledger. Refresh and try again before relying on the on-hand totals.</p>
+      )}
       {orderFormOpen && section === "orders" && (
         <form className="module-form-card" onSubmit={submitOrder}>
           <div>
@@ -328,6 +490,37 @@ export function BusinessModuleView({
         </form>
       )}
 
+      {photoEditProductId && section === "inventory" && (() => {
+        const target = products.find((item) => item.id === photoEditProductId);
+        if (!target) return null;
+        return (
+          <form className="module-form-card product-photo-edit-card" onSubmit={submitReplacementPhoto}>
+            <div>
+              <p className="eyebrow">PRODUCT PHOTOGRAPHY</p>
+              <h2>{target.image_path ? "Replace product photo" : "Add photo to existing product"}</h2>
+              <p className="module-helper">Updating the photo for <strong>{target.name}</strong>. The product name, SKU, stock and prices will stay unchanged.</p>
+            </div>
+            {target.image_path && <div className="product-photo-current"><span>Current photo</span><ProductPhoto path={target.image_path} name={target.name} className="product-photo-form-preview" loading="eager" /></div>}
+            <div className="field product-photo-field">
+              <span>Choose a new real photograph</span>
+              <div className="product-photo-actions">
+                <button className="button button-primary" type="button" onClick={() => editCameraInputRef.current?.click()} disabled={photoSaving}>Take a photo</button>
+                <button className="button button-secondary" type="button" onClick={() => editGalleryInputRef.current?.click()} disabled={photoSaving}>Choose from gallery</button>
+              </div>
+              <input ref={editCameraInputRef} className="product-photo-hidden-input" type="file" accept="image/*" capture="environment" onChange={(event) => setReplacementPhoto(event.target.files?.[0] ?? null)} aria-label="Take a replacement product photo" />
+              <input ref={editGalleryInputRef} className="product-photo-hidden-input" type="file" accept="image/jpeg,image/png,image/webp" onChange={(event) => setReplacementPhoto(event.target.files?.[0] ?? null)} aria-label="Choose a replacement product photo" />
+              {replacementPhotoPreview && <img className="product-photo-form-preview" src={replacementPhotoPreview} alt="Preview of the new original product photo" />}
+              {replacementPhoto && <span className="product-photo-selected">Selected: {replacementPhoto.name}</span>}
+              <small>Original image only. JPG, PNG or WebP · up to 5 MB. XiAV blocks exact duplicate photos in the same business.</small>
+            </div>
+            <div className="module-form-actions">
+              <button className="button button-secondary" type="button" onClick={() => { setPhotoEditProductId(""); setReplacementPhoto(null); }} disabled={photoSaving}>Cancel</button>
+              <button className="button button-primary" type="submit" disabled={photoSaving || !replacementPhoto}>{photoSaving ? "Updating photo…" : "Save product photo"}</button>
+            </div>
+          </form>
+        );
+      })()}
+
       {productFormOpen && section === "inventory" && (
         <form className="module-form-card" onSubmit={submitProduct}>
           <div><p className="eyebrow">PRODUCT CATALOGUE</p><h2>Add a product</h2></div>
@@ -340,6 +533,21 @@ export function BusinessModuleView({
             <label className="field"><span>Cost price</span><input type="number" min="0" step="any" value={costPrice} onChange={(e) => setCostPrice(e.target.value)} /></label>
             <label className="field"><span>Selling price</span><input type="number" min="0" step="any" value={sellingPrice} onChange={(e) => setSellingPrice(e.target.value)} required /></label>
             <label className="field"><span>Low-stock alert level</span><input type="number" min="0" step="any" value={reorderLevel} onChange={(e) => setReorderLevel(e.target.value)} /></label>
+            <div className="field product-photo-field">
+              <span>Real product photo (optional)</span>
+              <div className="product-photo-actions">
+                <button className="button button-primary" type="button" onClick={() => cameraInputRef.current?.click()} disabled={saving}>Take a photo</button>
+                <button className="button button-secondary" type="button" onClick={() => galleryInputRef.current?.click()} disabled={saving}>Choose from gallery</button>
+              </div>
+              <input ref={cameraInputRef} className="product-photo-hidden-input" type="file" accept="image/*" capture="environment" onChange={(e) => setProductPhoto(e.target.files?.[0] ?? null)} aria-label="Take a new product photo" />
+              <input ref={galleryInputRef} className="product-photo-hidden-input" type="file" accept="image/jpeg,image/png,image/webp" onChange={(e) => setProductPhoto(e.target.files?.[0] ?? null)} aria-label="Choose an existing product photo" />
+              <small>Use a real photo of the item. Video generation needs this photo. JPG, PNG or WebP · up to 5 MB.</small>
+              {productPhoto && <div className="product-photo-selection">
+                {productPhotoPreview && <img className="product-photo-form-preview" src={productPhotoPreview} alt="Preview of the actual product photo you selected" />}
+                <span className="product-photo-selected">Selected: {productPhoto.name}</span>
+                <button className="product-photo-clear" type="button" onClick={() => { setProductPhoto(null); if (cameraInputRef.current) cameraInputRef.current.value = ""; if (galleryInputRef.current) galleryInputRef.current.value = ""; }}>Remove photo</button>
+              </div>}
+            </div>
           </div>
           <p className="module-helper">Adding a product creates its catalogue record. To enter its opening quantity, use Receive stock after saving. Only workspace owners, admins and managers can add products.</p>
           <div className="module-form-actions"><button className="button button-secondary" type="button" onClick={() => setProductFormOpen(false)} disabled={saving}>Cancel</button><button className="button button-primary" type="submit" disabled={saving || !workspaceId || !productWorkspaceAllowed}>{saving ? "Saving…" : "Save product"}</button></div>
@@ -368,7 +576,7 @@ export function BusinessModuleView({
 
       {section === "inventory" && (
         products.length === 0 ? <div className="module-empty"><h2>Your product catalogue is empty</h2><p>Add a product, then record its opening stock or a delivery that has arrived.</p><button type="button" className="button button-primary" onClick={() => setProductFormOpen(true)}>Add first product</button></div> :
-        <div className="module-table-wrap"><table className="module-table"><thead><tr><th>Product</th><th>SKU</th><th>Workspace</th><th>On hand</th><th>Reorder at</th><th>Price</th><th>Status</th></tr></thead><tbody>{filteredProducts.map((row) => { const low = row.quantity <= row.reorder_level; return <tr key={row.id}><td><strong>{row.name}</strong><small>{row.category || row.unit}</small></td><td>{row.sku}</td><td>{row.workspace_name}</td><td><strong>{row.quantity.toLocaleString("en-UG")} {row.unit}</strong></td><td>{row.reorder_level} {row.unit}</td><td>{currencyFormat(Number(row.selling_price),row.currency)}</td><td><span className={low ? "module-status module-status-warning" : "module-status module-status-active"}>{low ? "Low stock" : "In stock"}</span></td></tr>; })}</tbody></table><p className="module-helper">*Total units combines quantities across products; different units may not be directly comparable.</p></div>
+        <div className="module-table-wrap"><table className="module-table"><thead><tr><th>Photo</th><th>Product</th><th>SKU</th><th>Workspace</th><th>On hand</th><th>Reorder at</th><th>Price</th><th>Status</th><th>Manage photo</th></tr></thead><tbody>{filteredProducts.map((row) => { const low = row.quantity <= row.reorder_level; const canManagePhoto = ["owner","admin","manager"].includes(workspaces.find((workspace) => workspace.id === row.organization_id)?.role ?? ""); return <tr key={row.id}><td>{row.image_path ? <ProductPhoto path={row.image_path} name={row.name} className="inventory-product-photo" loading="eager" /> : <span className="inventory-product-photo-placeholder">No photo</span>}</td><td><strong>{row.name}</strong><small>{row.category || row.unit}</small></td><td>{row.sku}</td><td>{row.workspace_name}</td><td><strong>{stockLoadFailed ? "—" : `${row.quantity.toLocaleString("en-UG")} ${row.unit}`}</strong></td><td>{row.reorder_level} {row.unit}</td><td>{currencyFormat(Number(row.selling_price),row.currency)}</td><td><span className={low ? "module-status module-status-warning" : "module-status module-status-active"}>{stockLoadFailed ? "Unknown" : low ? "Low stock" : "In stock"}</span></td><td>{canManagePhoto && <button type="button" className="product-photo-row-action" onClick={() => { setPhotoEditProductId(row.id); setReplacementPhoto(null); if (editCameraInputRef.current) editCameraInputRef.current.value = ""; if (editGalleryInputRef.current) editGalleryInputRef.current.value = ""; }}>{row.image_path ? "Change photo" : "Add photo"}</button>}</td></tr>; })}</tbody></table><p className="module-helper">*Total units combines quantities across products; different units may not be directly comparable.</p></div>
       )}
 
       {section === "orders" && (
