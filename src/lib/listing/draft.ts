@@ -12,7 +12,7 @@ function generatedSku(name: string): string {
   return base + "-" + crypto.randomUUID().slice(0, 4).toUpperCase();
 }
 
-export function parseListingInstruction(instruction: string): ListingDraft | null {
+export function parseListingInstruction(instruction: string, locale: "en" | "lg" | "sw" = "en"): ListingDraft | null {
   const text = instruction.trim();
   if (!text) return null;
 
@@ -29,8 +29,17 @@ export function parseListingInstruction(instruction: string): ListingDraft | nul
   if (!name) name = "New product";
   name = name.slice(0, 180);
 
-  const description = name + " listed from a shop photo. Confirm the details before customers see it.";
-  const adCaption = name + " now available at " + sellingPrice.toLocaleString("en-UG") + " shillings. Order from our XiAV shop.";
+  const priceLabel = sellingPrice.toLocaleString("en-UG");
+  const description = locale === "lg"
+    ? name + " kyawandiikiddwa okuva mu kifaananyi. Kakasa nga abaguzi tebannakiraba."
+    : locale === "sw"
+      ? name + " imeandikwa kutoka picha. Thibitisha kabla wateja hawajaiona."
+      : name + " listed from a shop photo. Confirm the details before customers see it.";
+  const adCaption = locale === "lg"
+    ? name + " kati kiriwo ku " + priceLabel + " ssente. Gulira mu dduuka lyaffe erya XiAV."
+    : locale === "sw"
+      ? name + " sasa inapatikana kwa shilingi " + priceLabel + ". Agiza kutoka duka letu la XiAV."
+      : name + " now available at " + priceLabel + " shillings. Order from our XiAV shop.";
 
   return {
     name,
@@ -47,7 +56,14 @@ export function buildAdCaption(input: {
   price: number;
   currency: string;
   shopUrl: string;
+  locale?: "en" | "lg" | "sw";
 }): string {
-  return input.name + " — " + input.currency + " " + Math.round(input.price).toLocaleString("en-UG") +
-    ". See it here: " + input.shopUrl;
+  const amount = input.currency + " " + Math.round(input.price).toLocaleString("en-UG");
+  if (input.locale === "lg") {
+    return input.name + " ku " + amount + ". Laba wano: " + input.shopUrl;
+  }
+  if (input.locale === "sw") {
+    return input.name + " kwa " + amount + ". Angalia hapa: " + input.shopUrl;
+  }
+  return input.name + " — " + amount + ". See it here: " + input.shopUrl;
 }

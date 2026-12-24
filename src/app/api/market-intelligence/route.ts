@@ -3,6 +3,7 @@ import { createClient } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
 import { runXiAVAgent } from "@/lib/ai/xiav-agent";
 import { resolveCurrency } from "@/lib/money/currency";
+import { getRequestLocale } from "@/lib/i18n/server";
 
 export const runtime = "nodejs";
 export const maxDuration = 30;
@@ -325,6 +326,7 @@ export async function POST(request: NextRequest) {
       userId,
       allowWriteTools: false,
       marketSignals: sources,
+      locale: await getRequestLocale(),
       abortSignal: request.signal,
     });
 

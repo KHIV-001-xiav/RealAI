@@ -16,6 +16,7 @@ import { PhotoListingForm } from "@/components/photo-listing-form";
 import { OrdersLoopList } from "@/components/orders-loop-list";
 import { ShopLoopManager } from "@/components/shop-loop-manager";
 import type { OrderLoopInfo } from "@/components/order-loop-panel";
+import { getRequestMessages } from "@/lib/i18n/server";
 
 export const dynamic = "force-dynamic";
 
@@ -192,6 +193,7 @@ export default async function DashboardModulePage({
   const displayName =
     profileResult.data?.display_name ||
     (email.includes("@") ? email.split("@")[0] : email);
+  const { messages } = await getRequestMessages();
 
   let approvalUnavailable = false;
   let pendingApprovals: ApprovalInboxItem[] = [];
@@ -261,9 +263,9 @@ export default async function DashboardModulePage({
         <section className="module-page ai-team-module-page">
           <div className="module-page-heading">
             <div>
-              <p className="eyebrow">ASK IN PLAIN WORDS</p>
-              <h1>Talk to XiAV</h1>
-              <p className="muted">Speak or type. XiAV checks your real records and waits for your OK before changing anything.</p>
+              <p className="eyebrow">{messages.talk.eyebrow}</p>
+              <h1>{messages.talk.title}</h1>
+              <p className="muted">{messages.talk.help}</p>
             </div>
           </div>
           <CommandCentre
@@ -308,16 +310,16 @@ export default async function DashboardModulePage({
         <section className="module-page">
           <div className="module-page-heading">
             <div>
-              <p className="eyebrow">YOUR OK</p>
-              <h1>Waiting for your OK</h1>
-              <p className="muted">XiAV can prepare work. You decide what is allowed to change.</p>
+              <p className="eyebrow">{messages.approvals.eyebrow}</p>
+              <h1>{messages.approvals.title}</h1>
+              <p className="muted">{messages.approvals.help}</p>
             </div>
           </div>
           <div className="approval-explainer">
             <div className="approval-explainer-icon">✓</div>
             <div>
-              <h2>Important changes wait for you</h2>
-              <p>XiAV can look at records straight away. Adding customers, products, sales or stock waits until the owner or manager says yes. XiAV never says a change is done until it is actually saved.</p>
+              <h2>{messages.approvals.waitTitle}</h2>
+              <p>{messages.approvals.waitHelp}</p>
             </div>
           </div>
           <ApprovalsInbox
@@ -327,9 +329,9 @@ export default async function DashboardModulePage({
           />
           <div className="approval-rule-grid">
             <article className="approval-rule-card">
-              <span className="module-status module-status-warning">Not enabled</span>
-              <h3>Money movement and messages</h3>
-              <p>XiAV can draft a listing or supply order. You still tap OK before it is posted or sent. WhatsApp shares use a tap-to-chat link. Email needs the Resend key.</p>
+              <span className="module-status module-status-warning">{messages.approvals.notEnabled}</span>
+              <h3>{messages.approvals.moneyMessages}</h3>
+              <p>{messages.approvals.moneyHelp}</p>
             </article>
           </div>
         </section>

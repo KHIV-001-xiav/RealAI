@@ -1,4 +1,8 @@
 import type { Metadata } from "next";
+import { I18nProvider } from "@/components/i18n-provider";
+import { LocaleBootstrap } from "@/components/language-picker";
+import { getRequestLocale } from "@/lib/i18n/server";
+import { htmlLang } from "@/lib/i18n/locales";
 import "./globals.css";
 
 const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://xiav.business";
@@ -42,14 +46,20 @@ export const metadata: Metadata = {
   },
 };
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  const locale = await getRequestLocale();
   return (
-    <html lang="en">
-      <body>{children}</body>
+    <html lang={htmlLang(locale)}>
+      <body>
+        <I18nProvider locale={locale}>
+          <LocaleBootstrap />
+          {children}
+        </I18nProvider>
+      </body>
     </html>
   );
 }

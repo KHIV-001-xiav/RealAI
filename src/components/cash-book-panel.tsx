@@ -11,6 +11,7 @@ import {
   type CashBookKind,
   type CashBookTotals,
 } from "@/lib/cash-book/totals";
+import { useI18n } from "@/components/i18n-provider";
 
 type WorkspaceChoice = { id: string; name: string; default_currency: string; role: string };
 type EntryRow = {
@@ -21,6 +22,20 @@ type EntryRow = {
   description: string;
   category: string | null;
   occurred_on: string;
+};
+
+const CATEGORY_KEYS: Record<string, string> = {
+  "Shop sales": "cash.catShopSales",
+  "Market sales": "cash.catMarketSales",
+  "Customer paid later": "cash.catPaidLater",
+  "Other money in": "cash.catOtherIn",
+  "Stock to sell": "cash.catStock",
+  Transport: "cash.catTransport",
+  Rent: "cash.catRent",
+  "Airtime and data": "cash.catAirtime",
+  Wages: "cash.catWages",
+  Food: "cash.catFood",
+  "Other money out": "cash.catOtherOut",
 };
 
 export function CashBookPanel({
@@ -37,6 +52,7 @@ export function CashBookPanel({
   unavailable: boolean;
 }) {
   const router = useRouter();
+  const { t } = useI18n();
   const writable = workspaces.filter((workspace) => ["owner", "admin", "manager", "staff"].includes(workspace.role));
   const [kind, setKind] = useState<CashBookKind | null>(null);
   const [workspaceId, setWorkspaceId] = useState(writable.length === 1 ? writable[0].id : "");
@@ -55,7 +71,7 @@ export function CashBookPanel({
     event.preventDefault();
     if (!kind || saving) return;
     setSaving(true);
-    setNotice("Saving…");
+    setNotice(t("cash.saving"));
     try {
       const result = await recordCashBookEntry({
         organizationId: workspaceId,
@@ -73,7 +89,7 @@ export function CashBookPanel({
         router.refresh();
       }
     } catch {
-      setNotice("XiAV could not save that money record. Please try again.");
+      setNotice(t("cash.saveFailed"));
     } finally {
       setSaving(false);
     }
@@ -83,55 +99,53 @@ export function CashBookPanel({
     <section className="cash-book-panel" aria-labelledby="cash-book-title">
       <div className="cash-book-heading">
         <div>
-          <p className="eyebrow">TODAY'S MONEY</p>
-          <h2 id="cash-book-title">Money in, money out, what you kept</h2>
-          <p className="muted">Tap Sale or Expense. Confirmed orders already count as money in. XiAV only shows real records.</p>
+          <p className="eyebrow">{t("cash.todayEyebrow")}</p>
+          <h2 id="cash-book-title">{t("cash.heading")}</h2>
+          <p className="muted">{t("cash.tapHelp")}</p>
         </div>
       </div>
 
       <div className="cash-book-totals">
         <article>
-          <span>Today · Money in</span>
+          <span>{t("cash.todayIn")}</span>
           <strong>{formatMoney(today.moneyIn, currency)}</strong>
         </article>
         <article>
-          <span>Today · Money out</span>
+          <span>{t("cash.todayOut")}</span>
           <strong>{formatMoney(today.moneyOut, currency)}</strong>
         </article>
         <article>
-          <span>Today · What you kept</span>
+          <span>{t("cash.todayKept")}</span>
           <strong>{formatMoney(today.kept, currency)}</strong>
         </article>
         <article>
-          <span>This week · What you kept</span>
+          <span>{t("cash.weekKept")}</span>
           <strong>{formatMoney(week.kept, currency)}</strong>
-          <small>Money in {formatMoney(week.moneyIn, currency)} · Money out {formatMoney(week.moneyOut, currency)}</small>
+          <small>{t("cash.weekLine", { in: formatMoney(week.moneyIn, currency), out: formatMoney(week.moneyOut, currency) })}</small>
         </article>
       </div>
 
       {unavailable ? (
-        <p className="inline-notice" role="status">
-          Extra sales and expenses need a small database update. Confirmed orders still count as money in.
-        </p>
+        <p className="inline-notice" role="status">{t("cash.needsUpdate")}</p>
       ) : (
         <>
           <div className="cash-book-taps">
             <button className="button button-primary cash-book-tap" type="button" onClick={() => setKind("sale")}>
-              Sale · money in
+              {t("cash.saleTap")}
             </button>
             <button className="button button-secondary cash-book-tap" type="button" onClick={() => setKind("expense")}>
-              Expense · money out
+              {t("cash.expenseTap")}
             </button>
           </div>
 
           {kind && (
             <form className="module-form-card" onSubmit={save}>
-              <h3>{kind === "sale" ? "Record a sale" : "Record an expense"}</h3>
+              <h3>{kind === "sale" ? t("cash.recordSale") : t("cash.recordExpense")}</h3>
               {writable.length > 1 && (
                 <label className="field">
-                  <span>My business</span>
+                  <span>{t("cash.myBusiness")}</span>
                   <select value={workspaceId} onChange={(event) => setWorkspaceId(event.target.value)} required>
-                    <option value="">Choose your business</option>
+                    <option value="">{t("cash.chooseBusiness")}</option>
                     {writable.map((workspace) => (
                       <option key={workspace.id} value={workspace.id}>{workspace.name}</option>
                     ))}
@@ -139,23 +153,23 @@ export function CashBookPanel({
                 </label>
               )}
               <label className="field">
-                <span>Amount ({currency})</span>
-                <input inputMode="decimal" value={amount} onChange={(event) => setAmount(event.target.value)} placeholder="e.g. 15000" required />
+                <span>{t("cash.amount", { currency })}</span>
+                <input inputMode="decimal" value={amount} onChange={(event) => setAmount(event.target.value)} placeholder={t("cash.amountPlaceholder")} required />
               </label>
               <label className="field">
-                <span>What was it for?</span>
-                <input value={description} onChange={(event) => setDescription(event.target.value)} maxLength={180} placeholder={kind === "sale" ? "e.g. 2 bags of maize flour" : "e.g. boda to the market"} required />
+                <span>{t("cash.whatFor")}</span>
+                <input value={description} onChange={(event) => setDescription(event.target.value)} maxLength={180} placeholder={kind === "sale" ? t("cash.salePlaceholder") : t("cash.expensePlaceholder")} required />
               </label>
               <label className="field">
-                <span>Category (optional)</span>
+                <span>{t("cash.category")}</span>
                 <select value={category} onChange={(event) => setCategory(event.target.value)}>
-                  <option value="">No category</option>
-                  {categories.map((item) => <option key={item} value={item}>{item}</option>)}
+                  <option value="">{t("cash.noCategory")}</option>
+                  {categories.map((item) => <option key={item} value={item}>{t(CATEGORY_KEYS[item] ?? item)}</option>)}
                 </select>
               </label>
               <div className="module-form-actions">
-                <button className="button button-secondary" type="button" onClick={() => setKind(null)} disabled={saving}>Cancel</button>
-                <button className="button button-primary" type="submit" disabled={saving || !workspaceId}>{saving ? "Saving…" : "Save"}</button>
+                <button className="button button-secondary" type="button" onClick={() => setKind(null)} disabled={saving}>{t("common.cancel")}</button>
+                <button className="button button-primary" type="submit" disabled={saving || !workspaceId}>{saving ? t("cash.saving") : t("common.save")}</button>
               </div>
             </form>
           )}
@@ -165,15 +179,15 @@ export function CashBookPanel({
       {notice && <p className="inline-notice" role="status">{notice}</p>}
 
       <div className="cash-book-recent">
-        <h3>Latest money records</h3>
+        <h3>{t("cash.latest")}</h3>
         {recent.length === 0 ? (
-          <p className="muted">No extra sales or expenses yet. Tap Sale or Expense to write the first one. Confirmed orders still show in Money in.</p>
+          <p className="muted">{t("cash.empty")}</p>
         ) : (
           <ul>
             {recent.map((entry) => (
               <li key={entry.id}>
-                <strong>{entry.kind === "sale" ? "Money in" : "Money out"} · {formatMoney(Number(entry.amount), entry.currency)}</strong>
-                <span>{entry.description}{entry.category ? " · " + entry.category : ""}</span>
+                <strong>{entry.kind === "sale" ? t("home.moneyIn") : t("home.moneyOut")} · {formatMoney(Number(entry.amount), entry.currency)}</strong>
+                <span>{entry.description}{entry.category ? " · " + t(CATEGORY_KEYS[entry.category] ?? entry.category) : ""}</span>
                 <small>{entry.occurred_on}</small>
               </li>
             ))}

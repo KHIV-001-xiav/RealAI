@@ -7,10 +7,12 @@ import {
   signUpAction,
   type AuthActionState,
 } from "@/app/auth/actions";
+import { useI18n } from "@/components/i18n-provider";
 
 const initialState: AuthActionState = { error: null, message: null };
 
 export function AuthForm({ mode }: { mode: "login" | "signup" }) {
+  const { t } = useI18n();
   const action = mode === "login" ? signInAction : signUpAction;
   const [state, formAction, pending] = useActionState<AuthActionState, FormData>(
     action,
@@ -22,19 +24,19 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
     <form action={formAction} className="auth-form">
       {!isLogin && (
         <label className="field">
-          <span>Your name</span>
+          <span>{t("auth.yourName")}</span>
           <input
             name="name"
             type="text"
             autoComplete="name"
-            placeholder="How should XiAV address you?"
+            placeholder={t("auth.namePlaceholder")}
             maxLength={80}
           />
         </label>
       )}
 
       <label className="field">
-        <span>Email address</span>
+        <span>{t("auth.email")}</span>
         <input
           name="email"
           type="email"
@@ -45,12 +47,12 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
       </label>
 
       <label className="field">
-        <span>Password</span>
+        <span>{t("auth.password")}</span>
         <input
           name="password"
           type="password"
           autoComplete={isLogin ? "current-password" : "new-password"}
-          placeholder={isLogin ? "Your password" : "At least 8 characters"}
+          placeholder={isLogin ? t("auth.yourPassword") : t("auth.passwordMin")}
           minLength={8}
           required
         />
@@ -69,16 +71,16 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
 
       <button className="button button-primary button-full" disabled={pending}>
         {pending
-          ? "Please wait..."
+          ? t("common.loading")
           : isLogin
-            ? "Sign in to XiAV"
-            : "Create my account"}
+            ? t("auth.signInButton")
+            : t("auth.createButton")}
       </button>
 
       <p className="auth-switch">
-        {isLogin ? "New to XiAV?" : "Already have an account?"}{" "}
+        {isLogin ? t("auth.newToXiav") : t("auth.haveAccount")}{" "}
         <Link href={isLogin ? "/signup" : "/login"}>
-          {isLogin ? "Create an account" : "Sign in"}
+          {isLogin ? t("auth.createLink") : t("auth.signInLink")}
         </Link>
       </p>
     </form>

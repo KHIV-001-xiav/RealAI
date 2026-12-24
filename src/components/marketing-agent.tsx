@@ -2,6 +2,8 @@
 
 import { useEffect, useState, type FormEvent } from "react";
 import { XIAV_VIDEO_CONFIG, estimateXiAVVideoCostUsd } from "@/lib/marketing/video-config";
+import { useI18n } from "@/components/i18n-provider";
+import { marketingLanguageForLocale } from "@/lib/i18n/locales";
 
 type WorkspaceChoice = { id: string; name: string };
 type ProductChoice = {
@@ -57,7 +59,8 @@ export function MarketingAgent({
   const [platform, setPlatform] = useState<(typeof platforms)[number]>("Instagram");
   const [goal, setGoal] = useState<(typeof goals)[number]>("Increase product enquiries");
   const [tone, setTone] = useState<(typeof tones)[number]>("Warm and trustworthy");
-  const [language, setLanguage] = useState<(typeof languages)[number]>("English");
+  const { locale } = useI18n();
+  const [language, setLanguage] = useState<(typeof languages)[number]>(marketingLanguageForLocale(locale));
   const [audience, setAudience] = useState("");
   const [callToAction, setCallToAction] = useState("");
   const [campaignDetails, setCampaignDetails] = useState("");
@@ -218,7 +221,7 @@ export function MarketingAgent({
         method: "POST",
         credentials: "same-origin",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ message: prompt, workspaceId }),
+        body: JSON.stringify({ message: prompt, workspaceId, locale }),
       });
       const result = await response.json().catch(() => null) as
         | { ok?: boolean; message?: string; error?: string; toolsUsed?: string[] }

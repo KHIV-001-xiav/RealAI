@@ -21,6 +21,7 @@ import { ProductPhoto } from "@/components/product-photo";
 import { followUpDraft, summarizeCustomerActivity } from "@/lib/crm/customer-activity";
 import { createClient as createBrowserSupabaseClient } from "@/lib/supabase/client";
 import { formatMoney, resolveCurrency } from "@/lib/money/currency";
+import { useI18n } from "@/components/i18n-provider";
 
 type Workspace = { id: string; name: string; slug: string; default_currency: string; role: string };
 
@@ -76,6 +77,7 @@ export function BusinessModuleView({
   stockLoadFailed?: boolean;
 }) {
   const router = useRouter();
+  const { t } = useI18n();
   const [query, setQuery] = useState("");
   const [notice, setNotice] = useState("");
   const [saving, setSaving] = useState(false);
@@ -438,126 +440,126 @@ export function BusinessModuleView({
     }
   }
 
-  const title = section === "customers" ? "Customers" : section === "inventory" ? "My stock" : "Orders";
+  const title = section === "customers" ? t("nav.customers") : section === "inventory" ? t("nav.stock") : t("nav.orders");
   const description = section === "customers"
-    ? "Keep the people who buy from you in one list."
+    ? t("module.customersHelp")
     : section === "inventory"
-      ? "See what you have, what is running low, and add new items."
-      : "Write down sales, confirm them, and mark when money has arrived.";
+      ? t("module.stockHelp")
+      : t("module.ordersHelp");
 
   return (
     <section className="module-page">
       <div className="module-page-heading">
         <div>
-          <p className="eyebrow">BUSINESS OPERATIONS</p>
+          <p className="eyebrow">{t("module.operations")}</p>
           <h1>{title}</h1>
           <p className="muted">{description}</p>
         </div>
         {section === "customers" && (
-          <button className="button button-primary" type="button" onClick={() => setCustomerFormOpen((open) => !open)}>＋ Add a customer</button>
+          <button className="button button-primary" type="button" onClick={() => setCustomerFormOpen((open) => !open)}>{t("module.addCustomer")}</button>
         )}
         {section === "inventory" && (
           <div className="module-action-pair">
-            <button className="button button-secondary" type="button" onClick={() => setReceiptFormOpen((open) => !open)}>Stock arrived</button>
-            <button className="button button-primary" type="button" onClick={() => setProductFormOpen((open) => !open)}>＋ Add a product</button>
+            <button className="button button-secondary" type="button" onClick={() => setReceiptFormOpen((open) => !open)}>{t("module.stockArrived")}</button>
+            <button className="button button-primary" type="button" onClick={() => setProductFormOpen((open) => !open)}>{t("module.addProduct")}</button>
           </div>
         )}
         {section === "orders" && (
-          <button className="button button-primary" type="button" onClick={() => setOrderFormOpen((open) => !open)}>＋ New sale</button>
+          <button className="button button-primary" type="button" onClick={() => setOrderFormOpen((open) => !open)}>{t("module.newSale")}</button>
         )}
       </div>
 
       <div className="module-stats">
         {section === "customers" ? (
           <>
-            <article className="module-stat"><span>Customers</span><strong>{customers.filter((x) => x.is_active).length}</strong></article>
-            <article className="module-stat"><span>Businesses</span><strong>{workspaces.length}</strong></article>
-            <article className="module-stat"><span>Have a phone or email</span><strong>{customers.filter((x) => x.phone || x.email).length}</strong></article>
+            <article className="module-stat"><span>{t("nav.customers")}</span><strong>{customers.filter((x) => x.is_active).length}</strong></article>
+            <article className="module-stat"><span>{t("module.businesses")}</span><strong>{workspaces.length}</strong></article>
+            <article className="module-stat"><span>{t("module.haveContact")}</span><strong>{customers.filter((x) => x.phone || x.email).length}</strong></article>
           </>
         ) : section === "inventory" ? (
           <>
-            <article className="module-stat"><span>Products</span><strong>{products.length}</strong></article>
-            <article className="module-stat"><span>Running low</span><strong>{stockLoadFailed ? "—" : products.filter((x) => x.quantity <= x.reorder_level).length}</strong></article>
-            <article className="module-stat"><span>Items counted*</span><strong>{stockLoadFailed ? "—" : products.reduce((total, item) => total + item.quantity, 0).toLocaleString("en-UG")}</strong></article>
+            <article className="module-stat"><span>{t("module.products")}</span><strong>{products.length}</strong></article>
+            <article className="module-stat"><span>{t("module.runningLow")}</span><strong>{stockLoadFailed ? "—" : products.filter((x) => x.quantity <= x.reorder_level).length}</strong></article>
+            <article className="module-stat"><span>{t("module.itemsCounted")}</span><strong>{stockLoadFailed ? "—" : products.reduce((total, item) => total + item.quantity, 0).toLocaleString("en-UG")}</strong></article>
           </>
         ) : (
           <>
-            <article className="module-stat"><span>Orders</span><strong>{orders.length}</strong></article>
-            <article className="module-stat"><span>Not yet paid</span><strong>{orders.filter((x) => !["paid", "refunded"].includes(x.payment_status.toLowerCase())).length}</strong></article>
-            <article className="module-stat"><span>Paid</span><strong>{orders.filter((x) => x.payment_status.toLowerCase() === "paid").length}</strong></article>
+            <article className="module-stat"><span>{t("nav.orders")}</span><strong>{orders.length}</strong></article>
+            <article className="module-stat"><span>{t("module.notYetPaid")}</span><strong>{orders.filter((x) => !["paid", "refunded"].includes(x.payment_status.toLowerCase())).length}</strong></article>
+            <article className="module-stat"><span>{t("module.paid")}</span><strong>{orders.filter((x) => x.payment_status.toLowerCase() === "paid").length}</strong></article>
           </>
         )}
       </div>
 
       {notice && <p className="inline-notice" role="status">{notice}</p>}
       {section === "inventory" && stockLoadFailed && (
-        <p className="inline-notice" role="status">XiAV could not count all stock just now. Refresh and try again before trusting the totals.</p>
+        <p className="inline-notice" role="status">{t("module.stockCountFailed")}</p>
       )}
       {orderFormOpen && section === "orders" && (
         <form className="module-form-card" onSubmit={submitOrder}>
           <div>
-            <p className="eyebrow">NEW SALE</p>
-            <h2>Write down a sale</h2>
-            <p className="module-helper">XiAV uses today’s prices and adds the total. A draft does not change stock. Confirm the sale when it is real. Stock then goes down, or XiAV stops if there is not enough.</p>
+            <p className="eyebrow">{t("module.newSaleEyebrow")}</p>
+            <h2>{t("module.writeSale")}</h2>
+            <p className="module-helper">{t("module.saleHelp")}</p>
           </div>
           <label className="field">
-            <span>My business</span>
+            <span>{t("cash.myBusiness")}</span>
             <select
               value={orderWorkspaceId}
               onChange={(event) => { setOrderWorkspaceId(event.target.value); setOrderCustomerId(""); setOrderLines([{ productId: "", quantity: "1" }]); }}
               required
             >
-              <option value="" disabled>Choose your business</option>
+              <option value="" disabled>{t("cash.chooseBusiness")}</option>
               {workspaces.map((workspace) => <option key={workspace.id} value={workspace.id}>{workspaceLabel(workspace)}</option>)}
             </select>
           </label>
           <label className="field">
-            <span>Customer (optional)</span>
+            <span>{t("module.customerOptional")}</span>
             <select value={orderCustomerId} onChange={(event) => setOrderCustomerId(event.target.value)}>
-              <option value="">Walk-in customer</option>
+              <option value="">{t("module.walkIn")}</option>
               {orderWorkspaceCustomers.map((customer) => <option key={customer.id} value={customer.id}>{customer.name}{customer.business_name ? ` — ${customer.business_name}` : ""}</option>)}
             </select>
           </label>
           <div className="order-lines-heading">
-            <strong>Products</strong>
-            <button className="button button-secondary order-add-line" type="button" onClick={() => setOrderLines((current) => current.length < 50 ? [...current, { productId: "", quantity: "1" }] : current)} disabled={orderLines.length >= 50}>＋ Add line</button>
+            <strong>{t("module.products")}</strong>
+            <button className="button button-secondary order-add-line" type="button" onClick={() => setOrderLines((current) => current.length < 50 ? [...current, { productId: "", quantity: "1" }] : current)} disabled={orderLines.length >= 50}>{t("module.addLine")}</button>
           </div>
           {orderLines.map((line, index) => {
             const selected = orderWorkspaceProducts.find((product) => product.id === line.productId);
             return (
               <div className="order-line-editor" key={index}>
                 <label className="field">
-                  <span>Product {index + 1}</span>
+                  <span>{t("module.productN", { n: index + 1 })}</span>
                   <select value={line.productId} onChange={(event) => updateOrderLine(index, { productId: event.target.value })} required>
-                    <option value="">Choose a product</option>
+                    <option value="">{t("module.chooseProduct")}</option>
                     {orderWorkspaceProducts.map((product) => <option key={product.id} value={product.id}>{product.name} · {product.sku} · {currencyFormat(Number(product.selling_price), product.currency)} / {product.unit}</option>)}
                   </select>
                 </label>
                 <label className="field">
-                  <span>Quantity ({selected?.unit ?? "units"})</span>
+                  <span>{t("module.quantity", { unit: selected?.unit ?? t("module.units") })}</span>
                   <input type="number" min="0.001" max="1000000000" step="0.001" value={line.quantity} onChange={(event) => updateOrderLine(index, { quantity: event.target.value })} required />
                 </label>
                 <div className="order-line-total">
-                  <span>Line estimate</span>
+                  <span>{t("module.lineEstimate")}</span>
                   <strong>{selected ? currencyFormat(Number(selected.selling_price) * Number(line.quantity || 0), selected.currency) : "—"}</strong>
                 </div>
-                <button className="order-remove-line" type="button" onClick={() => setOrderLines((current) => current.filter((_, lineIndex) => lineIndex !== index))} disabled={orderLines.length <= 1} aria-label={`Remove product line ${index + 1}`}>Remove</button>
+                <button className="order-remove-line" type="button" onClick={() => setOrderLines((current) => current.filter((_, lineIndex) => lineIndex !== index))} disabled={orderLines.length <= 1} aria-label={t("module.removeLine", { n: index + 1 })}>{t("common.remove")}</button>
               </div>
             );
           })}
-          {orderWorkspaceProducts.length === 0 && <p className="module-helper">There are no products yet. Open My stock and add a product before writing a sale.</p>}
+          {orderWorkspaceProducts.length === 0 && <p className="module-helper">{t("module.noProductsSale")}</p>}
           <div className="order-total-estimate">
-            <span>Estimated total</span>
+            <span>{t("module.estimatedTotal")}</span>
             <strong>{currencyFormat(estimatedOrderTotal, resolveCurrency(workspaces.find((workspace) => workspace.id === orderWorkspaceId)?.default_currency))}</strong>
-            <small>XiAV checks the saved prices and confirms the final total.</small>
+            <small>{t("module.checksPrices")}</small>
           </div>
           <label className="field">
-            <span>Order notes (optional)</span>
+            <span>{t("module.orderNotes")}</span>
             <textarea value={orderNotes} onChange={(event) => setOrderNotes(event.target.value)} maxLength={4000} rows={3} />
           </label>
           <div className="module-form-actions">
-            <button className="button button-secondary" type="button" onClick={() => setOrderFormOpen(false)} disabled={saving}>Cancel</button>
-            <button className="button button-primary" type="submit" disabled={saving || orderWorkspaceProducts.length === 0 || orderLines.some((line) => !line.productId || !(Number(line.quantity) > 0))}>{saving ? "Saving…" : "Save sale"}</button>
+            <button className="button button-secondary" type="button" onClick={() => setOrderFormOpen(false)} disabled={saving}>{t("common.cancel")}</button>
+            <button className="button button-primary" type="submit" disabled={saving || orderWorkspaceProducts.length === 0 || orderLines.some((line) => !line.productId || !(Number(line.quantity) > 0))}>{saving ? t("common.saving") : t("module.saveSale")}</button>
           </div>
         </form>
       )}
@@ -567,13 +569,13 @@ export function BusinessModuleView({
       {editingCustomerId && section === "customers" && (
         <form className="module-form-card" onSubmit={saveCustomerEdits}>
           <div><p className="eyebrow">CUSTOMER RECORD</p><h2>Edit customer</h2></div>
-          <label className="field"><span>Customer name</span><input value={customerName} onChange={(e) => setCustomerName(e.target.value)} maxLength={160} required /></label>
-          <label className="field"><span>Business name (optional)</span><input value={businessName} onChange={(e) => setBusinessName(e.target.value)} maxLength={160} /></label>
-          <label className="field"><span>Phone (optional)</span><input value={phone} onChange={(e) => setPhone(e.target.value)} maxLength={40} inputMode="tel" /></label>
-          <label className="field"><span>Email (optional)</span><input value={email} onChange={(e) => setEmail(e.target.value)} maxLength={254} type="email" /></label>
+          <label className="field"><span>{t("module.customerName")}</span><input value={customerName} onChange={(e) => setCustomerName(e.target.value)} maxLength={160} required /></label>
+          <label className="field"><span>{t("module.businessOptional")}</span><input value={businessName} onChange={(e) => setBusinessName(e.target.value)} maxLength={160} /></label>
+          <label className="field"><span>{t("module.phoneOptional")}</span><input value={phone} onChange={(e) => setPhone(e.target.value)} maxLength={40} inputMode="tel" /></label>
+          <label className="field"><span>{t("module.emailOptional")}</span><input value={email} onChange={(e) => setEmail(e.target.value)} maxLength={254} type="email" /></label>
           <label className="field"><span>Notes (optional)</span><textarea value={customerNotes} onChange={(e) => setCustomerNotes(e.target.value)} maxLength={4000} rows={3} /></label>
           {followUpText && <label className="field"><span>Follow-up draft · not sent</span><textarea value={followUpText} readOnly rows={3} /></label>}
-          <div className="module-form-actions"><button className="button button-secondary" type="button" onClick={() => { setEditingCustomerId(""); setFollowUpText(""); }} disabled={saving}>Cancel</button><button className="button button-primary" type="submit" disabled={saving}>{saving ? "Saving…" : "Save customer"}</button></div>
+          <div className="module-form-actions"><button className="button button-secondary" type="button" onClick={() => { setEditingCustomerId(""); setFollowUpText(""); }} disabled={saving}>{t("common.cancel")}</button><button className="button button-primary" type="submit" disabled={saving}>{saving ? "Saving…" : "Save customer"}</button></div>
         </form>
       )}
 
@@ -581,27 +583,27 @@ export function BusinessModuleView({
         <form className="module-form-card" onSubmit={saveProductEdits}>
           <div><p className="eyebrow">PRODUCT CATALOGUE</p><h2>Edit product</h2></div>
           <div className="module-form-grid">
-            <label className="field"><span>Product name</span><input value={productName} onChange={(e) => setProductName(e.target.value)} maxLength={180} required /></label>
-            <label className="field"><span>Product code</span><input value={sku} onChange={(e) => setSku(e.target.value)} maxLength={80} required /></label>
+            <label className="field"><span>{t("module.productName")}</span><input value={productName} onChange={(e) => setProductName(e.target.value)} maxLength={180} required /></label>
+            <label className="field"><span>{t("module.productCode")}</span><input value={sku} onChange={(e) => setSku(e.target.value)} maxLength={80} required /></label>
             <label className="field"><span>Category (optional)</span><input value={category} onChange={(e) => setCategory(e.target.value)} maxLength={100} /></label>
             <label className="field"><span>Unit</span><input value={unit} onChange={(e) => setUnit(e.target.value)} maxLength={24} required /></label>
-            <label className="field"><span>Cost price</span><input type="number" min="0" step="any" value={costPrice} onChange={(e) => setCostPrice(e.target.value)} /></label>
-            <label className="field"><span>Selling price</span><input type="number" min="0" step="any" value={sellingPrice} onChange={(e) => setSellingPrice(e.target.value)} required /></label>
+            <label className="field"><span>{t("module.costPrice")}</span><input type="number" min="0" step="any" value={costPrice} onChange={(e) => setCostPrice(e.target.value)} /></label>
+            <label className="field"><span>{t("module.sellingPrice")}</span><input type="number" min="0" step="any" value={sellingPrice} onChange={(e) => setSellingPrice(e.target.value)} required /></label>
             <label className="field"><span>Low-stock alert level</span><input type="number" min="0" step="any" value={reorderLevel} onChange={(e) => setReorderLevel(e.target.value)} /></label>
           </div>
-          <div className="module-form-actions"><button className="button button-secondary" type="button" onClick={() => setEditingProductId("")} disabled={saving}>Cancel</button><button className="button button-primary" type="submit" disabled={saving}>{saving ? "Saving…" : "Save product"}</button></div>
+          <div className="module-form-actions"><button className="button button-secondary" type="button" onClick={() => setEditingProductId("")} disabled={saving}>{t("common.cancel")}</button><button className="button button-primary" type="submit" disabled={saving}>{saving ? "Saving…" : "Save product"}</button></div>
         </form>
       )}
 
       {customerFormOpen && section === "customers" && (
         <form className="module-form-card" onSubmit={submitCustomer}>
           <div><p className="eyebrow">CUSTOMER RECORD</p><h2>Add a customer</h2></div>
-          <label className="field"><span>My business</span><select value={workspaceId} onChange={(e) => setWorkspaceId(e.target.value)} required><option value="" disabled>Choose your business</option>{workspaces.map((w) => <option key={w.id} value={w.id}>{workspaceLabel(w)}</option>)}</select></label>
-          <label className="field"><span>Customer name</span><input value={customerName} onChange={(e) => setCustomerName(e.target.value)} maxLength={160} required /></label>
-          <label className="field"><span>Business name (optional)</span><input value={businessName} onChange={(e) => setBusinessName(e.target.value)} maxLength={160} /></label>
-          <label className="field"><span>Phone (optional)</span><input value={phone} onChange={(e) => setPhone(e.target.value)} maxLength={40} inputMode="tel" /></label>
-          <label className="field"><span>Email (optional)</span><input value={email} onChange={(e) => setEmail(e.target.value)} maxLength={254} type="email" /></label>
-          <div className="module-form-actions"><button className="button button-secondary" type="button" onClick={() => setCustomerFormOpen(false)} disabled={saving}>Cancel</button><button className="button button-primary" type="submit" disabled={saving || !workspaceId}>{saving ? "Saving…" : "Save customer"}</button></div>
+          <label className="field"><span>{t("cash.myBusiness")}</span><select value={workspaceId} onChange={(e) => setWorkspaceId(e.target.value)} required><option value="" disabled>{t("cash.chooseBusiness")}</option>{workspaces.map((w) => <option key={w.id} value={w.id}>{workspaceLabel(w)}</option>)}</select></label>
+          <label className="field"><span>{t("module.customerName")}</span><input value={customerName} onChange={(e) => setCustomerName(e.target.value)} maxLength={160} required /></label>
+          <label className="field"><span>{t("module.businessOptional")}</span><input value={businessName} onChange={(e) => setBusinessName(e.target.value)} maxLength={160} /></label>
+          <label className="field"><span>{t("module.phoneOptional")}</span><input value={phone} onChange={(e) => setPhone(e.target.value)} maxLength={40} inputMode="tel" /></label>
+          <label className="field"><span>{t("module.emailOptional")}</span><input value={email} onChange={(e) => setEmail(e.target.value)} maxLength={254} type="email" /></label>
+          <div className="module-form-actions"><button className="button button-secondary" type="button" onClick={() => setCustomerFormOpen(false)} disabled={saving}>{t("common.cancel")}</button><button className="button button-primary" type="submit" disabled={saving || !workspaceId}>{saving ? "Saving…" : "Save customer"}</button></div>
         </form>
       )}
 
@@ -619,8 +621,8 @@ export function BusinessModuleView({
             <div className="field product-photo-field">
               <span>Choose a new real photograph</span>
               <div className="product-photo-actions">
-                <button className="button button-primary" type="button" onClick={() => editCameraInputRef.current?.click()} disabled={photoSaving}>Take a photo</button>
-                <button className="button button-secondary" type="button" onClick={() => editGalleryInputRef.current?.click()} disabled={photoSaving}>Choose from gallery</button>
+                <button className="button button-primary" type="button" onClick={() => editCameraInputRef.current?.click()} disabled={photoSaving}>{t("module.takePhoto")}</button>
+                <button className="button button-secondary" type="button" onClick={() => editGalleryInputRef.current?.click()} disabled={photoSaving}>{t("module.fromGallery")}</button>
               </div>
               <input ref={editCameraInputRef} className="product-photo-hidden-input" type="file" accept="image/*" capture="environment" onChange={(event) => setReplacementPhoto(event.target.files?.[0] ?? null)} aria-label="Take a replacement product photo" />
               <input ref={editGalleryInputRef} className="product-photo-hidden-input" type="file" accept="image/jpeg,image/png,image/webp" onChange={(event) => setReplacementPhoto(event.target.files?.[0] ?? null)} aria-label="Choose a replacement product photo" />
@@ -629,7 +631,7 @@ export function BusinessModuleView({
               <small>Original image only. JPG, PNG or WebP · up to 5 MB. XiAV blocks exact duplicate photos in the same business.</small>
             </div>
             <div className="module-form-actions">
-              <button className="button button-secondary" type="button" onClick={() => { setPhotoEditProductId(""); setReplacementPhoto(null); }} disabled={photoSaving}>Cancel</button>
+              <button className="button button-secondary" type="button" onClick={() => { setPhotoEditProductId(""); setReplacementPhoto(null); }} disabled={photoSaving}>{t("common.cancel")}</button>
               <button className="button button-primary" type="submit" disabled={photoSaving || !replacementPhoto}>{photoSaving ? "Updating photo…" : "Save product photo"}</button>
             </div>
           </form>
@@ -639,21 +641,21 @@ export function BusinessModuleView({
       {productFormOpen && section === "inventory" && (
         <form className="module-form-card" onSubmit={submitProduct}>
           <div><p className="eyebrow">PRODUCT CATALOGUE</p><h2>Add a product</h2></div>
-          <label className="field"><span>My business</span><select value={workspaceId} onChange={(e) => setWorkspaceId(e.target.value)} required><option value="" disabled>Choose your business</option>{workspaces.filter((w) => ["owner","admin","manager"].includes(w.role)).map((w) => <option key={w.id} value={w.id}>{workspaceLabel(w)}</option>)}</select></label>
+          <label className="field"><span>{t("cash.myBusiness")}</span><select value={workspaceId} onChange={(e) => setWorkspaceId(e.target.value)} required><option value="" disabled>{t("cash.chooseBusiness")}</option>{workspaces.filter((w) => ["owner","admin","manager"].includes(w.role)).map((w) => <option key={w.id} value={w.id}>{workspaceLabel(w)}</option>)}</select></label>
           <div className="module-form-grid">
-            <label className="field"><span>Product name</span><input value={productName} onChange={(e) => setProductName(e.target.value)} maxLength={160} required /></label>
-            <label className="field"><span>Product code</span><input value={sku} onChange={(e) => setSku(e.target.value)} maxLength={80} required /></label>
+            <label className="field"><span>{t("module.productName")}</span><input value={productName} onChange={(e) => setProductName(e.target.value)} maxLength={160} required /></label>
+            <label className="field"><span>{t("module.productCode")}</span><input value={sku} onChange={(e) => setSku(e.target.value)} maxLength={80} required /></label>
             <label className="field"><span>Category (optional)</span><input value={category} onChange={(e) => setCategory(e.target.value)} maxLength={100} /></label>
             <label className="field"><span>Unit</span><input value={unit} onChange={(e) => setUnit(e.target.value)} maxLength={24} required placeholder="kg, bag, box, unit…" /></label>
-            <label className="field"><span>Cost price</span><input type="number" min="0" step="any" value={costPrice} onChange={(e) => setCostPrice(e.target.value)} /></label>
-            <label className="field"><span>Selling price</span><input type="number" min="0" step="any" value={sellingPrice} onChange={(e) => setSellingPrice(e.target.value)} required /></label>
+            <label className="field"><span>{t("module.costPrice")}</span><input type="number" min="0" step="any" value={costPrice} onChange={(e) => setCostPrice(e.target.value)} /></label>
+            <label className="field"><span>{t("module.sellingPrice")}</span><input type="number" min="0" step="any" value={sellingPrice} onChange={(e) => setSellingPrice(e.target.value)} required /></label>
             <label className="field"><span>Low-stock alert level</span><input type="number" min="0" step="any" value={reorderLevel} onChange={(e) => setReorderLevel(e.target.value)} /></label>
             <label className="field"><span>Opening stock you have counted</span><input type="number" min="0" step="any" value={openingStock} onChange={(e) => setOpeningStock(e.target.value)} /></label>
             <div className="field product-photo-field">
               <span>Real product photo (optional)</span>
               <div className="product-photo-actions">
-                <button className="button button-primary" type="button" onClick={() => cameraInputRef.current?.click()} disabled={saving}>Take a photo</button>
-                <button className="button button-secondary" type="button" onClick={() => galleryInputRef.current?.click()} disabled={saving}>Choose from gallery</button>
+                <button className="button button-primary" type="button" onClick={() => cameraInputRef.current?.click()} disabled={saving}>{t("module.takePhoto")}</button>
+                <button className="button button-secondary" type="button" onClick={() => galleryInputRef.current?.click()} disabled={saving}>{t("module.fromGallery")}</button>
               </div>
               <input ref={cameraInputRef} className="product-photo-hidden-input" type="file" accept="image/*" capture="environment" onChange={(e) => setProductPhoto(e.target.files?.[0] ?? null)} aria-label="Take a new product photo" />
               <input ref={galleryInputRef} className="product-photo-hidden-input" type="file" accept="image/jpeg,image/png,image/webp" onChange={(e) => setProductPhoto(e.target.files?.[0] ?? null)} aria-label="Choose an existing product photo" />
@@ -666,7 +668,7 @@ export function BusinessModuleView({
             </div>
           </div>
           <p className="module-helper">Enter only stock you have counted. XiAV saves the product and that quantity together. The owner or manager can add products.</p>
-          <div className="module-form-actions"><button className="button button-secondary" type="button" onClick={() => setProductFormOpen(false)} disabled={saving}>Cancel</button><button className="button button-primary" type="submit" disabled={saving || !workspaceId || !productWorkspaceAllowed}>{saving ? "Saving…" : "Save product"}</button></div>
+          <div className="module-form-actions"><button className="button button-secondary" type="button" onClick={() => setProductFormOpen(false)} disabled={saving}>{t("common.cancel")}</button><button className="button button-primary" type="submit" disabled={saving || !workspaceId || !productWorkspaceAllowed}>{saving ? "Saving…" : "Save product"}</button></div>
         </form>
       )}
 
@@ -676,7 +678,7 @@ export function BusinessModuleView({
           <label className="field"><span>Product</span><select value={productId} onChange={(e) => setProductId(e.target.value)} required><option value="">Choose a product</option>{products.map((p) => <option key={p.id} value={p.id}>{p.name} · {p.sku} · {p.workspace_name}</option>)}</select></label>
           <label className="field"><span>Quantity received</span><input type="number" min="0.000001" step="any" value={receiptQuantity} onChange={(e) => setReceiptQuantity(e.target.value)} required /></label>
           <label className="field"><span>Note (optional)</span><input value={receiptNote} onChange={(e) => setReceiptNote(e.target.value)} maxLength={1000} placeholder="Delivery note or supplier reference" /></label>
-          <div className="module-form-actions"><button className="button button-secondary" type="button" onClick={() => setReceiptFormOpen(false)} disabled={saving}>Cancel</button><button className="button button-primary" type="submit" disabled={saving || !productId}>{saving ? "Recording…" : "Confirm stock receipt"}</button></div>
+          <div className="module-form-actions"><button className="button button-secondary" type="button" onClick={() => setReceiptFormOpen(false)} disabled={saving}>{t("common.cancel")}</button><button className="button button-primary" type="submit" disabled={saving || !productId}>{saving ? "Recording…" : "Confirm stock receipt"}</button></div>
         </form>
       )}
 
@@ -697,7 +699,7 @@ export function BusinessModuleView({
 
       {section === "orders" && (
         orders.length === 0 ? <div className="module-empty"><h2>No sales yet</h2><p>Tap New sale, choose a product and quantity, then save. Confirm the sale when it is real.</p><button type="button" className="button button-primary" onClick={() => setOrderFormOpen(true)} disabled={products.length === 0}>Write first sale</button>{products.length === 0 && <small className="module-helper">Add at least one product in My stock before writing a sale.</small>}</div> :
-        <div className="module-table-wrap"><table className="module-table"><thead><tr><th>Sale</th><th>Business</th><th>Customer</th><th>Items</th><th>Date</th><th>Order status</th><th>Payment</th><th>Total</th><th>Actions</th></tr></thead><tbody>{filteredOrders.map((row) => <tr key={row.id}><td><strong>{row.order_number}</strong></td><td>{(() => { const workspace = workspaces.find((w) => w.id === row.organization_id); return workspace ? workspaceLabel(workspace) : "Workspace"; })()}</td><td>{row.customer_name || "Walk-in"}</td><td><details className="order-item-details"><summary>{row.lines.length} line(s)</summary><div className="order-item-popover">{row.lines.map((line,index) => <div key={`${row.id}-${index}`}><span>{line.product_name_snapshot} × {line.quantity}</span><strong>{currencyFormat(line.quantity * line.unit_price,row.currency)}</strong></div>)}</div></details></td><td>{new Date(row.created_at).toLocaleDateString("en-UG")}</td><td><span className="module-status">{row.status}</span></td><td><span className={row.payment_status.toLowerCase() === "paid" ? "module-status module-status-active" : "module-status module-status-warning"}>{row.payment_status}</span></td><td><strong>{currencyFormat(Number(row.total_amount),row.currency)}</strong></td><td className="module-row-actions">{(row.status === "draft" || row.status === "processing") && <button type="button" className="product-photo-row-action" disabled={saving} onClick={() => runOrderAction(row.id, "confirm")}>Confirm sale</button>}{row.status === "confirmed" && <button type="button" className="product-photo-row-action" disabled={saving} onClick={() => runOrderAction(row.id, "fulfill")}>Deliver</button>}{row.status !== "cancelled" && row.payment_status !== "paid" && <button type="button" className="product-photo-row-action" disabled={saving} onClick={() => runOrderAction(row.id, "paid")}>Record paid</button>}{row.status !== "cancelled" && <button type="button" className="product-photo-row-action" disabled={saving} onClick={() => runOrderAction(row.id, "cancel")}>Cancel</button>}</td></tr>)}</tbody></table></div>
+        <div className="module-table-wrap"><table className="module-table"><thead><tr><th>Sale</th><th>Business</th><th>Customer</th><th>Items</th><th>Date</th><th>Order status</th><th>Payment</th><th>Total</th><th>Actions</th></tr></thead><tbody>{filteredOrders.map((row) => <tr key={row.id}><td><strong>{row.order_number}</strong></td><td>{(() => { const workspace = workspaces.find((w) => w.id === row.organization_id); return workspace ? workspaceLabel(workspace) : "Workspace"; })()}</td><td>{row.customer_name || "Walk-in"}</td><td><details className="order-item-details"><summary>{row.lines.length} line(s)</summary><div className="order-item-popover">{row.lines.map((line,index) => <div key={`${row.id}-${index}`}><span>{line.product_name_snapshot} × {line.quantity}</span><strong>{currencyFormat(line.quantity * line.unit_price,row.currency)}</strong></div>)}</div></details></td><td>{new Date(row.created_at).toLocaleDateString("en-UG")}</td><td><span className="module-status">{row.status}</span></td><td><span className={row.payment_status.toLowerCase() === "paid" ? "module-status module-status-active" : "module-status module-status-warning"}>{row.payment_status}</span></td><td><strong>{currencyFormat(Number(row.total_amount),row.currency)}</strong></td><td className="module-row-actions">{(row.status === "draft" || row.status === "processing") && <button type="button" className="product-photo-row-action" disabled={saving} onClick={() => runOrderAction(row.id, "confirm")}>Confirm sale</button>}{row.status === "confirmed" && <button type="button" className="product-photo-row-action" disabled={saving} onClick={() => runOrderAction(row.id, "fulfill")}>Deliver</button>}{row.status !== "cancelled" && row.payment_status !== "paid" && <button type="button" className="product-photo-row-action" disabled={saving} onClick={() => runOrderAction(row.id, "paid")}>Record paid</button>}{row.status !== "cancelled" && <button type="button" className="product-photo-row-action" disabled={saving} onClick={() => runOrderAction(row.id, "cancel")}>{t("common.cancel")}</button>}</td></tr>)}</tbody></table></div>
       )}
     </section>
   );

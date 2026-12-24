@@ -1,4 +1,5 @@
-import { SPEECH_LANGUAGE, SPEECH_RATE } from "./to-spoken-text";
+import { SPEECH_RATE } from "./to-spoken-text";
+import type { Locale } from "../i18n/locales";
 
 export type SpeechVoiceLike = {
   name: string;
@@ -7,7 +8,12 @@ export type SpeechVoiceLike = {
   localService?: boolean;
 };
 
-const PREFERRED_LANGS = ["en-ug", "en-ke", "en-tz", "en-za", "en-gb", "en-us", "en"];
+const PREFERRED_LANGS: Record<Locale, string[]> = {
+  en: ["en-ug", "en-ke", "en-tz", "en-za", "en-gb", "en-us", "en"],
+  sw: ["sw-ke", "sw-tz", "sw-ug", "sw"],
+  lg: ["lg-ug", "lg"],
+};
+
 const NATURAL_HINTS = [
   "natural",
   "neural",
@@ -22,10 +28,15 @@ const NATURAL_HINTS = [
   "ravi",
 ];
 
-function langScore(lang: string): number {
+function preferredLangs(locale: Locale = "en"): string[] {
+  return PREFERRED_LANGS[locale] ?? PREFERRED_LANGS.en;
+}
+
+function langScore(lang: string, locale: Locale): number {
   const value = lang.toLowerCase().replace("_", "-");
-  const index = PREFERRED_LANGS.findIndex((item) => value === item || value.startsWith(item + "-") || value.startsWith(item));
-  return index === -1 ? 0 : PREFERRED_LANGS.length - index;
+  const preferred = preferredLangs(locale);
+  const index = preferred.findIndex((item) => value === item || value.startsWith(item + "-") || value.startsWith(item));
+  return index === -1 ? 0 : preferred.length - index;
 }
 
 function nameScore(name: string): number {
@@ -33,16 +44,36 @@ function nameScore(name: string): number {
   return NATURAL_HINTS.reduce((score, hint) => score + (value.includes(hint) ? 2 : 0), 0);
 }
 
-export function pickNaturalVoice<T extends SpeechVoiceLike>(voices: T[]): T | null {
-  if (!voices.length) return null;
-  const ranked = [...voices].sort((left, right) => {
-    const rightScore = langScore(right.lang) * 10 + nameScore(right.name) + (right.localService ? 1 : 0);
-    const leftScore = langScore(left.lang) * 10 + nameScore(left.name) + (left.localService ? 1 : 0);
-    return rightScore - leftScore;
-  });
-  return ranked[0] ?? null;
+export function speechLocaleTag(locale: Locale): string {
+  if (locale === "sw") return "sw-KE";
+  if (locale === "lg") return "lg-UG";
+  return "en-UG";
 }
 
-export function speechPlaybackOptions() {
-  return { language: SPEECH_LANGUAGE, rate: SPEECH_RATE };
+export function pickNaturalVoice<T extends SpeechVoiceLike>(voices: T[], locale: Locale = "en"): T | null {
+  if (!voices.length) return null;
+  const ranked = [...voices].sort((left, right) => {
+    const rightScore = langScore(right.lang, locale) * 10 + nameScore(right.name) + (right.localService ? 1 : 0);
+    const leftScore = langScore(left.lang, locale) * 10 + nameScore(left.name) + (left.localService ? 1 : 0);
+    return rightScore - leftScore;
+  });
+  const best = ranked[0] ?? null;
+  if (!best) return null;
+  if (locale !== "en" && langScore(best.lang, locale) === 0) {
+    return locale === "lg" ? pickNaturalVoice(voices, "en") : best;
+  }
+  return best;
+}
+
+export function hasLocaleVoice(voices: SpeechVoiceLike[], locale: Locale): boolean {
+  if (locale === "en") return voices.length > 0;
+  return voices.some((voice) => langScore(voice.lang, locale) > 0);
+}
+
+export function speechPlaybackOptions(locale: Locale = "en") {
+  return { language: speechLocaleTag(locale), rate: SPEECH_RATE };
+}
+
+export function speechRecognitionLang(locale: Locale): string {
+  return speechLocaleTag(locale);
 }

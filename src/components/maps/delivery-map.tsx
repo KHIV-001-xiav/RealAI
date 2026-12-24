@@ -4,6 +4,7 @@ import dynamic from "next/dynamic";
 import { useState } from "react";
 import type { LatLng } from "@/lib/maps/geo";
 import type { MapPin } from "@/components/maps/delivery-map-inner";
+import { useI18n } from "@/components/i18n-provider";
 
 const DeliveryMapInner = dynamic(() => import("@/components/maps/delivery-map-inner"), {
   ssr: false,
@@ -19,18 +20,19 @@ export function DeliveryMap({
   onPick?: (point: LatLng) => void;
   startOpen?: boolean;
 }) {
+  const { t } = useI18n();
   const [open, setOpen] = useState(startOpen);
   if (!open) {
     return (
       <button className="button button-secondary" type="button" onClick={() => setOpen(true)}>
-        Show map
+        {t("maps.show")}
       </button>
     );
   }
   return (
     <div className="delivery-map-wrap">
       <DeliveryMapInner pins={pins} onPick={onPick} />
-      {onPick && <p className="muted">Tap the map to drop a pin.</p>}
+      {onPick && <p className="muted">{t("maps.tapPin")}</p>}
     </div>
   );
 }

@@ -7,6 +7,7 @@ import { siteOrigin, whatsappClickToChat } from "@/lib/whatsapp";
 import { LocationPicker, type PickedLocation } from "@/components/maps/location-picker";
 import { DeliveryMap, DirectionsButton } from "@/components/maps/delivery-map";
 import { asLatLng, googleMapsDirectionsUrl } from "@/lib/maps/geo";
+import { useI18n } from "@/components/i18n-provider";
 
 export type OrderLoopInfo = {
   id: string;
@@ -29,6 +30,7 @@ export type OrderLoopInfo = {
 };
 
 export function OrderLoopPanel({ order }: { order: OrderLoopInfo }) {
+  const { t, messages } = useI18n();
   const [dropoff, setDropoff] = useState<PickedLocation>({ landmark: "", latitude: null, longitude: null });
   const [notice, setNotice] = useState("");
   const [whatsappUrl, setWhatsappUrl] = useState<string | null>(null);
@@ -37,12 +39,19 @@ export function OrderLoopPanel({ order }: { order: OrderLoopInfo }) {
     receiptSent: Boolean(order.receipt_sent_at || order.receipt_token),
     deliveryStatus: order.delivery_status,
     buyerConfirmed: Boolean(order.buyer_confirmed_at || order.auto_completed_at),
+    labels: {
+      ordered: messages.ordersLoop.ordered,
+      receipt: messages.ordersLoop.receiptSent,
+      rider: messages.ordersLoop.riderOnWay,
+      delivered: messages.ordersLoop.delivered,
+      buyer: messages.ordersLoop.buyerConfirmed,
+    },
   });
   const origin = typeof window === "undefined" ? siteOrigin() : window.location.origin;
   const receiptUrl = order.receipt_token ? origin + "/receipt/" + order.receipt_token : "";
   const trackUrl = order.track_token ? origin + "/track/" + order.track_token : "";
   const receiptWhatsApp = receiptUrl
-    ? whatsappClickToChat(order.customer_phone, "Here is your receipt: " + receiptUrl + (trackUrl ? " Track your order: " + trackUrl : ""))
+    ? whatsappClickToChat(order.customer_phone, t("ordersLoop.receiptMessage", { receipt: receiptUrl }) + (trackUrl ? t("ordersLoop.trackMessage", { track: trackUrl }) : ""))
     : null;
   const pickup = asLatLng(order.pickup_latitude, order.pickup_longitude);
   const dropPoint = asLatLng(dropoff.latitude ?? order.dropoff_latitude, dropoff.longitude ?? order.dropoff_longitude);
@@ -76,40 +85,40 @@ export function OrderLoopPanel({ order }: { order: OrderLoopInfo }) {
       </ol>
       {receiptUrl && (
         <p>
-          <a href={receiptUrl} target="_blank" rel="noreferrer">Open receipt</a>
-          {trackUrl && <> · <a href={trackUrl} target="_blank" rel="noreferrer">Buyer tracking link</a></>}
+          <a href={receiptUrl} target="_blank" rel="noreferrer">{t("ordersLoop.openReceipt")}</a>
+          {trackUrl && <> · <a href={trackUrl} target="_blank" rel="noreferrer">{t("ordersLoop.trackLink")}</a></>}
         </p>
       )}
       <div className="loop-actions">
         {receiptWhatsApp && (
-          <a className="button button-secondary" href={receiptWhatsApp} target="_blank" rel="noreferrer">Send receipt on WhatsApp</a>
+          <a className="button button-secondary" href={receiptWhatsApp} target="_blank" rel="noreferrer">{t("ordersLoop.sendWhatsApp")}</a>
         )}
         {order.customer_email && (
-          <button className="button button-secondary" type="button" onClick={() => void emailReceipt()}>Email receipt</button>
+          <button className="button button-secondary" type="button" onClick={() => void emailReceipt()}>{t("ordersLoop.emailReceipt")}</button>
         )}
       </div>
       {(pickup || dropPoint || rider) && (
         <DeliveryMap
           pins={[
-            pickup ? { id: "pickup", label: "Pickup", point: pickup, color: "#4b8cff" } : null,
-            dropPoint ? { id: "dropoff", label: "Drop-off", point: dropPoint, color: "#4be0df" } : null,
-            rider ? { id: "rider", label: "Rider base", point: rider, color: "#f3c36b" } : null,
+            pickup ? { id: "pickup", label: t("ordersLoop.pickup"), point: pickup, color: "#4b8cff" } : null,
+            dropPoint ? { id: "dropoff", label: t("ordersLoop.dropoff"), point: dropPoint, color: "#4be0df" } : null,
+            rider ? { id: "rider", label: t("ordersLoop.riderBase"), point: rider, color: "#f3c36b" } : null,
           ].filter((pin): pin is NonNullable<typeof pin> => pin !== null)}
         />
       )}
       {pickup && dropPoint && (
-        <DirectionsButton href={googleMapsDirectionsUrl(pickup, dropPoint)} label="Get directions" />
+        <DirectionsButton href={googleMapsDirectionsUrl(pickup, dropPoint)} label={t("ordersLoop.directions")} />
       )}
       {order.status !== "fulfilled" && (
         <div className="loop-form">
-          <LocationPicker label="Drop-off landmark" value={dropoff} onChange={setDropoff} />
+          <LocationPicker label={t("ordersLoop.dropLandmark")} value={dropoff} onChange={setDropoff} />
           <button className="button button-primary" type="button" onClick={() => void sendRider()} disabled={!dropoff.landmark.trim() && dropoff.latitude == null}>
-            Suggest rider and prepare job
+            {t("ordersLoop.suggestRider")}
           </button>
         </div>
       )}
       {whatsappUrl && (
-        <a className="button button-secondary" href={whatsappUrl} target="_blank" rel="noreferrer">Tell rider on WhatsApp</a>
+        <a className="button button-secondary" href={whatsappUrl} target="_blank" rel="noreferrer">{t("ordersLoop.tellRider")}</a>
       )}
       {notice && <p className="inline-notice" role="status">{notice}</p>}
     </div>

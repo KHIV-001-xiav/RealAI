@@ -4,6 +4,7 @@ import { useState, type FormEvent } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { preparePhotoListing } from "@/app/dashboard/loop-actions";
 import { whatsappClickToChat } from "@/lib/whatsapp";
+import { useI18n } from "@/components/i18n-provider";
 
 type Workspace = { id: string; name: string };
 
@@ -14,6 +15,7 @@ async function sha256Hex(file: File): Promise<string> {
 }
 
 export function PhotoListingForm({ workspaces }: { workspaces: Workspace[] }) {
+  const { t } = useI18n();
   const [workspaceId, setWorkspaceId] = useState(workspaces[0]?.id ?? "");
   const [instruction, setInstruction] = useState("");
   const [busy, setBusy] = useState(false);
@@ -28,15 +30,15 @@ export function PhotoListingForm({ workspaces }: { workspaces: Workspace[] }) {
     const fileInput = form.elements.namedItem("photo") as HTMLInputElement | null;
     const file = fileInput?.files?.[0];
     if (!workspaceId) {
-      setNotice("Choose your business first.");
+      setNotice(t("sell.chooseBusiness"));
       return;
     }
     if (!file) {
-      setNotice("Take or choose a photo of the product.");
+      setNotice(t("sell.needPhoto"));
       return;
     }
     setBusy(true);
-    setNotice("Preparing the listing…");
+    setNotice(t("sell.preparing"));
     try {
       const supabase = createClient();
       const extension = file.type === "image/png" ? "png" : file.type === "image/webp" ? "webp" : "jpg";
@@ -47,7 +49,7 @@ export function PhotoListingForm({ workspaces }: { workspaces: Workspace[] }) {
         upsert: false,
       });
       if (uploadError) {
-        setNotice("XiAV could not upload that photo. Try a smaller picture.");
+        setNotice(t("sell.uploadFailed"));
         return;
       }
       const result = await preparePhotoListing({
@@ -60,7 +62,7 @@ export function PhotoListingForm({ workspaces }: { workspaces: Workspace[] }) {
       setCaption(result.adCaption ?? "");
       setShareUrl(result.shareUrl ?? "");
     } catch {
-      setNotice("XiAV could not prepare that listing.");
+      setNotice(t("sell.prepareFailed"));
     } finally {
       setBusy(false);
     }
@@ -72,13 +74,13 @@ export function PhotoListingForm({ workspaces }: { workspaces: Workspace[] }) {
 
   return (
     <section className="loop-card" id="sell">
-      <p className="eyebrow">PHOTO TO SHOP</p>
-      <h2>Post a product from a photo</h2>
-      <p className="muted">Take a picture, say the price, then tap OK, post it in Waiting for your OK.</p>
+      <p className="eyebrow">{t("sell.eyebrow")}</p>
+      <h2>{t("sell.title")}</h2>
+      <p className="muted">{t("sell.help")}</p>
       <form className="loop-form" onSubmit={onSubmit}>
         {workspaces.length > 1 && (
           <label className="field">
-            <span>Business</span>
+            <span>{t("sell.business")}</span>
             <select value={workspaceId} onChange={(event) => setWorkspaceId(event.target.value)}>
               {workspaces.map((workspace) => (
                 <option key={workspace.id} value={workspace.id}>{workspace.name}</option>
@@ -87,30 +89,30 @@ export function PhotoListingForm({ workspaces }: { workspaces: Workspace[] }) {
           </label>
         )}
         <label className="field">
-          <span>Product photo</span>
+          <span>{t("sell.photo")}</span>
           <input name="photo" type="file" accept="image/jpeg,image/png,image/webp" capture="environment" required />
         </label>
         <label className="field">
-          <span>What should XiAV do?</span>
+          <span>{t("sell.what")}</span>
           <input
             value={instruction}
             onChange={(event) => setInstruction(event.target.value)}
-            placeholder="post these shoes at 45,000"
+            placeholder={t("sell.placeholder")}
             required
           />
         </label>
         <button className="button button-primary" type="submit" disabled={busy}>
-          {busy ? "Working…" : "Prepare listing"}
+          {busy ? t("common.working") : t("sell.prepare")}
         </button>
       </form>
       {notice && <p className="inline-notice" role="status">{notice}</p>}
       {caption && (
         <div className="loop-share">
           <p>{caption}</p>
-          {shareUrl && <p className="muted">Shop link: {shareUrl}</p>}
+          {shareUrl && <p className="muted">{t("sell.shopLink", { url: shareUrl })}</p>}
           {whatsappShare && (
             <a className="button button-secondary" href={whatsappShare} target="_blank" rel="noreferrer">
-              Share advert on WhatsApp
+              {t("sell.share")}
             </a>
           )}
         </div>

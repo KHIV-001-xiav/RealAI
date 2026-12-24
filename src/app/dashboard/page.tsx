@@ -7,6 +7,7 @@ import { DashboardShell } from "@/components/dashboard-shell";
 import { FirstRunSetup } from "@/components/first-run-setup";
 import { HomeScreen } from "@/components/home-screen";
 import { loadHomeDashboardData } from "@/lib/dashboard/home-data";
+import { getRequestMessages } from "@/lib/i18n/server";
 
 type DashboardProps = {
   searchParams: Promise<{ issue?: string; created?: string }>;
@@ -21,17 +22,16 @@ export default async function DashboardHomePage({ searchParams }: DashboardProps
   const params = await searchParams;
 
   if (!isSupabaseConfigured()) {
+    const { messages } = await getRequestMessages();
     return (
       <main className="setup-page">
         <div className="setup-card">
           <Image src="/xiav-app-icon.webp" alt="" width={42} height={42} unoptimized />
-          <p className="eyebrow">XIAV SETUP</p>
-          <h1>XiAV is not connected yet</h1>
-          <p>
-            The person who set up this app still needs to add the business database keys. Please try again later.
-          </p>
+          <p className="eyebrow">{messages.home.setupEyebrow}</p>
+          <h1>{messages.home.notConnected}</h1>
+          <p>{messages.home.notConnectedHelp}</p>
           <Link className="button button-primary" href="/">
-            Back to home
+            {messages.home.backToHome}
           </Link>
         </div>
       </main>
@@ -90,6 +90,7 @@ export default async function DashboardHomePage({ searchParams }: DashboardProps
     (email.includes("@") ? email.split("@")[0] : email);
 
   const data = await loadHomeDashboardData();
+  const { messages } = await getRequestMessages();
 
   return (
     <DashboardShell
@@ -100,12 +101,12 @@ export default async function DashboardHomePage({ searchParams }: DashboardProps
     >
       {params.created === "1" && (
         <div className="inline-notice success-notice" role="status">
-          Your business is saved. Next, add what you sell.
+          {messages.home.businessSaved}
         </div>
       )}
       {params.issue === "workspace" && (
         <div className="inline-notice error-notice" role="alert">
-          We could not save that business. Try another name.
+          {messages.home.businessSaveFailed}
         </div>
       )}
 
@@ -119,7 +120,7 @@ export default async function DashboardHomePage({ searchParams }: DashboardProps
 
       {membershipResult.error && (
         <p className="muted small-note">
-          XiAV could not load your business. Refresh the page and try again.
+          {messages.home.loadBusinessFailed}
         </p>
       )}
     </DashboardShell>

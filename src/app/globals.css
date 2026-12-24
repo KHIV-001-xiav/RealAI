@@ -3522,3 +3522,60 @@ body {
   }
 }
 
+.language-globe {
+  position: relative;
+}
+.language-globe-button svg {
+  width: 20px;
+  height: 20px;
+}
+.language-menu {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 8px);
+  z-index: 20;
+  min-width: 148px;
+  padding: 8px;
+  border-radius: 14px;
+  border: 1px solid var(--line);
+  background: rgba(8, 18, 42, 0.96);
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.35);
+  display: grid;
+  gap: 4px;
+}
+.language-menu-item {
+  min-height: 40px;
+  border: 0;
+  border-radius: 10px;
+  padding: 0 12px;
+  text-align: left;
+  color: var(--text);
+  background: transparent;
+  cursor: pointer;
+}
+.language-menu-item.is-active,
+.language-menu-item:hover {
+  background: rgba(30, 107, 255, 0.28);
+}
+.language-settings {
+  display: grid;
+  gap: 12px;
+  padding: 18px;
+  margin: 0 0 18px;
+}
+.language-settings-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.auth-language,
+.public-language,
+.landing-language {
+  display: flex;
+  justify-content: flex-end;
+  padding: 12px 16px 0;
+}
+.public-loop-page .public-language {
+  padding: 0 0 12px;
+}
+

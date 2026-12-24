@@ -7,6 +7,8 @@ import { AfricaOutline } from "@/components/africa-outline";
 import { AppGlyph } from "@/components/app-icons";
 import { firstNameFrom, greetingForHour } from "@/lib/copy/plain";
 import type { HomeDashboardData } from "@/lib/dashboard/home-data";
+import { getRequestMessages } from "@/lib/i18n/server";
+import { translate } from "@/lib/i18n/translate";
 
 function kampalaHour(now = new Date()): number {
   const hour = new Intl.DateTimeFormat("en-GB", {
@@ -39,16 +41,18 @@ const HELPER_ICONS: Record<string, string> = {
   supplies: "truck",
 };
 
-export function HomeScreen({
+export async function HomeScreen({
   displayName,
   data,
 }: {
   displayName: string;
   data: HomeDashboardData;
 }) {
-  const greeting = greetingForHour(kampalaHour());
-  const firstName = firstNameFrom(displayName);
+  const { messages } = await getRequestMessages();
+  const greeting = greetingForHour(kampalaHour(), messages.greeting);
+  const firstName = firstNameFrom(displayName, messages.common.there);
   const emptyWallet = !data.hasSalesToday && data.moneyIn === 0 && data.moneyOut === 0;
+  const t = (path: string, vars?: Record<string, string | number>) => translate(messages as never, path, vars);
 
   return (
     <div className="home-screen">
@@ -73,27 +77,27 @@ export function HomeScreen({
         <div className="home-hero-row">
           <section className="wallet-card glass-card" aria-labelledby="wallet-title">
             <div className="wallet-card-top">
-              <h2 id="wallet-title">Today</h2>
-              <Link href="/dashboard/today">See details</Link>
+              <h2 id="wallet-title">{messages.home.today}</h2>
+              <Link href="/dashboard/today">{messages.home.seeDetails}</Link>
             </div>
             {data.cashUnavailable ? (
-              <p className="muted">XiAV could not load today’s money. Refresh and try again.</p>
+              <p className="muted">{messages.home.cashLoadFailed}</p>
             ) : emptyWallet ? (
-              <p className="wallet-empty">No sales yet today</p>
+              <p className="wallet-empty">{messages.home.noSalesYet}</p>
             ) : (
               <div className="wallet-grid">
                 <article>
-                  <span>Money in</span>
+                  <span>{messages.home.moneyIn}</span>
                   <strong>{walletFigure(data.moneyIn)}</strong>
                   <small>{data.currency}</small>
                 </article>
                 <article>
-                  <span>Money out</span>
+                  <span>{messages.home.moneyOut}</span>
                   <strong>{walletFigure(data.moneyOut)}</strong>
                   <small>{data.currency}</small>
                 </article>
                 <article>
-                  <span>You kept</span>
+                  <span>{messages.home.youKept}</span>
                   <strong>{walletFigure(data.kept)}</strong>
                   <small>{data.currency}</small>
                 </article>
@@ -105,15 +109,15 @@ export function HomeScreen({
         </div>
 
         {data.stories.length > 0 ? (
-          <section className="story-row" aria-label="What's new">
-            <p className="story-row-label">What's new</p>
+          <section className="story-row" aria-label={messages.home.whatsNew}>
+            <p className="story-row-label">{messages.home.whatsNew}</p>
             {data.stories.map((story) => (
               <Link key={story.id} href={story.href} className="story-bubble">
                 <span className="story-avatar">
-                  {story.imagePath ? <StoryPhoto path={story.imagePath} name={story.label} /> : null}
+                  {story.imagePath ? <StoryPhoto path={story.imagePath} name={t(story.labelKey)} /> : null}
                   <AppGlyph id={story.icon} />
                 </span>
-                <span>{story.label}</span>
+                <span>{t(story.labelKey)}</span>
               </Link>
             ))}
           </section>
@@ -126,22 +130,22 @@ export function HomeScreen({
         <div className="home-split">
           <section className="needs-you-card glass-card" aria-labelledby="needs-you-title">
             <div className="needs-you-top">
-              <h2 id="needs-you-title">Needs you</h2>
+              <h2 id="needs-you-title">{messages.home.needsYou}</h2>
               {data.needsYou.length > 0 ? <span className="needs-you-count">{data.needsYou.length}</span> : null}
-              <Link href="/dashboard/approvals">View all</Link>
+              <Link href="/dashboard/approvals">{messages.home.viewAll}</Link>
             </div>
             {data.needsYou.length === 0 ? (
-              <p className="muted">Nothing needs you right now.</p>
+              <p className="muted">{messages.home.nothingNeedsYou}</p>
             ) : (
               <ul>
                 {data.needsYou.map((item) => (
                   <li key={item.id}>
                     <div>
-                      <strong>{item.title}</strong>
-                      <span>{item.detail}</span>
+                      <strong>{item.titleKey ? t(item.titleKey, item.titleVars) : item.title}</strong>
+                      <span>{item.detailKey ? t(item.detailKey) : item.detail}</span>
                     </div>
                     <Link className="button button-primary needs-you-action" href={item.href}>
-                      {item.action}
+                      {item.action === "Approve" ? messages.home.approve : item.action === "Reorder" ? messages.home.reorder : item.action === "Track" ? messages.home.track : messages.common.open}
                     </Link>
                   </li>
                 ))}
@@ -150,13 +154,13 @@ export function HomeScreen({
           </section>
 
           <section className="delivery-map-card glass-card" aria-labelledby="delivery-map-title">
-            <h2 id="delivery-map-title">Deliveries</h2>
+            <h2 id="delivery-map-title">{messages.home.deliveries}</h2>
             {data.deliveryPins.length > 0 ? (
               <DeliveryMap pins={data.deliveryPins} startOpen />
             ) : (
               <div className="map-placeholder">
                 <AfricaOutline className="map-placeholder-africa" />
-                <p>No deliveries out right now</p>
+                <p>{messages.home.noDeliveries}</p>
               </div>
             )}
           </section>
@@ -164,7 +168,7 @@ export function HomeScreen({
       </div>
 
       <aside className="home-helpers glass-card" aria-labelledby="helpers-title">
-        <h2 id="helpers-title">Your AI helpers</h2>
+        <h2 id="helpers-title">{messages.home.helpers}</h2>
         <ul>
           {data.helpers.map((helper) => (
             <li key={helper.id}>
@@ -175,8 +179,8 @@ export function HomeScreen({
                 <AppGlyph id={HELPER_ICONS[helper.id] ?? "home"} />
               </span>
               <div>
-                <strong>{helper.name}</strong>
-                <span>{helper.line}</span>
+                <strong>{t(helper.nameKey)}</strong>
+                <span>{t(helper.lineKey, helper.lineVars)}</span>
               </div>
               <span className={"helper-dot helper-dot-" + helper.tone} aria-hidden="true" />
             </li>

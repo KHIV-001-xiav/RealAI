@@ -12,6 +12,7 @@ import { siteOrigin, whatsappClickToChat } from "@/lib/whatsapp";
 import { newPublicToken } from "@/lib/tokens/public-access";
 import { asLatLng } from "@/lib/maps/geo";
 import { resolveCurrency } from "@/lib/money/currency";
+import { getRequestLocale } from "@/lib/i18n/server";
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
@@ -359,7 +360,8 @@ export async function preparePhotoListing(input: {
   const auth = await requireUser();
   if (!auth.ok) return auth;
   if (!UUID_PATTERN.test(input.organizationId)) return { ok: false, message: "Choose your business first." };
-  const draft = parseListingInstruction(input.instruction);
+  const locale = await getRequestLocale();
+  const draft = parseListingInstruction(input.instruction, locale);
   if (!draft) {
     return { ok: false, message: "Say the product name and price, for example: post these shoes at 45,000." };
   }
@@ -382,6 +384,7 @@ export async function preparePhotoListing(input: {
     price: draft.sellingPrice,
     currency: resolveCurrency(access.workspace?.default_currency),
     shopUrl,
+    locale,
   });
 
   const approval = await createApprovalRequest({
@@ -453,6 +456,7 @@ export async function executePublishListing(input: {
     if (caption) {
       const { data: claims } = await auth.supabase.auth.getClaims();
       const userId = claims?.claims?.sub;
+      const locale = await getRequestLocale();
       if (typeof userId === "string") {
         await auth.supabase.from("marketing_campaigns").insert({
           organization_id: input.organizationId,
@@ -462,7 +466,7 @@ export async function executePublishListing(input: {
           platform: "WhatsApp Status",
           goal: "Announce a new product",
           tone: "Friendly and conversational",
-          language: "English",
+          language: locale === "lg" ? "Luganda" : locale === "sw" ? "Swahili" : "English",
           draft_content: caption,
           created_by: userId,
           updated_by: userId,

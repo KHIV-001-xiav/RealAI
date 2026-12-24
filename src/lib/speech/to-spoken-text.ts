@@ -109,3 +109,9 @@ export function toSpokenText(input: string): string {
 
 export const SPEECH_RATE = 0.92;
 export const SPEECH_LANGUAGE = "en-UG";
+
+export function spokenCurrencyWords(locale: "en" | "lg" | "sw" = "en"): { one: string; many: string } {
+  if (locale === "lg") return { one: "ssente", many: "ssente" };
+  if (locale === "sw") return { one: "shilingi", many: "shilingi" };
+  return { one: "shilling", many: "shillings" };
+}

@@ -13,6 +13,7 @@ import { loadStockQuantities } from "@/lib/inventory/stock-quantities";
 import { summarizeDashboard } from "@/lib/dashboard/metrics";
 import { summarizeCustomerActivity } from "@/lib/crm/customer-activity";
 import { buildDailySpokenSummary } from "@/lib/cash-book/daily-summary";
+import { getRequestMessages } from "@/lib/i18n/server";
 import { resolveCurrency } from "@/lib/money/currency";
 import { runShopHousekeeping } from "@/lib/loop/after-confirm";
 import {
@@ -43,17 +44,16 @@ export default async function TodayPage({ searchParams }: DashboardProps) {
   const params = await searchParams;
 
   if (!isSupabaseConfigured()) {
+    const { messages } = await getRequestMessages();
     return (
       <main className="setup-page">
         <div className="setup-card">
           <Image src="/xiav-app-icon.webp" alt="" width={42} height={42} unoptimized />
-          <p className="eyebrow">XIAV SETUP</p>
-          <h1>XiAV is not connected yet</h1>
-          <p>
-            The person who set up this app still needs to add the business database keys. Please try again later.
-          </p>
+          <p className="eyebrow">{messages.home.setupEyebrow}</p>
+          <h1>{messages.home.notConnected}</h1>
+          <p>{messages.home.notConnectedHelp}</p>
           <Link className="button button-primary" href="/">
-            Back to home
+            {messages.home.backToHome}
           </Link>
         </div>
       </main>
@@ -334,6 +334,7 @@ export default async function TodayPage({ searchParams }: DashboardProps) {
     });
   }
 
+  const { locale, messages } = await getRequestMessages();
   const spokenSummary = buildDailySpokenSummary({
     itemsSold: itemsSoldToday,
     today: todayCash,
@@ -341,6 +342,8 @@ export default async function TodayPage({ searchParams }: DashboardProps) {
       ? loadedProducts.filter((product) => product.quantity <= product.reorder_level).map((product) => product.name)
       : [],
     inactiveCustomerCount: inactiveCustomers.length,
+    locale,
+    copy: messages.today,
   });
 
   return (
@@ -348,23 +351,21 @@ export default async function TodayPage({ searchParams }: DashboardProps) {
       <div className="dashboard-content">
           <section className="welcome-row">
             <div className="welcome-copy">
-              <p className="eyebrow">TODAY</p>
-              <h1>Hello, {displayName}.</h1>
-              <p className="muted">
-                See money in, money out and what you kept. Then check stock, customers and orders.
-              </p>
+              <p className="eyebrow">{messages.today.eyebrow}</p>
+              <h1>{messages.today.hello.replace("{name}", displayName)}</h1>
+              <p className="muted">{messages.today.help}</p>
             </div>
-            <div className="status-pill"><i /> Your records are private</div>
+            <div className="status-pill"><i /> {messages.today.private}</div>
           </section>
 
           {params.created === "1" && (
             <div className="inline-notice success-notice" role="status">
-              Your business is saved. Next, add what you sell.
+              {messages.home.businessSaved}
             </div>
           )}
           {params.issue === "workspace" && (
             <div className="inline-notice error-notice" role="alert">
-              We could not save that business. Try another name.
+              {messages.home.businessSaveFailed}
             </div>
           )}
 
@@ -406,12 +407,12 @@ export default async function TodayPage({ searchParams }: DashboardProps) {
 
           <section className="section-heading">
             <div>
-              <p className="eyebrow">MY BUSINESS</p>
-              <h2>Your businesses</h2>
-              <p className="muted">Each business keeps its own private records.</p>
+              <p className="eyebrow">{messages.today.myBusiness}</p>
+              <h2>{messages.today.yourBusinesses}</h2>
+              <p className="muted">{messages.today.eachPrivate}</p>
             </div>
             <span className="workspace-total">
-              {organizations.length} {organizations.length === 1 ? "business" : "businesses"}
+              {organizations.length} {organizations.length === 1 ? messages.today.businessOne : messages.today.businessMany}
             </span>
           </section>
 
@@ -429,17 +430,15 @@ export default async function TodayPage({ searchParams }: DashboardProps) {
                   <p className="workspace-meta">
                     {organization.country_code} · {resolveCurrency(organization.default_currency)}
                   </p>
-                  <p className="workspace-slug">Money is counted in {resolveCurrency(organization.default_currency)}</p>
+                  <p className="workspace-slug">{messages.today.moneyCounted.replace("{currency}", resolveCurrency(organization.default_currency))}</p>
                 </article>
               ))}
             </div>
           ) : (
             <div className="empty-state">
               <span className="empty-state-icon">＋</span>
-              <h3>Start with your business name</h3>
-              <p>
-                Use the setup box above. Write the name customers know, then add your first product.
-              </p>
+              <h3>{messages.today.startName}</h3>
+              <p>{messages.today.startHelp}</p>
             </div>
           )}
 
@@ -450,33 +449,31 @@ export default async function TodayPage({ searchParams }: DashboardProps) {
             <summary>
               <span className="add-business-plus">＋</span>
               <span>
-                <strong>{organizations.length > 0 ? "Add another business" : "Create your first business"}</strong>
-                <small>Keep this shop’s records separate</small>
+                <strong>{organizations.length > 0 ? messages.today.addAnother : messages.today.createFirst}</strong>
+                <small>{messages.today.keepSeparate}</small>
               </span>
               <span className="details-chevron" aria-hidden="true">⌄</span>
             </summary>
             <div className="create-workspace-card">
               <div>
-                <p className="eyebrow">NEW BUSINESS</p>
-                <h2>Add a business</h2>
-                <p className="muted">
-                  You become the owner. You can add helpers later.
-                </p>
+                <p className="eyebrow">{messages.today.newBusiness}</p>
+                <h2>{messages.today.addBusiness}</h2>
+                <p className="muted">{messages.today.youOwner}</p>
               </div>
               <form action={createWorkspaceAction} className="workspace-form">
                 <label className="field">
-                  <span>Business name</span>
+                  <span>{messages.today.businessName}</span>
                   <input
                     name="name"
                     type="text"
                     minLength={2}
                     maxLength={120}
-                    placeholder="e.g. Khiv Trading"
+                    placeholder={messages.today.namePlaceholder}
                     required
                   />
                 </label>
                 <button className="button button-primary" type="submit">
-                  Save business
+                  {messages.today.saveBusiness}
                 </button>
               </form>
             </div>
@@ -484,12 +481,12 @@ export default async function TodayPage({ searchParams }: DashboardProps) {
 
           {membershipResult.error && (
             <p className="muted small-note">
-              XiAV could not load your business. Refresh the page and try again.
+              {messages.home.loadBusinessFailed}
             </p>
           )}
 
           <p className="dashboard-footnote">
-            Your business records stay private to you and the people you add.
+            {messages.today.footnote}
           </p>
       </div>
     </DashboardShell>
