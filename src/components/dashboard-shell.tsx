@@ -16,9 +16,10 @@ import { firstNameFrom, navItemById, SIDEBAR_ITEMS } from "@/lib/copy/plain";
 import { loadLauncherBadges } from "@/lib/dashboard/launcher-badges";
 import { AfricaOutline } from "@/components/africa-outline";
 import { LanguageGlobe } from "@/components/language-picker";
+import { AvatarMenu } from "@/components/avatar-menu";
 import { getRequestMessages } from "@/lib/i18n/server";
 import { loadSignedInPersonalisation } from "@/lib/profile/load";
-import { PersonAvatar, ShopMark } from "@/components/person-avatar";
+import { ShopMark } from "@/components/person-avatar";
 import { AppearanceBootstrap } from "@/components/appearance-bootstrap";
 
 function navLabel(id: string, messages: Awaited<ReturnType<typeof getRequestMessages>>["messages"]): string {
@@ -132,16 +133,16 @@ export async function DashboardShell({
             <BellIcon />
             {showBellBadge ? <span className="app-launcher-badge">{bellCount > 99 ? "99+" : bellCount}</span> : null}
           </Link>
-          <details className="avatar-menu">
-            <summary aria-label={messages.common.accountMenu}>
-              <PersonAvatar name={firstName} photoUrl={avatarUrl} />
-              <span>{firstName}</span>
-            </summary>
-            <form action={signOutAction}>
-              <Link className="topbar-signout" href="/dashboard/settings">{messages.settings.open}</Link>
-              <button className="topbar-signout" type="submit">{messages.common.signOut}</button>
-            </form>
-          </details>
+          <AvatarMenu
+            firstName={firstName}
+            avatarUrl={avatarUrl}
+            showName
+            accountMenuLabel={messages.common.accountMenu}
+            profileLabel={messages.settings.open}
+            signOutLabel={messages.common.signOut}
+            closeLabel={messages.common.close}
+            title={messages.common.accountMenu}
+          />
         </header>
 
         {isHome ? (
@@ -156,15 +157,15 @@ export async function DashboardShell({
                 <BellIcon />
                 {showBellBadge ? <span className="app-launcher-badge">{bellCount > 99 ? "99+" : bellCount}</span> : null}
               </Link>
-              <details className="avatar-menu">
-                <summary aria-label={messages.common.accountMenu}>
-                  <PersonAvatar name={firstName} photoUrl={avatarUrl} />
-                </summary>
-                <form action={signOutAction}>
-                  <Link className="topbar-signout" href="/dashboard/settings">{messages.settings.open}</Link>
-                  <button className="topbar-signout" type="submit">{messages.common.signOut}</button>
-                </form>
-              </details>
+              <AvatarMenu
+                firstName={firstName}
+                avatarUrl={avatarUrl}
+                accountMenuLabel={messages.common.accountMenu}
+                profileLabel={messages.settings.open}
+                signOutLabel={messages.common.signOut}
+                closeLabel={messages.common.close}
+                title={messages.common.accountMenu}
+              />
             </div>
           </header>
         ) : (

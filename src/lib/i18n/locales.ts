@@ -12,6 +12,12 @@ export const LOCALE_NATIVE_NAMES: Record<Locale, string> = {
   sw: "Kiswahili",
 };
 
+export const LOCALE_ENGLISH_HINTS: Record<Locale, string> = {
+  en: "English",
+  lg: "Luganda",
+  sw: "Kiswahili - Swahili",
+};
+
 export function isLocale(value: unknown): value is Locale {
   return value === "en" || value === "lg" || value === "sw";
 }
