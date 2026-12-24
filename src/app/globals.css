@@ -2644,3 +2644,24 @@ body {
 @media (max-width: 640px) {
   .cash-book-totals, .plans-grid, .cash-book-taps, .first-run-progress { grid-template-columns: 1fr; }
 }
+
+.loop-card, .order-loop-panel, .location-picker, .public-loop-page { display: grid; gap: 12px; }
+.loop-card { padding: 16px; border: 1px solid var(--line); border-radius: 13px; background: rgba(17,30,49,.7); margin: 12px 0; }
+.loop-form { display: grid; gap: 10px; }
+.loop-form input, .loop-form select, .loop-form textarea, .loop-card input, .loop-card select { width: 100%; min-height: 44px; padding: 10px 12px; border: 1px solid rgba(136,166,209,.21); border-radius: 9px; color: var(--text); background: rgba(255,255,255,.035); }
+.loop-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.loop-timeline { display: flex; flex-wrap: wrap; gap: 8px; padding: 0; margin: 0; list-style: none; }
+.loop-timeline li { padding: 6px 10px; border-radius: 99px; border: 1px solid var(--line); color: var(--muted); font-size: .75rem; }
+.loop-timeline li.done { color: #b9f3df; border-color: rgba(75,224,190,.28); }
+.public-loop-page { width: min(720px, calc(100% - 32px)); margin: 24px auto 48px; }
+.receipt-table { width: 100%; border-collapse: collapse; }
+.receipt-table th, .receipt-table td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--line); }
+.receipt-total { font-size: 1.2rem; font-weight: 700; }
+.directions-button { min-height: 52px; justify-content: center; font-size: 1.05rem; }
+.delivery-map-wrap { overflow: hidden; border-radius: 12px; }
+.delivery-map { z-index: 0; }
+@media print {
+  .no-print, .dashboard-layout, .sidebar { display: none !important; }
+  body { background: #fff; color: #111; }
+  .receipt-page { color: #111; }
+}

@@ -14,6 +14,7 @@ import { loadStockQuantities } from "@/lib/inventory/stock-quantities";
 import { summarizeDashboard } from "@/lib/dashboard/metrics";
 import { summarizeCustomerActivity } from "@/lib/crm/customer-activity";
 import { buildDailySpokenSummary } from "@/lib/cash-book/daily-summary";
+import { runShopHousekeeping } from "@/lib/loop/after-confirm";
 import {
   dateKeyInZone,
   startOfWeekKey,
@@ -107,6 +108,35 @@ export default async function DashboardPage({ searchParams }: DashboardProps) {
   }
 
   const activeOrganizationIds = organizations.map((organization) => organization.id);
+  if (activeOrganizationIds.length > 0) {
+    await runShopHousekeeping(supabase, activeOrganizationIds).catch(() => undefined);
+  }
+  let needsYou: Array<{ title: string; detail: string; href: string }> = [];
+  let xiavDid: Array<{ title: string; detail: string; when: string }> = [];
+  if (activeOrganizationIds.length > 0) {
+    const activityResult = await supabase
+      .from("shop_activity")
+      .select("kind,title,detail,href,created_at")
+      .in("organization_id", activeOrganizationIds)
+      .order("created_at", { ascending: false })
+      .limit(20);
+    for (const row of activityResult.data ?? []) {
+      if (row.kind === "needs_you" && needsYou.length < 6) {
+        needsYou.push({
+          title: row.title,
+          detail: row.detail || "Open this to finish it.",
+          href: row.href || "/dashboard",
+        });
+      }
+      if (row.kind === "xiav_did" && xiavDid.length < 6) {
+        xiavDid.push({
+          title: row.title,
+          detail: row.detail || "XiAV finished this step.",
+          when: new Date(row.created_at).toLocaleString("en-UG"),
+        });
+      }
+    }
+  }
   let agentProducts: AgentProduct[] = [];
   let loadFailed = false;
   let stockComplete = true;
@@ -393,6 +423,8 @@ export default async function DashboardPage({ searchParams }: DashboardProps) {
             activity={activity}
             pendingApprovals={pendingApprovals}
             hasWorkspace={organizations.length > 0}
+            needsYou={needsYou}
+            xiavDid={xiavDid}
           />
 
           <section className="section-heading">

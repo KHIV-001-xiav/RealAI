@@ -6,6 +6,7 @@ import { VoiceAssistant } from "./src/components/voice-assistant";
 import { StorefrontManager } from "./src/components/storefront-manager";
 import { TradeNetwork } from "./src/components/trade-network";
 import { CashBookCard } from "./src/components/cash-book";
+import { ShopLoopMobile } from "./src/components/shop-loop";
 import { ActionButton, Badge, BrandMark, BrandLogo, EmptyState, Field, PageScroll, Panel, SectionTitle, StatCard, palette } from "./src/components/ui";
 import * as Speech from "expo-speech";
 import { dateKeyInZone, startOfWeekKey, summarizeCashBook, type CashBookKind } from "../../src/lib/cash-book/totals";
@@ -255,7 +256,9 @@ export default function App() {
     setBusy(true);try{
       const {data,error}=await supabase.rpc("confirm_order",{p_order_id:order.id});
       if(error||!data)throw error??new Error("Order was not confirmed");
-      await refreshData();setNotice("Order "+order.order_number+" confirmed. Stock was updated from the sold quantities.");
+      await supabase.rpc("ensure_order_public_links",{p_order_id:order.id});
+      await supabase.rpc("draft_low_stock_purchase_orders",{p_organization_id:workspace.id});
+      await refreshData();setNotice("Order "+order.order_number+" confirmed. Stock was updated from the sold quantities. A receipt link is ready on the website.");
     }catch(error){
       const message=typeof error==="object"&&error!==null&&"message" in error?String((error as {message?:unknown}).message??""):"";
       console.error("[XiAV confirm sale]", message ? "ConfirmFailed" : "UnknownError");
@@ -341,6 +344,7 @@ export default function App() {
     <Panel><Text style={s.kicker}>MY BUSINESS</Text><Text style={s.cardTitle}>{workspace?.name??"No business selected"}</Text><Text style={s.muted}>{workspace?workspace.default_currency+" · "+workspace.role:"Save a business name to begin."}</Text><ActionButton title="Switch business" onPress={()=>setSwitcher(true)} variant="secondary"/><ActionButton title="Add another business" onPress={()=>setWorkspaceModal(true)} variant="quiet"/></Panel>
     <Panel><Text style={s.kicker}>PLANS</Text><Text style={s.cardTitle}>{PLAN_CATALOG.free.name}</Text><Text style={s.muted}>{PLAN_CATALOG.free.priceLabel}. {PLAN_CATALOG.free.summary}</Text><Text style={s.muted}>{PLAN_CATALOG.pro.name}: {PLAN_CATALOG.pro.priceLabel}. {PLAN_CATALOG.pro.summary}</Text><Text style={s.small}>No payment is taken in the app today. Prices and payment methods still need the founder’s decision.</Text></Panel>
     <Panel><Text style={s.kicker}>YOUR OK</Text><Text style={s.muted}>XiAV does not send money or messages for you. A saved sale is not a payment until you mark it paid.</Text></Panel>
+    {workspace?<ShopLoopMobile workspace={workspace}/>:null}
     <ActionButton title="Sign out" onPress={()=>void signOut()} variant="danger"/>
     <Text style={s.small}>Account deletion is not yet available inside this initial build. A secure deletion and data-retention process is still required before public App Store submission.</Text>
   </PageScroll>;

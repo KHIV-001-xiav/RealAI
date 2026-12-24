@@ -9,6 +9,8 @@ export const APPROVAL_ACTION_TYPES = [
   "cancel_order",
   "fulfill_order",
   "record_payment",
+  "publish_listing",
+  "send_purchase_order",
 ] as const;
 
 export type ApprovalActionType = (typeof APPROVAL_ACTION_TYPES)[number];
@@ -93,6 +95,22 @@ export function validateApprovalPayload(
     case "record_payment": {
       if (!UUID_PATTERN.test(asString(payload.orderId))) {
         return { ok: false, message: "Choose a valid order." };
+      }
+      return { ok: true };
+    }
+    case "publish_listing": {
+      if (!asString(payload.name) || !asString(payload.sku)) {
+        return { ok: false, message: "A product name and price are required." };
+      }
+      const sellingPrice = asNumber(payload.sellingPrice);
+      if (!Number.isFinite(sellingPrice) || sellingPrice < 0) {
+        return { ok: false, message: "Enter a valid selling price." };
+      }
+      return { ok: true };
+    }
+    case "send_purchase_order": {
+      if (!UUID_PATTERN.test(asString(payload.purchaseOrderId))) {
+        return { ok: false, message: "Choose a valid supply order." };
       }
       return { ok: true };
     }

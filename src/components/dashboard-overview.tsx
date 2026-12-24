@@ -12,6 +12,8 @@ export function DashboardOverview({
   activity,
   pendingApprovals,
   hasWorkspace,
+  needsYou = [],
+  xiavDid = [],
 }: {
   metrics: DashboardMetrics;
   stockComplete: boolean;
@@ -20,6 +22,8 @@ export function DashboardOverview({
   activity: Activity[];
   pendingApprovals: number;
   hasWorkspace: boolean;
+  needsYou?: Alert[];
+  xiavDid?: Activity[];
 }) {
   if (!hasWorkspace) {
     return (
@@ -101,6 +105,44 @@ export function DashboardOverview({
             );
           })}
         </div>
+      </div>
+
+      <div className="dashboard-split-grid">
+        <article className="dashboard-panel-card">
+          <p className="eyebrow">YOUR OK</p>
+          <h2>Needs you</h2>
+          {needsYou.length === 0 ? (
+            <p className="muted">Nothing is waiting for you right now.</p>
+          ) : (
+            <ul className="dashboard-alert-list">
+              {needsYou.map((alert) => (
+                <li key={alert.title + alert.detail}>
+                  <Link href={alert.href}>
+                    <strong>{alert.title}</strong>
+                    <span>{alert.detail}</span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
+        </article>
+        <article className="dashboard-panel-card">
+          <p className="eyebrow">AUTOMATION</p>
+          <h2>XiAV did this for you</h2>
+          {xiavDid.length === 0 ? (
+            <p className="muted">When XiAV prepares a receipt, rider or supply order, it will show here.</p>
+          ) : (
+            <ul className="dashboard-activity-list">
+              {xiavDid.map((item) => (
+                <li key={item.title + item.when}>
+                  <strong>{item.title}</strong>
+                  <span>{item.detail}</span>
+                  <small>{item.when}</small>
+                </li>
+              ))}
+            </ul>
+          )}
+        </article>
       </div>
 
       <div className="dashboard-split-grid">

@@ -64,6 +64,10 @@ Apply the new files in `supabase/migrations` before expecting the approval inbox
 - `20261224140000_xiav_order_lifecycle_and_stock.sql`
 - `20261224141000_xiav_approvals_audit_and_storefront_photos.sql`
 - `20261224173000_xiav_cash_book.sql`
+- `20261224190000_xiav_loop_schema.sql`
+- `20261224191000_xiav_loop_public_tokens.sql`
+- `20261224192000_xiav_reorder_and_receive.sql`
+- `20261224193000_xiav_map_locations.sql`
 
 Until the cash book migration is applied, confirmed orders still count as money in, but extra walk-in sales and expenses cannot be saved.
 
