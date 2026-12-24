@@ -1,5 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
+import { LanguageGlobe } from "@/components/language-picker";
+import { getRequestMessages } from "@/lib/i18n/server";
 
 const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL || "https://xiav.business").replace(/\/$/, "");
 
@@ -11,7 +13,8 @@ const organizationJsonLd = {
   logo: siteUrl + "/xiav-primary-logo.webp",
 };
 
-export default function HomePage() {
+export default async function HomePage() {
+  const { messages } = await getRequestMessages();
   return (
     <main className="landing">
       <script
@@ -21,47 +24,44 @@ export default function HomePage() {
         }}
       />
       <nav className="landing-nav">
-        <Link className="brand-lockup landing-brand" href="/" aria-label="XiAV home">
+        <Link className="brand-lockup landing-brand" href="/" aria-label={messages.common.xiavHome}>
           <Image src="/xiav-logo.svg" alt="XiAV — Intelligence, Innovation, Impact" width={174} height={62} priority unoptimized />
         </Link>
         <div className="landing-nav-actions">
-          <Link className="nav-login" href="/login">Sign in</Link>
+          <LanguageGlobe />
+          <Link className="nav-login" href="/login">{messages.landing.signIn}</Link>
           <Link className="button button-primary button-small" href="/signup">
-            Get started
+            {messages.landing.getStarted}
           </Link>
         </div>
       </nav>
 
       <section className="hero">
         <div className="hero-copy">
-          <span className="hero-badge"><i /> MADE FOR AFRICAN SHOPS</span>
+          <span className="hero-badge"><i /> {messages.landing.badge}</span>
           <h1>
-            Your shop.
+            {messages.landing.title1}
             <br />
-            <span>Your money.</span>
+            <span>{messages.landing.title2}</span>
             <br />
-            One simple app.
+            {messages.landing.title3}
           </h1>
-          <p>
-            XiAV helps you see money in, money out and what you kept.
-            Track stock, customers and sales in plain words, even if you
-            have never kept books.
-          </p>
+          <p>{messages.landing.intro}</p>
           <div className="hero-actions">
             <Link className="button button-primary" href="/signup">
-              Start free <span aria-hidden="true">→</span>
+              {messages.landing.startFree} <span aria-hidden="true">→</span>
             </Link>
             <Link className="button button-secondary" href="/login">
-              Sign in
+              {messages.landing.signIn}
             </Link>
           </div>
           <div className="hero-trust">
-            <span><i /> Your records stay private</span>
-            <span><i /> Important changes wait for your OK</span>
+            <span><i /> {messages.landing.privateRecords}</span>
+            <span><i /> {messages.landing.changesWait}</span>
           </div>
         </div>
 
-        <div className="hero-visual" aria-label="Illustration of the XiAV business command centre">
+        <div className="hero-visual" aria-label={messages.landing.illustration}>
           <div className="visual-glow" />
           <div className="orbit orbit-one" />
           <div className="orbit orbit-two" />
@@ -72,17 +72,17 @@ export default function HomePage() {
           </div>
           <div className="floating-card float-card-one">
             <span className="float-icon">▦</span>
-            <div><b>My stock</b><small>See what is left</small></div>
+            <div><b>{messages.landing.stock}</b><small>{messages.landing.seeLeft}</small></div>
             <span className="float-dot" />
           </div>
           <div className="floating-card float-card-two">
             <span className="float-icon">↗</span>
-            <div><b>What you kept</b><small>Simple daily money</small></div>
+            <div><b>{messages.landing.kept}</b><small>{messages.landing.simpleDaily}</small></div>
             <span className="float-dot" />
           </div>
           <div className="floating-card float-card-three">
             <span className="float-icon">◇</span>
-            <div><b>Talk to XiAV</b><small>Ask in plain words</small></div>
+            <div><b>{messages.landing.talk}</b><small>{messages.landing.askPlain}</small></div>
             <span className="float-dot" />
           </div>
         </div>
@@ -90,10 +90,10 @@ export default function HomePage() {
 
       <section className="landing-bottom">
         <div>
-          <span className="eyebrow">BUILT FOR THE WAY BUSINESS WORKS</span>
-          <p>Simple tools for the people running Africa’s shops and markets.</p>
+          <span className="eyebrow">{messages.landing.builtFor}</span>
+          <p>{messages.landing.simpleTools}</p>
         </div>
-        <span className="landing-version">FOUNDATION RELEASE · 0.1</span>
+        <span className="landing-version">{messages.landing.version}</span>
       </section>
     </main>
   );

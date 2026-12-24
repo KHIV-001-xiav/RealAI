@@ -5,6 +5,8 @@ import { getSupabasePublicConfig, isSupabaseConfigured } from "@/lib/supabase/en
 import { resolveXiAVAIProvider } from "@/lib/ai/provider";
 import { runXiAVAgent } from "@/lib/ai/xiav-agent";
 import { resolveCurrency } from "@/lib/money/currency";
+import { getRequestLocale } from "@/lib/i18n/server";
+import { parseLocale } from "@/lib/i18n/locales";
 
 export const runtime = "nodejs";
 export const maxDuration = 30;
@@ -13,6 +15,7 @@ type AgentRequestBody = {
   message?: unknown;
   workspaceId?: unknown;
   voiceMode?: unknown;
+  locale?: unknown;
 };
 
 function jsonError(message: string, status: number) {
@@ -123,6 +126,7 @@ export async function POST(request: NextRequest) {
       return jsonError("That business could not be opened. Please try again.", 403);
     }
 
+    const locale = typeof body.locale === "string" ? parseLocale(body.locale) : await getRequestLocale();
     const result = await runXiAVAgent({
       supabase,
       workspace: {
@@ -134,6 +138,7 @@ export async function POST(request: NextRequest) {
       prompt: message,
       userId,
       voiceMode: body.voiceMode === true,
+      locale,
       abortSignal: request.signal,
     });
 

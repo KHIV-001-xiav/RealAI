@@ -49,13 +49,13 @@ export function navItemById(id: string) {
   return NAV_ITEMS.find((item) => item.id === id) ?? null;
 }
 
-export function greetingForHour(hour: number): string {
-  if (hour < 12) return "Good morning";
-  if (hour < 17) return "Good afternoon";
-  return "Good evening";
+export function greetingForHour(hour: number, labels?: { morning: string; afternoon: string; evening: string }): string {
+  if (hour < 12) return labels?.morning ?? "Good morning";
+  if (hour < 17) return labels?.afternoon ?? "Good afternoon";
+  return labels?.evening ?? "Good evening";
 }
 
-export function firstNameFrom(displayName: string): string {
+export function firstNameFrom(displayName: string, fallback = "there"): string {
   const first = displayName.trim().split(/\s+/)[0];
-  return first || "there";
+  return first || fallback;
 }

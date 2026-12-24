@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { DeliveryMap } from "@/components/maps/delivery-map";
 import { asLatLng, type LatLng } from "@/lib/maps/geo";
+import { useI18n } from "@/components/i18n-provider";
 
 export type PickedLocation = {
   landmark: string;
@@ -19,12 +20,13 @@ export function LocationPicker({
   value: PickedLocation;
   onChange: (next: PickedLocation) => void;
 }) {
+  const { t } = useI18n();
   const [notice, setNotice] = useState("");
   const point = asLatLng(value.latitude, value.longitude);
 
   function useCurrent() {
     if (!navigator.geolocation) {
-      setNotice("This phone cannot share its location. Tap the map or type a landmark.");
+      setNotice(t("maps.noGeo"));
       return;
     }
     navigator.geolocation.getCurrentPosition(
@@ -34,9 +36,9 @@ export function LocationPicker({
           latitude: position.coords.latitude,
           longitude: position.coords.longitude,
         });
-        setNotice("Current location saved as a map pin.");
+        setNotice(t("maps.pinSaved"));
       },
-      () => setNotice("XiAV could not read your location. Tap the map or type a landmark."),
+      () => setNotice(t("maps.geoFailed")),
       { enableHighAccuracy: false, timeout: 8000 },
     );
   }
@@ -52,17 +54,17 @@ export function LocationPicker({
         <input
           value={value.landmark}
           onChange={(event) => onChange({ ...value, landmark: event.target.value })}
-          placeholder="e.g. Nakawa market gate"
+          placeholder={t("maps.landmarkPlaceholder")}
         />
       </label>
       <div className="loop-actions">
-        <button className="button button-secondary" type="button" onClick={useCurrent}>Use my current location</button>
+        <button className="button button-secondary" type="button" onClick={useCurrent}>{t("maps.useCurrent")}</button>
       </div>
       <DeliveryMap
         pins={point ? [{ id: "picked", label: value.landmark || label, point, color: "#4be0df" }] : []}
         onPick={pick}
       />
-      {point && <p className="muted">Map pin saved.</p>}
+      {point && <p className="muted">{t("maps.mapPinSaved")}</p>}
       {notice && <p className="inline-notice" role="status">{notice}</p>}
     </div>
   );

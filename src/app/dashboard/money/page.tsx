@@ -11,6 +11,7 @@ import {
   type CashBookOrder,
 } from "@/lib/cash-book/totals";
 import { resolveCurrency } from "@/lib/money/currency";
+import { getRequestMessages } from "@/lib/i18n/server";
 
 export const dynamic = "force-dynamic";
 
@@ -77,21 +78,22 @@ export default async function MoneyPage() {
   const today = summarizeCashBook({ entries, orders, currency, startKey: todayKey, endKey: todayKey });
   const week = summarizeCashBook({ entries, orders, currency, startKey: weekStart, endKey: todayKey });
   const displayName = profileResult.data?.display_name || (email.includes("@") ? email.split("@")[0] : email);
+  const { messages } = await getRequestMessages();
 
   return (
     <DashboardShell email={email} displayName={displayName} activeSection="money">
       <section className="module-page">
         <div className="module-page-heading">
           <div>
-            <p className="eyebrow">SIMPLE MONEY BOOK</p>
-            <h1>Money</h1>
-            <p className="muted">Record a sale or an expense. See what came in, what went out, and what you kept.</p>
+            <p className="eyebrow">{messages.cash.eyebrow}</p>
+            <h1>{messages.cash.title}</h1>
+            <p className="muted">{messages.cash.help}</p>
           </div>
         </div>
         {workspaces.length === 0 ? (
           <div className="module-empty">
-            <h2>Add your business first</h2>
-            <p>Open Today and save your business name. Then you can record money here.</p>
+            <h2>{messages.cash.addBusiness}</h2>
+            <p>{messages.cash.addBusinessHelp}</p>
           </div>
         ) : (
           <CashBookPanel workspaces={workspaces} today={today} week={week} entries={entries} unavailable={unavailable} />

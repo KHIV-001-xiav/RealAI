@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { decideApprovalRequest } from "@/app/dashboard/approval-actions";
+import { useI18n } from "@/components/i18n-provider";
 
 export type ApprovalInboxItem = {
   id: string;
@@ -28,19 +29,20 @@ export function ApprovalsInbox({
   unavailable: boolean;
 }) {
   const router = useRouter();
+  const { t } = useI18n();
   const [busyId, setBusyId] = useState("");
   const [notice, setNotice] = useState("");
 
   async function decide(id: string, decision: "approved" | "rejected" | "cancelled") {
     if (busyId) return;
     setBusyId(id);
-    setNotice(decision === "approved" ? "Approving and carrying out the action…" : "Recording your decision…");
+    setNotice(decision === "approved" ? t("approvals.approving") : t("approvals.recording"));
     try {
       const result = await decideApprovalRequest({ approvalId: id, decision });
       setNotice(result.message);
       router.refresh();
     } catch {
-      setNotice("XiAV could not confirm that decision. No completion was assumed.");
+      setNotice(t("approvals.decideFailed"));
     } finally {
       setBusyId("");
     }
@@ -51,8 +53,8 @@ export function ApprovalsInbox({
       <div className="approval-explainer">
         <div className="approval-explainer-icon">◷</div>
         <div>
-          <h2>Waiting for your OK needs a small update</h2>
-          <p>Until that update is applied, confirm customer, stock, product and sale actions on their own screens. XiAV will not pretend a waiting change exists.</p>
+          <h2>{t("approvals.needsUpdate")}</h2>
+          <p>{t("approvals.needsUpdateHelp")}</p>
         </div>
       </div>
     );
@@ -62,24 +64,24 @@ export function ApprovalsInbox({
     <div className="approvals-inbox">
       {notice && <p className="inline-notice" role="status">{notice}</p>}
       <section>
-        <h2>Waiting for your OK</h2>
+        <h2>{t("approvals.title")}</h2>
         {pending.length === 0 ? (
-          <p className="muted">Nothing is waiting. When XiAV prepares a change, it will appear here for your OK.</p>
+          <p className="muted">{t("approvals.nothing")}</p>
         ) : (
           <div className="approval-request-list">
             {pending.map((item) => (
               <article className="approval-request-card" key={item.id}>
-                <span className="module-status module-status-warning">Waiting</span>
+                <span className="module-status module-status-warning">{t("approvals.waiting")}</span>
                 <h3>{item.title}</h3>
                 <p>{item.explanation}</p>
                 <small>{item.workspace_name} · {item.action_type.replaceAll("_", " ")}</small>
                 <div className="customer-approval-actions">
-                  <button className="button button-secondary" type="button" disabled={Boolean(busyId)} onClick={() => decide(item.id, "cancelled")}>Cancel</button>
+                  <button className="button button-secondary" type="button" disabled={Boolean(busyId)} onClick={() => decide(item.id, "cancelled")}>{t("common.cancel")}</button>
                   {item.can_decide && (
                     <>
-                      <button className="button button-secondary" type="button" disabled={Boolean(busyId)} onClick={() => decide(item.id, "rejected")}>Reject</button>
+                      <button className="button button-secondary" type="button" disabled={Boolean(busyId)} onClick={() => decide(item.id, "rejected")}>{t("approvals.reject")}</button>
                       <button className="button button-primary" type="button" disabled={Boolean(busyId)} onClick={() => decide(item.id, "approved")}>
-                        {busyId === item.id ? "Working…" : item.action_type === "publish_listing" ? "OK, post it" : "Yes, do it"}
+                        {busyId === item.id ? t("common.working") : item.action_type === "publish_listing" ? t("approvals.postIt") : t("approvals.doIt")}
                       </button>
                     </>
                   )}
@@ -90,9 +92,9 @@ export function ApprovalsInbox({
         )}
       </section>
       <section>
-        <h2>History</h2>
+        <h2>{t("approvals.history")}</h2>
         {history.length === 0 ? (
-          <p className="muted">Decisions you already made will be listed here.</p>
+          <p className="muted">{t("approvals.historyEmpty")}</p>
         ) : (
           <div className="approval-request-list">
             {history.map((item) => (

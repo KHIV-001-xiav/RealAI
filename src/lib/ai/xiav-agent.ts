@@ -195,6 +195,7 @@ export async function runXiAVAgent(input: {
   allowWriteTools?: boolean;
   marketSignals?: MarketSignal[];
   voiceMode?: boolean;
+  locale?: "en" | "lg" | "sw";
   abortSignal?: AbortSignal;
 }): Promise<{
   message: string;
@@ -204,6 +205,12 @@ export async function runXiAVAgent(input: {
 }> {
   const { supabase, workspace, prompt, userId, marketSignals, abortSignal } = input;
   const voiceMode = input.voiceMode === true;
+  const locale = input.locale === "lg" || input.locale === "sw" ? input.locale : "en";
+  const replyLanguage = locale === "lg"
+    ? "Reply in simple everyday Luganda as spoken in Uganda. Keep product names, amounts and UGX as recorded. If a bookkeeping word has no easy Luganda, use the plain shop word the owner already knows."
+    : locale === "sw"
+      ? "Reply in simple everyday Kiswahili as spoken in Uganda and East Africa. Keep product names, amounts and UGX as recorded. If a bookkeeping word has no easy Kiswahili, use the plain shop word the owner already knows."
+      : "Speak like a kind shop assistant. Use short, plain English. Many owners do not know bookkeeping words.";
   const shortReplyMode = !(marketSignals && marketSignals.length > 0);
   const allowWriteTools = input.allowWriteTools !== false && !(marketSignals && marketSignals.length > 0);
   const pendingApprovals: PendingApproval[] = [];
@@ -229,7 +236,7 @@ export async function runXiAVAgent(input: {
     model,
     instructions: [
       "You are XiAV, a warm helper for African shop and market traders, starting in Uganda.",
-      "Speak like a kind shop assistant. Use short, plain English. Many owners do not know bookkeeping words.",
+      replyLanguage,
       "Say money in, money out, and what you kept. Avoid jargon such as revenue, SKU, fulfilment, workspace, audit log or reconciliation.",
       shortReplyMode
         ? "Keep replies to about 3 short sentences unless the owner asks for more detail."

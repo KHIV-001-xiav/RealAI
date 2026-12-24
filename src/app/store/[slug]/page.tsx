@@ -5,6 +5,8 @@ import { createClient } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
 import { StorefrontCatalogue } from "@/components/storefront-catalogue";
 import { formatMoney, resolveCurrency } from "@/lib/money/currency";
+import { getRequestMessages } from "@/lib/i18n/server";
+import { LanguageGlobe } from "@/components/language-picker";
 
 import type { Metadata } from "next";
 
@@ -115,7 +117,8 @@ export default async function PublicStorePage({
     selling_price: (product.selling_price as number | string | undefined) ?? 0,
     image_path: typeof product.image_path === "string" ? product.image_path : null,
   }));
-  const whatsappMessage = "Hello, I found " + store.store_name + " on XiAV. Please help me with your products.";
+  const { messages } = await getRequestMessages();
+  const whatsappMessage = messages.store.hello.replace("{name}", store.store_name);
   const whatsappLink = store.whatsapp_phone
     ? "https://wa.me/" + store.whatsapp_phone + "?text=" + encodeURIComponent(whatsappMessage)
     : null;
@@ -123,49 +126,50 @@ export default async function PublicStorePage({
   return (
     <main className="public-store-page">
       <nav className="public-store-nav">
-        <Link href="/" aria-label="XiAV home">
+        <Link href="/" aria-label={messages.common.xiavHome}>
           <Image src="/xiav-logo.svg" alt="XiAV" width={132} height={47} unoptimized />
         </Link>
-        <span className="public-store-powered">A XiAV business storefront</span>
+        <LanguageGlobe />
+        <span className="public-store-powered">{messages.store.powered}</span>
       </nav>
 
       <section className="public-store-hero">
-        <span className="public-store-badge"><i /> OFFICIAL BUSINESS CATALOGUE</span>
-        <p className="eyebrow">WELCOME TO</p>
+        <span className="public-store-badge"><i /> {messages.store.badge}</span>
+        <p className="eyebrow">{messages.store.welcome}</p>
         <h1>{store.store_name}</h1>
         <p className="public-store-description">
-          {store.description || "Explore the products available from this business."}
+          {store.description || messages.store.explore}
         </p>
         <div className="public-store-actions">
           {whatsappLink ? (
             <a className="button button-primary" href={whatsappLink} target="_blank" rel="noreferrer">
-              Contact on WhatsApp <span aria-hidden="true">↗</span>
+              {messages.store.whatsapp} <span aria-hidden="true">↗</span>
             </a>
           ) : (
-            <span className="public-store-contact-note">Contact details have not been added yet.</span>
+            <span className="public-store-contact-note">{messages.store.noContact}</span>
           )}
-          <span className="public-store-currency">Prices in {resolveCurrency(store.currency)}</span>
+          <span className="public-store-currency">{messages.store.pricesIn.replace("{currency}", resolveCurrency(store.currency))}</span>
         </div>
       </section>
 
       <section className="public-store-catalogue">
         <div className="public-store-section-heading">
           <div>
-            <p className="eyebrow">THE CATALOGUE</p>
-            <h2>Products</h2>
+            <p className="eyebrow">{messages.store.catalogue}</p>
+            <h2>{messages.store.products}</h2>
           </div>
-          <span>{products.length} listed</span>
+          <span>{messages.store.listed.replace("{count}", String(products.length))}</span>
         </div>
 
         {productError ? (
           <div className="public-store-empty">
-            <h3>Catalogue temporarily unavailable</h3>
-            <p>Please contact the business directly and try again later.</p>
+            <h3>{messages.store.unavailable}</h3>
+            <p>{messages.store.unavailableHelp}</p>
           </div>
         ) : products.length === 0 ? (
           <div className="public-store-empty">
-            <h3>Products are being prepared</h3>
-            <p>This business has not added any active products to its public catalogue yet.</p>
+            <h3>{messages.store.preparing}</h3>
+            <p>{messages.store.preparingHelp}</p>
           </div>
         ) : (
           <StorefrontCatalogue
@@ -178,8 +182,8 @@ export default async function PublicStorePage({
       </section>
 
       <footer className="public-store-footer">
-        <span>Product information is supplied by the business. Availability and final prices should be confirmed directly.</span>
-        <Link href="/">Powered by XiAV</Link>
+        <span>{messages.store.footer}</span>
+        <Link href="/">{messages.store.poweredBy}</Link>
       </footer>
     </main>
   );

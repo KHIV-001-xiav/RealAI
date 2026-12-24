@@ -15,6 +15,29 @@ import {
 import { firstNameFrom, navItemById, SIDEBAR_ITEMS } from "@/lib/copy/plain";
 import { loadLauncherBadges } from "@/lib/dashboard/launcher-badges";
 import { AfricaOutline } from "@/components/africa-outline";
+import { LanguageGlobe } from "@/components/language-picker";
+import { getRequestMessages } from "@/lib/i18n/server";
+
+function navLabel(id: string, messages: Awaited<ReturnType<typeof getRequestMessages>>["messages"]): string {
+  const map: Record<string, string> = {
+    home: messages.common.home,
+    today: messages.nav.today,
+    sell: messages.nav.sell,
+    money: messages.nav.money,
+    inventory: messages.nav.stockShort,
+    orders: messages.nav.orders,
+    customers: messages.nav.customers,
+    riders: messages.nav.riders,
+    suppliers: messages.nav.suppliersShort,
+    supplies: messages.nav.supplies,
+    approvals: messages.nav.approvalsShort,
+    storefront: messages.nav.shop,
+    plans: messages.nav.plans,
+    "ai-team": messages.nav.talkShort,
+    settings: messages.nav.settings,
+  };
+  return map[id] ?? id;
+}
 
 export async function DashboardShell({
   email,
@@ -30,13 +53,19 @@ export async function DashboardShell({
   children: ReactNode;
 }) {
   const badges = await loadLauncherBadges();
+  const { messages } = await getRequestMessages();
   const isHome = activeSection === "home";
   const app = isHome ? null : navItemById(activeSection === "overview" ? "today" : activeSection);
   const bellCount = typeof notificationCount === "number" ? notificationCount : badges.approvals;
   const showBellBadge = typeof bellCount === "number" && bellCount > 0;
   const ordersCount = badges.orders;
   const showOrdersBadge = typeof ordersCount === "number" && ordersCount > 0;
-  const firstName = firstNameFrom(displayName);
+  const firstName = firstNameFrom(displayName, messages.common.there);
+  const appLabel = activeSection === "settings"
+    ? messages.nav.settings
+    : app
+      ? navLabel(app.id, messages)
+      : "XiAV";
 
   return (
     <main className={isHome ? "dashboard-layout dashboard-layout-home" : "dashboard-layout dashboard-layout-app"}>
@@ -44,8 +73,8 @@ export async function DashboardShell({
         <AfricaOutline className="africa-glow-map africa-glow-map-one" />
         <AfricaOutline className="africa-glow-map africa-glow-map-two" />
       </div>
-      <aside className="desktop-sidebar" aria-label="Shop apps">
-        <Link className="desktop-brand" href="/dashboard" aria-label="XiAV home">
+      <aside className="desktop-sidebar" aria-label={messages.common.shopApps}>
+        <Link className="desktop-brand" href="/dashboard" aria-label={messages.common.xiavHome}>
           <img src="/xiav-logo.svg" alt="XiAV" width={148} height={52} />
         </Link>
         <nav className="desktop-nav">
@@ -61,9 +90,17 @@ export async function DashboardShell({
               aria-current={(isHome && item.id === "home") || activeSection === item.id ? "page" : undefined}
             >
               <AppGlyph id={item.id === "home" ? "home" : item.id} />
-              {item.label}
+              {navLabel(item.id, messages)}
             </Link>
           ))}
+          <Link
+            href="/dashboard/settings"
+            className={activeSection === "settings" ? "desktop-nav-link desktop-nav-link-active" : "desktop-nav-link"}
+            aria-current={activeSection === "settings" ? "page" : undefined}
+          >
+            <AppGlyph id="plans" />
+            {messages.nav.settings}
+          </Link>
         </nav>
       </aside>
 
@@ -71,47 +108,51 @@ export async function DashboardShell({
         <header className="desktop-topbar">
           <form className="desktop-search" action="/dashboard/inventory" method="get">
             <SearchIcon />
-            <input name="q" type="search" placeholder="Search stock" aria-label="Search stock" />
+            <input name="q" type="search" placeholder={messages.common.searchStock} aria-label={messages.common.searchStock} />
           </form>
-          <p className="working-pill">XiAV is working for you</p>
-          <Link className="icon-button" href="/dashboard/approvals" aria-label={showBellBadge ? "Alerts, " + bellCount + " waiting" : "Alerts"}>
+          <p className="working-pill">{messages.common.workingForYou}</p>
+          <LanguageGlobe />
+          <Link className="icon-button" href="/dashboard/approvals" aria-label={showBellBadge ? messages.common.alertsWaiting.replace("{count}", String(bellCount)) : messages.common.alerts}>
             <BellIcon />
             {showBellBadge ? <span className="app-launcher-badge">{bellCount > 99 ? "99+" : bellCount}</span> : null}
           </Link>
           <details className="avatar-menu">
-            <summary aria-label="Account menu">
+            <summary aria-label={messages.common.accountMenu}>
               <span className="account-avatar">{firstName.slice(0, 1).toUpperCase()}</span>
               <span>{firstName}</span>
             </summary>
             <form action={signOutAction}>
-              <button className="topbar-signout" type="submit">Sign out</button>
+              <Link className="topbar-signout" href="/dashboard/settings">{messages.settings.open}</Link>
+              <button className="topbar-signout" type="submit">{messages.common.signOut}</button>
             </form>
           </details>
         </header>
 
         {isHome ? (
           <header className="home-topbar">
-            <Link className="home-brand" href="/dashboard" aria-label="XiAV home">
+            <Link className="home-brand" href="/dashboard" aria-label={messages.common.xiavHome}>
               <img src="/xiav-logo.svg" alt="XiAV" width={132} height={46} />
             </Link>
             <div className="home-topbar-actions">
-              <Link className="icon-button" href="/dashboard/approvals" aria-label={showBellBadge ? "Alerts, " + bellCount + " waiting" : "Alerts"}>
+              <LanguageGlobe />
+              <Link className="icon-button" href="/dashboard/approvals" aria-label={showBellBadge ? messages.common.alertsWaiting.replace("{count}", String(bellCount)) : messages.common.alerts}>
                 <BellIcon />
                 {showBellBadge ? <span className="app-launcher-badge">{bellCount > 99 ? "99+" : bellCount}</span> : null}
               </Link>
               <details className="avatar-menu">
-                <summary aria-label="Account menu">
+                <summary aria-label={messages.common.accountMenu}>
                   <span className="account-avatar">{firstName.slice(0, 1).toUpperCase()}</span>
                 </summary>
                 <form action={signOutAction}>
-                  <button className="topbar-signout" type="submit">Sign out</button>
+                  <Link className="topbar-signout" href="/dashboard/settings">{messages.settings.open}</Link>
+                  <button className="topbar-signout" type="submit">{messages.common.signOut}</button>
                 </form>
               </details>
             </div>
           </header>
         ) : (
           <header className="app-topbar">
-            <Link className="app-back" href="/dashboard" aria-label="Back to Home">
+            <Link className="app-back" href="/dashboard" aria-label={messages.common.backHome}>
               <BackIcon />
             </Link>
             <div className="app-topbar-title">
@@ -121,60 +162,61 @@ export async function DashboardShell({
                 </span>
               ) : null}
               <div>
-                <p className="app-topbar-name">{app?.label ?? "XiAV"}</p>
+                <p className="app-topbar-name">{appLabel}</p>
                 <p className="app-topbar-user">{displayName}</p>
               </div>
             </div>
+            <LanguageGlobe />
             <form action={signOutAction}>
-              <button className="topbar-signout" type="submit">Sign out</button>
+              <button className="topbar-signout" type="submit">{messages.common.signOut}</button>
             </form>
           </header>
         )}
 
         <div className="dashboard-content">{children}</div>
 
-        <nav className="phone-bottom-bar" aria-label="Phone shortcuts">
+        <nav className="phone-bottom-bar" aria-label={messages.common.phoneShortcuts}>
           <Link
             href="/dashboard"
             className={isHome ? "phone-bottom-link phone-bottom-link-active" : "phone-bottom-link"}
             aria-current={isHome ? "page" : undefined}
-            aria-label="Home"
+            aria-label={messages.common.home}
           >
             <HomeIcon />
-            <span>Home</span>
+            <span>{messages.common.home}</span>
           </Link>
           <Link
             href="/dashboard/orders"
             className={activeSection === "orders" ? "phone-bottom-link phone-bottom-link-active" : "phone-bottom-link"}
             aria-current={activeSection === "orders" ? "page" : undefined}
-            aria-label={showOrdersBadge ? "Orders, " + ordersCount + " new" : "Orders"}
+            aria-label={showOrdersBadge ? messages.nav.orders + ", " + ordersCount : messages.nav.orders}
           >
             <span className="phone-bottom-icon-wrap">
               <OrdersIcon />
               {showOrdersBadge ? <span className="app-launcher-badge">{ordersCount > 99 ? "99+" : ordersCount}</span> : null}
             </span>
-            <span>Orders</span>
+            <span>{messages.nav.orders}</span>
           </Link>
-          <Link className="phone-camera-button" href="/dashboard/storefront#sell" aria-label="Take a product photo to list and advertise">
+          <Link className="phone-camera-button" href="/dashboard/storefront#sell" aria-label={messages.common.cameraList}>
             <CameraIcon />
           </Link>
           <Link
             href="/dashboard/ai-team"
             className={activeSection === "ai-team" ? "phone-bottom-link phone-bottom-link-active" : "phone-bottom-link"}
             aria-current={activeSection === "ai-team" ? "page" : undefined}
-            aria-label="Talk to XiAV"
+            aria-label={messages.common.talkToXiav}
           >
             <TalkIcon />
-            <span>Talk</span>
+            <span>{messages.common.talk}</span>
           </Link>
           <Link
-            href="/dashboard/plans"
-            className={activeSection === "plans" ? "phone-bottom-link phone-bottom-link-active" : "phone-bottom-link"}
-            aria-current={activeSection === "plans" ? "page" : undefined}
-            aria-label="More"
+            href="/dashboard/settings"
+            className={activeSection === "settings" || activeSection === "plans" ? "phone-bottom-link phone-bottom-link-active" : "phone-bottom-link"}
+            aria-current={activeSection === "settings" || activeSection === "plans" ? "page" : undefined}
+            aria-label={messages.common.more}
           >
             <MoreIcon />
-            <span>More</span>
+            <span>{messages.common.more}</span>
           </Link>
         </nav>
         <span className="sr-only">{email}</span>

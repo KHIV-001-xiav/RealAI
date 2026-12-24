@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
 import { readPassword } from "@/lib/auth/password";
+import { getRequestMessages } from "@/lib/i18n/server";
 
 export type AuthActionState = {
   error: string | null;
@@ -21,10 +22,11 @@ export async function signInAction(
   _previousState: AuthActionState,
   formData: FormData,
 ): Promise<AuthActionState> {
+  const { messages } = await getRequestMessages();
   if (!isSupabaseConfigured()) {
     return {
       ...emptyState,
-      error: "Authentication is not configured yet. Add the Supabase environment variables.",
+      error: messages.auth.notConfigured,
     };
   }
 
@@ -32,7 +34,7 @@ export async function signInAction(
   const password = readPassword(formData);
 
   if (!email || !password) {
-    return { ...emptyState, error: "Enter both your email and password." };
+    return { ...emptyState, error: messages.auth.needEmailPassword };
   }
 
   const supabase = await createClient();
@@ -41,7 +43,7 @@ export async function signInAction(
   if (error) {
     return {
       ...emptyState,
-      error: "We could not sign you in. Check your email and password, then try again.",
+      error: messages.auth.signInFailed,
     };
   }
 
@@ -52,10 +54,11 @@ export async function signUpAction(
   _previousState: AuthActionState,
   formData: FormData,
 ): Promise<AuthActionState> {
+  const { messages } = await getRequestMessages();
   if (!isSupabaseConfigured()) {
     return {
       ...emptyState,
-      error: "Authentication is not configured yet. Add the Supabase environment variables.",
+      error: messages.auth.notConfigured,
     };
   }
 
@@ -66,15 +69,15 @@ export async function signUpAction(
   const password = readPassword(formData);
 
   if (!email || !password) {
-    return { ...emptyState, error: "Enter your email and create a password." };
+    return { ...emptyState, error: messages.auth.needEmailCreate };
   }
 
   if (displayName.length > 80) {
-    return { ...emptyState, error: "Keep your name under 80 characters." };
+    return { ...emptyState, error: messages.auth.nameTooLong };
   }
 
   if (password.length < 8) {
-    return { ...emptyState, error: "Use a password with at least 8 characters." };
+    return { ...emptyState, error: messages.auth.passwordShort };
   }
 
   const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000").replace(/\/$/, "");
@@ -92,7 +95,7 @@ export async function signUpAction(
   if (error) {
     return {
       ...emptyState,
-      error: "We could not create your account. Check your details and try again.",
+      error: messages.auth.signUpFailed,
     };
   }
 
@@ -108,7 +111,7 @@ export async function signUpAction(
 
   return {
     ...emptyState,
-    message: "Your account request is ready. Check your email for the confirmation link, then return here to sign in.",
+    message: messages.auth.confirmEmail,
   };
 }
 

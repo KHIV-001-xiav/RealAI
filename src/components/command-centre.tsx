@@ -3,8 +3,9 @@
 import { useState, type FormEvent } from "react";
 import { createCustomerWithApproval, createProductWithApproval, recordReceivedStockWithApproval } from "@/app/dashboard/agent-actions";
 import { isProductCreationCommand, parseProductDraft, type SpokenProductDraft } from "../../apps/mobile/src/lib/spoken-product-parser";
-import { pickNaturalVoice, speechPlaybackOptions } from "@/lib/speech/pick-voice";
-import { toSpokenText } from "@/lib/speech/to-spoken-text";
+import { speechRecognitionLang } from "@/lib/speech/pick-voice";
+import { speakXiavText, stopXiavSpeech, sunbirdSpeechConfigured, transcribeRecordedSpeech } from "@/lib/speech/play-xiav-speech";
+import { useI18n } from "@/components/i18n-provider";
 
 type SpeechAlternative = { transcript: string };
 type SpeechResult = { [index: number]: SpeechAlternative; isFinal: boolean };
@@ -139,6 +140,7 @@ export function CommandCentre({
   products: AgentProductChoice[];
   initialCommand?: string;
 }) {
+  const { locale, t } = useI18n();
   const [command, setCommand] = useState(initialCommand);
   const [listening, setListening] = useState(false);
   const [notice, setNotice] = useState("");
@@ -239,58 +241,82 @@ export function CommandCentre({
   }
 
   function toggleReplySpeech() {
-    if (typeof window === "undefined" || !("speechSynthesis" in window)) {
-      setNotice("Spoken replies are not supported in this browser. You can read the text reply instead.");
-      return;
-    }
-
     if (speaking) {
-      window.speechSynthesis.cancel();
+      stopXiavSpeech();
       setSpeaking(false);
       return;
     }
 
     if (!reply.trim()) return;
-    speakCleanText(reply);
+    void speakCleanText(reply);
   }
 
-  function speakCleanText(text: string) {
-    if (typeof window === "undefined" || !("speechSynthesis" in window)) return;
-    const spoken = toSpokenText(text);
-    if (!spoken) return;
-    const utterance = new SpeechSynthesisUtterance(spoken);
-    const options = speechPlaybackOptions();
-    utterance.lang = options.language;
-    utterance.rate = options.rate;
-    const voice = pickNaturalVoice(window.speechSynthesis.getVoices());
-    if (voice) utterance.voice = voice as SpeechSynthesisVoice;
-    utterance.onend = () => setSpeaking(false);
-    utterance.onerror = () => {
-      setSpeaking(false);
-      setNotice("XiAV could not speak just now. You can still read the answer.");
-    };
-
-    window.speechSynthesis.cancel();
-    window.speechSynthesis.speak(utterance);
+  async function speakCleanText(text: string) {
     setSpeaking(true);
+    const result = await speakXiavText(text, locale);
+    if (!result.spoken) setNotice(t("talk.speakFailed"));
+    else if (result.fallbackNote) {
+      setNotice(locale === "lg" ? t("talk.lugandaVoice") : t("talk.swahiliVoiceMissing"));
+    }
+    setSpeaking(false);
   }
 
-  function startListening() {
+  async function startListening() {
     if (typeof window === "undefined") return;
+
+    if (listening) {
+      setListening(false);
+      return;
+    }
+
+    const useSunbird = (locale === "lg" || locale === "sw") && await sunbirdSpeechConfigured();
+    if (useSunbird && navigator.mediaDevices?.getUserMedia && typeof MediaRecorder !== "undefined") {
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        const recorder = new MediaRecorder(stream);
+        const chunks: BlobPart[] = [];
+        recorder.ondataavailable = (event) => {
+          if (event.data.size > 0) chunks.push(event.data);
+        };
+        recorder.onstop = () => {
+          stream.getTracks().forEach((track) => track.stop());
+          const blob = new Blob(chunks, { type: recorder.mimeType || "audio/webm" });
+          setNotice(t("talk.transcribing"));
+          void transcribeRecordedSpeech(blob, locale).then((text) => {
+            if (text) {
+              setCommand(text);
+              setUsedVoice(true);
+              setNotice("");
+            } else {
+              setNotice(locale === "lg" ? t("talk.lugandaVoice") : t("talk.voiceStopped"));
+            }
+          });
+        };
+        setNotice(t("talk.recording"));
+        setListening(true);
+        recorder.start();
+        window.setTimeout(() => {
+          if (recorder.state === "recording") recorder.stop();
+          setListening(false);
+        }, 8000);
+      } catch {
+        setListening(false);
+        setNotice(t("talk.micBlocked"));
+      }
+      return;
+    }
 
     const speechWindow = window as SpeechWindow;
     const SpeechRecognitionApi =
       speechWindow.SpeechRecognition || speechWindow.webkitSpeechRecognition;
 
     if (!SpeechRecognitionApi) {
-      setNotice(
-        "Voice capture is not supported in this browser. Type your request instead.",
-      );
+      setNotice(locale === "lg" ? t("talk.lugandaVoice") : t("talk.voiceUnsupported"));
       return;
     }
 
     const recognition = new SpeechRecognitionApi();
-    recognition.lang = "en-UG";
+    recognition.lang = speechRecognitionLang(locale);
     recognition.interimResults = true;
     recognition.continuous = false;
     recognition.onresult = (event) => {
@@ -308,31 +334,31 @@ export function CommandCentre({
       setListening(false);
       const message =
         event.error === "not-allowed" || event.error === "service-not-allowed"
-          ? "Microphone access is blocked. Allow microphone access for this site in your browser settings."
+          ? t("talk.micBlocked")
           : event.error === "no-speech"
-            ? "I did not hear anything. Tap the microphone and try again."
-            : "Voice capture stopped. You can type your request instead.";
+            ? t("talk.noHear")
+            : locale === "lg"
+              ? t("talk.lugandaVoice")
+              : t("talk.voiceStopped");
       setNotice(message);
     };
     recognition.onend = () => setListening(false);
 
-    setNotice("Listening… Speak clearly.");
+    setNotice(t("talk.listeningSpeak"));
     setListening(true);
 
     try {
       recognition.start();
     } catch {
       setListening(false);
-      setNotice("The microphone could not start. Please try again.");
+      setNotice(locale === "lg" ? t("talk.lugandaVoice") : t("talk.micFailed"));
     }
   }
 
   async function reviewCommand(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!command.trim() || running) return;
-    if (typeof window !== "undefined" && "speechSynthesis" in window) {
-      window.speechSynthesis.cancel();
-    }
+    stopXiavSpeech();
     setSpeaking(false);
 
     if (isProductCreationCommand(command.trim())) {
@@ -427,7 +453,7 @@ export function CommandCentre({
         method: "POST",
         credentials: "same-origin",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ message: command.trim(), workspaceId, voiceMode: usedVoice }),
+        body: JSON.stringify({ message: command.trim(), workspaceId, voiceMode: usedVoice, locale }),
       });
       const result = await response.json().catch(() => null) as
         | { ok?: boolean; message?: string; error?: string; toolsUsed?: string[]; pendingApprovals?: Array<{ id: string; title: string }> }
@@ -444,7 +470,7 @@ export function CommandCentre({
       setNotice(pendingCount
         ? "XiAV prepared " + pendingCount + " change(s) for your OK. Open Waiting for your OK. Nothing has been saved yet."
         : "Answer ready. No business records were changed.");
-      if (usedVoice) speakCleanText(nextReply);
+      if (usedVoice) void speakCleanText(nextReply);
     } catch {
       setNotice("XiAV could not reach its AI reasoning service. Please try again.");
     } finally {
@@ -456,13 +482,11 @@ export function CommandCentre({
     <section className="ai-team-section" aria-labelledby="ai-team-title">
       <div className="ai-team-heading">
         <div>
-          <p className="eyebrow">YOUR HELPERS</p>
-          <h2 id="ai-team-title">Talk to XiAV</h2>
-          <p className="muted">
-            Ask in plain words. XiAV answers simply and waits for your OK before changing records.
-          </p>
+          <p className="eyebrow">{t("talk.helpersEyebrow")}</p>
+          <h2 id="ai-team-title">{t("talk.title")}</h2>
+          <p className="muted">{t("talk.helpersHelp")}</p>
         </div>
-        <span className="agent-count">6 helpers</span>
+        <span className="agent-count">{t("talk.helperCount")}</span>
       </div>
 
       <div className="agent-grid">
@@ -488,32 +512,30 @@ export function CommandCentre({
       <div className="agent-readiness-note">
         <span className="readiness-indicator" />
         <div>
-          <strong>XiAV can look at your real records and wait for your OK</strong>
-          <p>
-            Ask about stock, customers and orders. Adding a product, customer or new stock waits until you say yes.
-          </p>
+          <strong>{t("talk.readyTitle")}</strong>
+          <p>{t("talk.readyHelp")}</p>
         </div>
       </div>
 
       <section className="voice-panel" aria-labelledby="voice-panel-title">
         <div className="voice-panel-copy">
-          <p className="eyebrow">SPEAK OR TYPE</p>
-          <h2 id="voice-panel-title">Ask XiAV</h2>
-          <p className="muted">
-            Speak or type in everyday words. XiAV can check your shop and prepare changes, but important actions wait for your OK.
-          </p>
+          <p className="eyebrow">{t("talk.speakEyebrow")}</p>
+          <h2 id="voice-panel-title">{t("talk.ask")}</h2>
+          <p className="muted">{t("talk.speakHelp")}</p>
+          {locale === "lg" ? <p className="muted">{t("talk.lugandaVoice")}</p> : null}
+          {locale === "sw" ? <p className="muted">{t("talk.swahiliVoiceMissing")}</p> : null}
         </div>
 
         {workspaces.length > 1 && (
           <label className="customer-approval-field" htmlFor="xiav-agent-workspace">
-            <span>Which business is this about?</span>
+            <span>{t("talk.whichBusiness")}</span>
             <select
               id="xiav-agent-workspace"
               value={selectedWorkspaceId}
               onChange={(event) => setSelectedWorkspaceId(event.target.value)}
               disabled={running}
             >
-              <option value="">Choose your business</option>
+              <option value="">{t("cash.chooseBusiness")}</option>
               {workspaces.map((workspace) => (
                 <option key={workspace.id} value={workspace.id}>{workspace.name}</option>
               ))}
@@ -521,25 +543,25 @@ export function CommandCentre({
           </label>
         )}
         {workspaces.length === 1 && (
-          <p className="voice-permission-hint">Using business: <strong>{workspaces[0].name}</strong></p>
+          <p className="voice-permission-hint">{t("talk.usingBusiness")} <strong>{workspaces[0].name}</strong></p>
         )}
         <form className="voice-command-form" onSubmit={reviewCommand}>
           <label className="sr-only" htmlFor="xiav-command">
-            Your request for XiAV
+            {t("talk.yourRequest")}
           </label>
           <input
             id="xiav-command"
             value={command}
             onChange={(event) => setCommand(event.target.value)}
-            placeholder="e.g. How much did I keep today? Or: add customer Jane, phone 07…"
+            placeholder={t("talk.placeholder")}
             maxLength={1000}
             disabled={running}
           />
           <button
             className={listening ? "mic-button mic-button-active" : "mic-button"}
             type="button"
-            onClick={startListening}
-            aria-label={listening ? "Listening to your voice" : "Start voice input"}
+            onClick={() => void startListening()}
+            aria-label={listening ? t("talk.listeningVoice") : t("talk.startVoice")}
             aria-pressed={listening}
           >
             <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -548,11 +570,11 @@ export function CommandCentre({
             </svg>
           </button>
           <button className="button button-primary command-review-button" type="submit" disabled={!command.trim() || running}>
-            {running ? "Working…" : "Ask XiAV"}
+            {running ? t("common.working") : t("talk.ask")}
           </button>
         </form>
         <p className="voice-status" aria-live="polite">
-          {notice || (listening ? "Listening…" : "Tap the microphone to speak.")}
+          {notice || (listening ? t("talk.listening") : t("talk.tapMic"))}
         </p>
         {productDraft && (
           <section className="customer-approval-panel" aria-label="Review new product">
@@ -701,15 +723,15 @@ export function CommandCentre({
           <div className="agent-reply-wrap">
             <p className="agent-reply" role="status">{reply}</p>
             <button type="button" className="agent-read-aloud-button" onClick={toggleReplySpeech}>
-              {speaking ? "Stop speaking" : "Hear the answer"}
+              {speaking ? t("today.stopSpeaking") : t("talk.hear")}
             </button>
             {notice.includes("Approvals") && (
-              <a className="button button-secondary" href="/dashboard/approvals">See what needs your OK</a>
+              <a className="button button-secondary" href="/dashboard/approvals">{t("talk.seeOk")}</a>
             )}
           </div>
         )}
         <p className="voice-permission-hint">
-          Your browser may ask for microphone permission the first time.
+          {t("talk.micHint")}
         </p>
       </section>
     </section>

@@ -9,6 +9,7 @@ import {
   type CashBookKind,
 } from "@/lib/cash-book/totals";
 import { resolveCurrency } from "@/lib/money/currency";
+import { getRequestMessages } from "@/lib/i18n/server";
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
@@ -21,8 +22,9 @@ export async function recordCashBookEntry(input: {
   description: string;
   category?: string;
 }): Promise<CashBookActionResult> {
+  const { messages } = await getRequestMessages();
   if (!isSupabaseConfigured()) {
-    return { ok: false, message: "XiAV is not connected yet. Please try again later." };
+    return { ok: false, message: messages.cash.notConnected };
   }
 
   const organizationId = input.organizationId.trim();
@@ -33,26 +35,26 @@ export async function recordCashBookEntry(input: {
   const allowedCategories = kind === "sale" ? CASH_BOOK_SALE_CATEGORIES : CASH_BOOK_EXPENSE_CATEGORIES;
 
   if (!UUID_PATTERN.test(organizationId)) {
-    return { ok: false, message: "Choose your business first." };
+    return { ok: false, message: messages.cash.chooseFirst };
   }
   if (kind !== "sale" && kind !== "expense") {
-    return { ok: false, message: "Choose sale or expense." };
+    return { ok: false, message: messages.cash.chooseKind };
   }
   if (!Number.isFinite(amount) || amount <= 0 || amount > 1_000_000_000) {
-    return { ok: false, message: "Enter the amount of money." };
+    return { ok: false, message: messages.cash.enterAmount };
   }
   if (description.length < 1 || description.length > 180) {
-    return { ok: false, message: "Write a short note about what this money was for." };
+    return { ok: false, message: messages.cash.writeNote };
   }
   if (category && !(allowedCategories as readonly string[]).includes(category)) {
-    return { ok: false, message: "Choose a category from the list, or leave it empty." };
+    return { ok: false, message: messages.cash.chooseCategory };
   }
 
   const supabase = await createClient();
   const { data: claimsData, error: claimsError } = await supabase.auth.getClaims();
   const userId = claimsData?.claims?.sub;
   if (claimsError || typeof userId !== "string") {
-    return { ok: false, message: "Please sign in again." };
+    return { ok: false, message: messages.cash.signInAgain };
   }
 
   const [{ data: membership }, { data: organization }] = await Promise.all([
@@ -70,10 +72,10 @@ export async function recordCashBookEntry(input: {
   ]);
 
   if (!membership || organization?.is_archived !== false) {
-    return { ok: false, message: "You cannot save money records for that business." };
+    return { ok: false, message: messages.cash.cannotSave };
   }
   if (!["owner", "admin", "manager", "staff"].includes(membership.role)) {
-    return { ok: false, message: "This account can look, but cannot save money records." };
+    return { ok: false, message: messages.cash.lookOnly };
   }
 
   const { error } = await supabase.from("cash_book_entries").insert({
@@ -88,11 +90,11 @@ export async function recordCashBookEntry(input: {
 
   if (error) {
     logTechnicalError("cash book save", error);
-    return { ok: false, message: friendlyError(error.message, "XiAV could not save that money record. Please try again.") };
+    return { ok: false, message: friendlyError(error.message, messages.cash.saveFailed) };
   }
 
   return {
     ok: true,
-    message: kind === "sale" ? "Sale saved." : "Expense saved.",
+    message: kind === "sale" ? messages.cash.saleSaved : messages.cash.expenseSaved,
   };
 }

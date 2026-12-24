@@ -11,7 +11,7 @@ import type { MapPin } from "@/components/maps/delivery-map-inner";
 
 export type HomeStory = {
   id: string;
-  label: string;
+  labelKey: "home.newOrder" | "home.lowStock" | "home.riderComing" | "home.supplierReplied";
   href: string;
   imagePath: string | null;
   icon: "orders" | "inventory" | "riders" | "suppliers";
@@ -20,15 +20,19 @@ export type HomeStory = {
 export type NeedsYouItem = {
   id: string;
   title: string;
+  titleKey?: string;
+  titleVars?: Record<string, string | number>;
   detail: string;
+  detailKey?: string;
   href: string;
   action: "Approve" | "Reorder" | "Track" | "Open";
 };
 
 export type HelperStatus = {
   id: string;
-  name: string;
-  line: string;
+  nameKey: string;
+  lineKey: string;
+  lineVars?: Record<string, string | number>;
   tone: "ok" | "attention" | "idle";
 };
 
@@ -57,12 +61,12 @@ const EMPTY_HOME: HomeDashboardData = {
   stories: [],
   needsYou: [],
   helpers: [
-    { id: "sales", name: "Sales", line: "Nothing waiting", tone: "idle" },
-    { id: "marketing", name: "Marketing", line: "Add a product to draft an advert", tone: "idle" },
-    { id: "stock", name: "Stock", line: "Nothing waiting", tone: "idle" },
-    { id: "money", name: "Money", line: "No sales yet today", tone: "idle" },
-    { id: "delivery", name: "Delivery", line: "No deliveries out", tone: "idle" },
-    { id: "supplies", name: "Supplies", line: "Nothing waiting", tone: "idle" },
+    { id: "sales", nameKey: "home.helperSales", lineKey: "home.nothingWaiting", tone: "idle" },
+    { id: "marketing", nameKey: "home.helperMarketing", lineKey: "home.addProductAdvert", tone: "idle" },
+    { id: "stock", nameKey: "home.helperStock", lineKey: "home.nothingWaiting", tone: "idle" },
+    { id: "money", nameKey: "home.helperMoney", lineKey: "home.noSalesYet", tone: "idle" },
+    { id: "delivery", nameKey: "home.helperDelivery", lineKey: "home.noDeliveriesOut", tone: "idle" },
+    { id: "supplies", nameKey: "home.helperSupplies", lineKey: "home.nothingWaiting", tone: "idle" },
   ],
   deliveryPins: [],
   notificationCount: null,
@@ -200,7 +204,7 @@ export async function loadHomeDashboardData(): Promise<HomeDashboardData> {
     for (const request of newOrders.slice(0, 2)) {
       stories.push({
         id: "order-" + request.id,
-        label: "New order",
+        labelKey: "home.newOrder",
         href: "/dashboard/orders",
         imagePath: null,
         icon: "orders",
@@ -209,7 +213,7 @@ export async function loadHomeDashboardData(): Promise<HomeDashboardData> {
     for (const product of lowStock.slice(0, 2)) {
       stories.push({
         id: "stock-" + product.id,
-        label: "Low stock",
+        labelKey: "home.lowStock",
         href: "/dashboard/inventory",
         imagePath: typeof product.image_path === "string" ? product.image_path : null,
         icon: "inventory",
@@ -218,7 +222,7 @@ export async function loadHomeDashboardData(): Promise<HomeDashboardData> {
     for (const job of deliveries.slice(0, 2)) {
       stories.push({
         id: "rider-" + job.id,
-        label: "Rider coming",
+        labelKey: "home.riderComing",
         href: "/dashboard/riders",
         imagePath: null,
         icon: "riders",
@@ -227,7 +231,7 @@ export async function loadHomeDashboardData(): Promise<HomeDashboardData> {
     for (const purchase of supplierReplies.slice(0, 2)) {
       stories.push({
         id: "supplier-" + purchase.id,
-        label: "Supplier replied",
+        labelKey: "home.supplierReplied",
         href: "/dashboard/supplies",
         imagePath: null,
         icon: "suppliers",
@@ -241,6 +245,7 @@ export async function loadHomeDashboardData(): Promise<HomeDashboardData> {
         id: "approval-" + approval.id,
         title: approval.title,
         detail: "Waiting for your OK",
+        detailKey: "home.waitingOk",
         href: "/dashboard/approvals",
         action: "Approve",
       });
@@ -250,7 +255,10 @@ export async function loadHomeDashboardData(): Promise<HomeDashboardData> {
       needsYou.push({
         id: "order-" + request.id,
         title: "New order " + request.request_number,
+        titleKey: "home.newOrderNumber",
+        titleVars: { number: request.request_number },
         detail: request.customer_name || "Customer order",
+        detailKey: request.customer_name ? undefined : "home.customerOrder",
         href: "/dashboard/orders",
         action: "Approve",
       });
@@ -260,7 +268,10 @@ export async function loadHomeDashboardData(): Promise<HomeDashboardData> {
       needsYou.push({
         id: "stock-" + product.id,
         title: product.name + " is running low",
+        titleKey: "home.runningLow",
+        titleVars: { name: product.name },
         detail: "Reorder when you are ready",
+        detailKey: "home.reorderWhenReady",
         href: "/dashboard/supplies",
         action: "Reorder",
       });
@@ -270,7 +281,9 @@ export async function loadHomeDashboardData(): Promise<HomeDashboardData> {
       needsYou.push({
         id: "delivery-" + job.id,
         title: "Delivery on the way",
+        titleKey: "home.deliveryOnWay",
         detail: job.dropoff_landmark || "Open riders to track it",
+        detailKey: job.dropoff_landmark ? undefined : "home.openRiders",
         href: "/dashboard/riders",
         action: "Track",
       });
@@ -282,6 +295,7 @@ export async function loadHomeDashboardData(): Promise<HomeDashboardData> {
           id: "activity-" + row.id,
           title: row.title,
           detail: row.detail || "Open this to finish it.",
+          detailKey: row.detail ? undefined : "home.finishThis",
           href: row.href || "/dashboard",
           action: "Open",
         });
@@ -303,38 +317,42 @@ export async function loadHomeDashboardData(): Promise<HomeDashboardData> {
     const helpers: HelperStatus[] = [
       {
         id: "sales",
-        name: "Sales",
-        line: newOrders.length ? newOrders.length + " new order" + (newOrders.length === 1 ? "" : "s") : "Nothing waiting",
+        nameKey: "home.helperSales",
+        lineKey: newOrders.length ? (newOrders.length === 1 ? "home.newOrders" : "home.newOrdersMany") : "home.nothingWaiting",
+        lineVars: newOrders.length ? { count: newOrders.length } : undefined,
         tone: newOrders.length ? "attention" : "ok",
       },
       {
         id: "marketing",
-        name: "Marketing",
-        line: products.length ? "Ready to draft an advert from your products" : "Add a product to draft an advert",
+        nameKey: "home.helperMarketing",
+        lineKey: products.length ? "home.readyAdvert" : "home.addProductAdvert",
         tone: products.length ? "ok" : "idle",
       },
       {
         id: "stock",
-        name: "Stock",
-        line: !stockSnapshot.complete ? "Stock count is not ready" : lowStock.length ? lowStock.length + " item" + (lowStock.length === 1 ? "" : "s") + " low" : "Nothing waiting",
+        nameKey: "home.helperStock",
+        lineKey: !stockSnapshot.complete ? "home.stockNotReady" : lowStock.length ? (lowStock.length === 1 ? "home.itemsLow" : "home.itemsLowMany") : "home.nothingWaiting",
+        lineVars: lowStock.length ? { count: lowStock.length } : undefined,
         tone: !stockSnapshot.complete ? "idle" : lowStock.length ? "attention" : "ok",
       },
       {
         id: "money",
-        name: "Money",
-        line: todayCash.saleCount + todayCash.confirmedOrderCount > 0 ? "Today’s money is on the wallet card" : "No sales yet today",
+        nameKey: "home.helperMoney",
+        lineKey: todayCash.saleCount + todayCash.confirmedOrderCount > 0 ? "home.moneyOnWallet" : "home.noSalesYet",
         tone: todayCash.saleCount + todayCash.confirmedOrderCount > 0 ? "ok" : "idle",
       },
       {
         id: "delivery",
-        name: "Delivery",
-        line: deliveries.length ? deliveries.length + " deliver" + (deliveries.length === 1 ? "y" : "ies") + " out" : "No deliveries out",
+        nameKey: "home.helperDelivery",
+        lineKey: deliveries.length ? (deliveries.length === 1 ? "home.deliveryOut" : "home.deliveriesOut") : "home.noDeliveriesOut",
+        lineVars: deliveries.length ? { count: deliveries.length } : undefined,
         tone: deliveries.length ? "attention" : "ok",
       },
       {
         id: "supplies",
-        name: "Supplies",
-        line: purchases.length ? purchases.length + " supply order" + (purchases.length === 1 ? "" : "s") + " open" : "Nothing waiting",
+        nameKey: "home.helperSupplies",
+        lineKey: purchases.length ? (purchases.length === 1 ? "home.supplyOpen" : "home.suppliesOpen") : "home.nothingWaiting",
+        lineVars: purchases.length ? { count: purchases.length } : undefined,
         tone: purchases.length ? "attention" : "ok",
       },
     ];

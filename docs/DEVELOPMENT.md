@@ -68,6 +68,7 @@ Apply the new files in `supabase/migrations` before expecting the approval inbox
 - `20261224191000_xiav_loop_public_tokens.sql`
 - `20261224192000_xiav_reorder_and_receive.sql`
 - `20261224193000_xiav_map_locations.sql`
+- `20261224210000_xiav_preferred_locale.sql`
 
 Until the cash book migration is applied, confirmed orders still count as money in, but extra walk-in sales and expenses cannot be saved.
 
@@ -75,7 +76,9 @@ Until those migrations are applied, draft orders still save, but Confirm sale / 
 
 ## XiAV business command centre
 
-The signed-in dashboard exposes a voice-first command panel. The browser sends typed or recognised speech to server actions; those actions call Supabase through the signed-in user's cookie session. There is no service-role key in the browser. Replies can also be read aloud with the browser's speech-synthesis feature; this is device/browser text-to-speech, not a generated AI voice.
+The signed-in dashboard exposes a voice-first command panel. The browser sends typed or recognised speech to server actions; those actions call Supabase through the signed-in user's cookie session. There is no service-role key in the browser. Replies can also be read aloud with the browser's speech-synthesis feature.
+
+When `SUNBIRD_API_KEY` is set, XiAV can speak and hear Luganda (`lug`) and Swahili (`swa`) through Sunbird AI. The key stays on the server. Browser speech remains the fallback if the key is missing or Sunbird fails. Apply `SUNBIRD_API_KEY` only as a server environment variable.
 
 ### Read-only commands
 

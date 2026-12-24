@@ -5,9 +5,20 @@ import { isPublicToken, toPublicDeliveryView } from "@/lib/tokens/public-access"
 import { DeliveryActions } from "@/components/public-loop-forms";
 import { DeliveryMap, DirectionsButton } from "@/components/maps/delivery-map";
 import { asLatLng, googleMapsDirectionsUrl } from "@/lib/maps/geo";
+import { I18nProvider } from "@/components/i18n-provider";
+import { LanguageGlobe } from "@/components/language-picker";
+import { getPublicPageMessages } from "@/lib/i18n/server";
 
 export const dynamic = "force-dynamic";
 export const metadata = { robots: { index: false, follow: false } };
+
+function statusLabel(status: string, messages: Awaited<ReturnType<typeof getPublicPageMessages>>["messages"]) {
+  if (status === "waiting_for_rider") return messages.public.waitingRider;
+  if (status === "picked_up") return messages.public.picked_up;
+  if (status === "delivered") return messages.public.delivered;
+  if (status === "cancelled") return messages.public.cancelled;
+  return status.replaceAll("_", " ");
+}
 
 export default async function DeliveryPage({ params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;
@@ -22,31 +33,35 @@ export default async function DeliveryPage({ params }: { params: Promise<{ token
   const dropoff = asLatLng(job.dropoff_latitude, job.dropoff_longitude);
   const rider = asLatLng(job.rider_latitude, job.rider_longitude);
   const pickupOrigin = rider ?? pickup;
+  const { locale, messages } = await getPublicPageMessages(job.shop_locale);
 
   return (
-    <main className="public-loop-page">
-      <p className="eyebrow">DELIVERY JOB</p>
-      <h1>{job.business_name}</h1>
-      <p>Order {job.order_number}</p>
-      <p>Status: {job.status.replaceAll("_", " ")}</p>
-      <p>Pickup: {job.pickup_landmark || "Shop"}</p>
-      <p>Drop-off: {job.dropoff_landmark || "Ask the shop"}</p>
-      <p>Items: {job.item_count}</p>
-      <DeliveryMap
-        startOpen
-        pins={[
-          pickup ? { id: "pickup", label: "Pickup", point: pickup, color: "#4b8cff" } : null,
-          dropoff ? { id: "dropoff", label: "Drop-off", point: dropoff, color: "#4be0df" } : null,
-          rider ? { id: "rider", label: "Your base", point: rider, color: "#f3c36b" } : null,
-        ].filter((pin): pin is NonNullable<typeof pin> => pin !== null)}
-      />
-      {pickupOrigin && pickup && (
-        <DirectionsButton href={googleMapsDirectionsUrl(pickupOrigin, pickup)} label="Get directions to pickup" />
-      )}
-      {pickup && dropoff && (
-        <DirectionsButton href={googleMapsDirectionsUrl(pickup, dropoff)} label="Get directions to drop-off" />
-      )}
-      <DeliveryActions token={token} status={job.status} />
-    </main>
+    <I18nProvider locale={locale}>
+      <main className="public-loop-page">
+        <div className="public-language"><LanguageGlobe publicPage /></div>
+        <p className="eyebrow">{messages.public.deliveryJob}</p>
+        <h1>{job.business_name}</h1>
+        <p>{messages.public.order.replace("{number}", job.order_number)}</p>
+        <p>{messages.public.status.replace("{status}", statusLabel(job.status, messages))}</p>
+        <p>{messages.public.pickup.replace("{place}", job.pickup_landmark || messages.public.shop)}</p>
+        <p>{messages.public.dropoff.replace("{place}", job.dropoff_landmark || messages.public.askShop)}</p>
+        <p>{messages.public.items.replace("{count}", String(job.item_count))}</p>
+        <DeliveryMap
+          startOpen
+          pins={[
+            pickup ? { id: "pickup", label: messages.ordersLoop.pickup, point: pickup, color: "#4b8cff" } : null,
+            dropoff ? { id: "dropoff", label: messages.ordersLoop.dropoff, point: dropoff, color: "#4be0df" } : null,
+            rider ? { id: "rider", label: messages.public.yourBase, point: rider, color: "#f3c36b" } : null,
+          ].filter((pin): pin is NonNullable<typeof pin> => pin !== null)}
+        />
+        {pickupOrigin && pickup && (
+          <DirectionsButton href={googleMapsDirectionsUrl(pickupOrigin, pickup)} label={messages.public.toPickup} />
+        )}
+        {pickup && dropoff && (
+          <DirectionsButton href={googleMapsDirectionsUrl(pickup, dropoff)} label={messages.public.toDropoff} />
+        )}
+        <DeliveryActions token={token} status={job.status} />
+      </main>
+    </I18nProvider>
   );
 }
