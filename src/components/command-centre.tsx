@@ -378,7 +378,7 @@ export function CommandCentre({ workspaces, products }: { workspaces: WorkspaceC
         return;
       }
       setCustomerDraft(proposedCustomer);
-      setSelectedWorkspaceId(workspaces.length === 1 ? workspaces[0].id : "");
+      setSelectedWorkspaceId(selectedWorkspaceId || (workspaces.length === 1 ? workspaces[0].id : ""));
       setReply("");
       setNotice("Review the customer details and approve before XiAV saves anything.");
       return;

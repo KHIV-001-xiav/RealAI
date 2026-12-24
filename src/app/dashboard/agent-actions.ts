@@ -2,9 +2,10 @@
 
 import { createClient } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
+import { loadStockQuantities } from "@/lib/inventory/stock-quantities";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-export type AgentReply = { ok: boolean; message: string };
+export type AgentReply = { ok: boolean; message: string; productId?: string };
 
 function formatAmount(value: number): string {
   return new Intl.NumberFormat("en-UG", {
@@ -70,14 +71,19 @@ export async function runBusinessCommand(command: string): Promise<AgentReply> {
     if (error) return { ok: false, message: "I couldn't read your inventory. Check your workspace access and try again." };
 
     const ids = (products ?? []).map((product) => product.id);
-    const { data: movements, error: movementError } = ids.length
-      ? await supabase.from("stock_movements").select("product_id, quantity_delta").in("organization_id", organizationIds).in("product_id", ids)
-      : { data: [], error: null };
-    if (movementError) return { ok: false, message: "I found your products but couldn't calculate stock movements." };
-
-    const stockByProduct = new Map<string, number>();
-    for (const movement of movements ?? []) {
-      stockByProduct.set(movement.product_id, (stockByProduct.get(movement.product_id) ?? 0) + Number(movement.quantity_delta));
+    let stockByProduct = new Map<string, number>();
+    try {
+      const snapshot = await loadStockQuantities({
+        supabase,
+        organizationIds,
+        productIds: ids,
+      });
+      if (!snapshot.complete) {
+        return { ok: false, message: "I found your products but couldn't calculate a complete stock total from the inventory ledger." };
+      }
+      stockByProduct = snapshot.quantities;
+    } catch {
+      return { ok: false, message: "I found your products but couldn't calculate stock movements." };
     }
     if (!products?.length) return { ok: true, message: "Your inventory is empty. Add products and record opening stock to start tracking quantities." };
 
@@ -411,11 +417,106 @@ export async function createProductWithApproval(
     };
   }
 
-  const saved = data as { name?: string; sku?: string; unit?: string; initial_quantity?: number };
+  const saved = data as { id?: string; name?: string; sku?: string; unit?: string; initial_quantity?: number };
   return {
     ok: true,
+    productId: typeof saved.id === "string" ? saved.id : undefined,
     message: `Product added: ${saved.name ?? name} (SKU ${saved.sku ?? sku}). Opening stock: ${Number(saved.initial_quantity ?? initialQuantity)} ${saved.unit ?? unit}.`,
   };
+}
+
+export type ProductPhotoUpdateInput = {
+  productId: string;
+  imagePath: string;
+  imageHash: string;
+};
+
+/** Attach or replace a seller-owned original product photograph. */
+export async function updateProductPhotoWithApproval(
+  input: ProductPhotoUpdateInput,
+): Promise<AgentReply> {
+  const productId = typeof input?.productId === "string" ? input.productId.trim() : "";
+  const imagePath = typeof input?.imagePath === "string" ? input.imagePath.trim() : "";
+  const imageHash = typeof input?.imageHash === "string" ? input.imageHash.trim().toLowerCase() : "";
+
+  if (!productId || !imagePath || !/^[a-f0-9]{64}$/.test(imageHash)) {
+    return { ok: false, message: "Choose a valid product photo and try again." };
+  }
+  if (!isSupabaseConfigured()) {
+    return { ok: false, message: "XiAV is not connected to its business database." };
+  }
+
+  const supabase = await createClient();
+  const { data: auth, error: authError } = await supabase.auth.getClaims();
+  const userId = auth?.claims?.sub;
+  if (authError || !userId) {
+    return { ok: false, message: "Your session has expired. Sign in again before updating this photo." };
+  }
+
+  const { data: product, error: productError } = await supabase
+    .from("products")
+    .select("id,organization_id,name,image_path")
+    .eq("id", productId)
+    .maybeSingle();
+
+  if (productError || !product) {
+    return { ok: false, message: "XiAV could not find that product in your workspace." };
+  }
+  const organizationId = product.organization_id as string;
+  if (!imagePath.startsWith(organizationId + "/") || !/^[A-Za-z0-9_-]+\.[A-Za-z0-9]+$/.test(imagePath.slice(organizationId.length + 1))) {
+    return { ok: false, message: "That photo does not belong to this business workspace." };
+  }
+  if (!(await isActiveWorkspace(supabase, organizationId))) {
+    return { ok: false, message: "This workspace is archived. Choose an active business workspace." };
+  }
+
+  const { data: membership, error: membershipError } = await supabase
+    .from("organization_members")
+    .select("role")
+    .eq("organization_id", organizationId)
+    .eq("user_id", userId)
+    .maybeSingle();
+
+  if (membershipError || !membership || !["owner", "admin", "manager"].includes(membership.role)) {
+    return { ok: false, message: "Only workspace owners, admins or managers can change product photos." };
+  }
+
+  const { data: duplicate, error: duplicateError } = await supabase
+    .from("products")
+    .select("id,name")
+    .eq("organization_id", organizationId)
+    .eq("image_hash", imageHash)
+    .neq("id", productId)
+    .maybeSingle();
+
+  if (duplicateError) {
+    return { ok: false, message: "XiAV could not check whether this photo is already used by another product." };
+  }
+  if (duplicate) {
+    return { ok: false, message: `This exact photo is already attached to ${duplicate.name}. Use that product record or take another photo.` };
+  }
+
+  const { data: updatedProduct, error: updateError } = await supabase
+    .from("products")
+    .update({ image_path: imagePath, image_hash: imageHash })
+    .eq("id", productId)
+    .eq("organization_id", organizationId)
+    .select("id")
+    .single();
+
+  if (updateError || !updatedProduct) {
+    if (updateError?.code === "23505") {
+      return { ok: false, message: "This exact photo is already attached to another product in this business." };
+    }
+    return { ok: false, message: "XiAV could not attach the photo to the product. Please retry." };
+  }
+
+  const oldPath = typeof product.image_path === "string" ? product.image_path : "";
+  if (oldPath && oldPath !== imagePath && oldPath.startsWith(organizationId + "/")) {
+    await supabase.storage.from("product-images").remove([oldPath]);
+  }
+
+  return { ok: true, message: `Photo updated for ${product.name}.` };
 }
 
 

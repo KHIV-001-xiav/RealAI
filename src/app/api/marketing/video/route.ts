@@ -2,7 +2,7 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 import { NextResponse, type NextRequest } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
-import { XIAV_VIDEO_CONFIG, estimateXiAVVideoCostUsd } from "@/lib/marketing/video-config";
+import { buildFalVideoQueueBody, estimateXiAVVideoCostUsd, XIAV_VIDEO_CONFIG } from "@/lib/marketing/video-config";
 
 export const runtime = "nodejs";
 export const maxDuration = 30;
@@ -181,7 +181,7 @@ export async function POST(request: NextRequest) {
 
   const productLabel = String(product.name ?? "the selected product").slice(0, 100);
   const prompt = [
-    "Create a polished, photorealistic product video lasting exactly " + durationSeconds + " seconds using the supplied product image as the visual reference.",
+    "Create a polished, photorealistic product video lasting exactly " + durationSeconds + " seconds using the supplied product image @image_1 as the visual reference.",
     "Product: " + productLabel + ".",
     "Keep the real product faithful to its original shape, packaging, material, colours, label, markings, proportions and visible details.",
     "Use subtle cinematic camera movement, gentle natural lighting and a clean realistic setting. The product remains the clear subject.",
@@ -197,17 +197,11 @@ export async function POST(request: NextRequest) {
         Authorization: "Key " + falKey,
         "Content-Type": "application/json",
       },
-      body: JSON.stringify({
-        input: {
-          start_image_url: imageUrl,
-          prompt,
-          duration: durationSeconds,
-          resolution: XIAV_VIDEO_CONFIG.resolution,
-          enable_safety_checker: true,
-          negative_prompt: "different product, changed packaging, altered logo, changed label, extra products, fake text, gibberish text, watermark, distorted shape, deformed object, blurry, low quality",
-          cfg_scale: 0.65,
-        },
-      }),
+      body: JSON.stringify(buildFalVideoQueueBody({
+        imageUrl,
+        prompt,
+        durationSeconds,
+      })),
       signal: AbortSignal.timeout(20_000),
       cache: "no-store",
     });
@@ -271,10 +265,17 @@ export async function GET(request: NextRequest) {
   }
 
   const statusBody = await statusResponse.json().catch(() => null) as
-    | { status?: unknown; queue_position?: unknown }
+    | { status?: unknown; queue_position?: unknown; error?: unknown }
     | null;
   if (!statusResponse.ok || typeof statusBody?.status !== "string") {
     return jsonError("XiAV could not read the video-generation status.", 502);
+  }
+
+  if (typeof statusBody.error === "string" && statusBody.error) {
+    return NextResponse.json(
+      { ok: false, status: statusBody.status, error: "The video service could not complete this preview. No post was published." },
+      { status: 200, headers: { "Cache-Control": "no-store" } },
+    );
   }
 
   if (statusBody.status === "IN_QUEUE" || statusBody.status === "IN_PROGRESS") {

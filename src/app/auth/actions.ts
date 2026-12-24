@@ -3,6 +3,7 @@
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
+import { readPassword } from "@/lib/auth/password";
 
 export type AuthActionState = {
   error: string | null;
@@ -28,8 +29,7 @@ export async function signInAction(
   }
 
   const email = readText(formData, "email").toLowerCase();
-  const passwordValue = formData.get("password");
-  const password = typeof passwordValue === "string" ? passwordValue : "";
+  const password = readPassword(formData);
 
   if (!email || !password) {
     return { ...emptyState, error: "Enter both your email and password." };
@@ -61,7 +61,9 @@ export async function signUpAction(
 
   const displayName = readText(formData, "name");
   const email = readText(formData, "email").toLowerCase();
-  const password = readText(formData, "password");
+  // Passwords must be preserved exactly as entered. Trimming them here would
+  // make sign-up inconsistent with sign-in.
+  const password = readPassword(formData);
 
   if (!email || !password) {
     return { ...emptyState, error: "Enter your email and create a password." };

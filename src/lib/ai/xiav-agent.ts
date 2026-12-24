@@ -1,6 +1,7 @@
 import { groq } from "@ai-sdk/groq";
 import { ToolLoopAgent, isStepCount, jsonSchema, tool } from "ai";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { resolveXiAVAIProvider } from "@/lib/ai/provider";
 
 type XiAVWorkspace = {
   id: string;
@@ -141,12 +142,9 @@ export async function runXiAVAgent(input: {
   toolsUsed: string[];
 }> {
   const { supabase, workspace, prompt, marketSignals, abortSignal } = input;
-  const provider = process.env.XIAV_AI_PROVIDER?.trim().toLowerCase() || "gateway";
+  const provider = resolveXiAVAIProvider();
   const modelId = process.env.XIAV_AI_MODEL?.trim() || "openai/gpt-oss-120b";
 
-  if (provider !== "gateway" && provider !== "groq") {
-    throw new Error("UnsupportedXiAVAIProvider");
-  }
   if (provider === "groq" && !process.env.GROQ_API_KEY?.trim()) {
     const error = new Error("A server-side Groq API key is required.");
     error.name = "GroqApiKeyNotConfigured";

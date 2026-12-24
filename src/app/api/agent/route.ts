@@ -2,6 +2,7 @@ import { createClient as createSupabaseClient, type SupabaseClient } from "@supa
 import { NextResponse, type NextRequest } from "next/server";
 import { createClient as createCookieClient } from "@/lib/supabase/server";
 import { getSupabasePublicConfig, isSupabaseConfigured } from "@/lib/supabase/env";
+import { resolveXiAVAIProvider } from "@/lib/ai/provider";
 import { runXiAVAgent } from "@/lib/ai/xiav-agent";
 
 export const runtime = "nodejs";
@@ -147,12 +148,19 @@ export async function POST(request: NextRequest) {
     // Do not log prompts, business records, access tokens, or provider headers.
     console.error("[XiAV agent request failed]", errorName);
 
-    const provider = process.env.XIAV_AI_PROVIDER?.trim().toLowerCase() || "gateway";
-    const providerMessage = provider === "groq" && errorName === "GroqApiKeyNotConfigured"
-      ? "XiAV is prepared to use Groq, but its server-side GROQ_API_KEY has not been added in Vercel yet. Add the key under Project Settings → Environment Variables, then redeploy. Never put the key in this chat or in mobile code."
-      : provider === "gateway" && errorName === "GatewayInternalServerError"
-        ? "XiAV's Vercel AI Gateway needs a valid payment method before it can use the free AI Gateway credits. No business records were changed."
-        : "XiAV could not reach its AI reasoning service. Check the selected provider configuration and try again.";
+    let provider = "groq";
+    try {
+      provider = resolveXiAVAIProvider();
+    } catch {
+      provider = "unsupported";
+    }
+    const providerMessage = provider === "unsupported" || errorName === "UnsupportedXiAVAIProvider"
+      ? "XiAV's AI provider setting is not supported. Set XIAV_AI_PROVIDER to groq or gateway, then redeploy."
+      : provider === "groq" && errorName === "GroqApiKeyNotConfigured"
+        ? "XiAV is prepared to use Groq, but its server-side GROQ_API_KEY has not been added in Vercel yet. Add the key under Project Settings → Environment Variables, then redeploy. Never put the key in this chat or in mobile code."
+        : provider === "gateway" && errorName === "GatewayInternalServerError"
+          ? "XiAV's Vercel AI Gateway needs a valid payment method before it can use the free AI Gateway credits. No business records were changed."
+          : "XiAV could not reach its AI reasoning service. Check the selected provider configuration and try again.";
 
     return jsonError(providerMessage, 503);
   }
