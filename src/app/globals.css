@@ -2855,7 +2855,7 @@ body {
   }
   .dashboard-layout-home .dashboard-content,
   .dashboard-layout-app .dashboard-content {
-    max-width: 980px;
+    max-width: 1400px;
   }
 }
 @media (max-width: 760px) {
@@ -3402,8 +3402,8 @@ body {
 }
 .map-placeholder-africa {
   position: absolute;
-  width: 140px;
-  color: rgba(34, 211, 238, .35);
+  width: 168px;
+  color: rgba(34, 211, 238, .55);
 }
 .map-placeholder p {
   position: relative;
@@ -3443,9 +3443,9 @@ body {
   }
   .greeting-africa {
     position: absolute;
-    right: 8%;
+    right: 6%;
     top: 50%;
-    width: 150px;
+    width: 168px;
     color: #7ee7ff;
     transform: translateY(-50%);
     filter: drop-shadow(0 0 16px rgba(34, 211, 238, .7));
@@ -3454,31 +3454,62 @@ body {
     grid-template-columns: minmax(280px, .85fr) minmax(0, 1.15fr);
     align-items: stretch;
   }
+  .wallet-card,
+  .talk-hero {
+    min-height: 220px;
+    height: 100%;
+  }
   .wallet-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 12px;
   }
   .wallet-grid strong {
-    font-size: 1.7rem;
+    font-size: 1.55rem;
   }
   .talk-hero {
-    min-height: 100%;
     align-content: center;
     border-radius: 22px;
+    border: 1px solid rgba(34, 211, 238, .28);
     background: radial-gradient(circle at 50% 42%, rgba(30, 107, 255, .22), transparent 16rem);
   }
   .home-split {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
   }
-  .story-row.glass-card {
-    padding: 14px 12px;
-    border: 1px solid rgba(34, 211, 238, .28);
-    background: rgba(8, 20, 48, .52);
-    box-shadow: 0 0 0 1px rgba(30, 107, 255, .08);
-  }
   .home-screen {
-    grid-template-columns: minmax(0, 1fr) 300px;
+    width: 100%;
+    grid-template-columns: minmax(0, 1fr) 320px;
   }
+  .dashboard-layout-home .dashboard-content,
+  .dashboard-layout-app .dashboard-content {
+    max-width: 1400px;
+    width: 100%;
+  }
+}
+.story-row {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: flex-start;
+  gap: 16px;
+}
+.story-row-label {
+  display: none;
+}
+@media (min-width: 1024px) {
+  .story-row-label {
+    display: block;
+    flex: 0 0 auto;
+    margin: 22px 8px 0 0;
+    color: #d7ecff;
+    font-size: .82rem;
+    font-weight: 800;
+  }
+}
+.helper-icon svg {
+  display: block;
+  width: 18px;
+  height: 18px;
+  color: #fff;
+  stroke: #fff;
 }
 @media (prefers-reduced-motion: reduce) {
   .talk-hero-streak,

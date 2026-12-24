@@ -30,6 +30,27 @@ export function SellIcon(props: IconProps) {
   );
 }
 
+export function MegaphoneIcon(props: IconProps) {
+  return (
+    <Svg {...props}>
+      <path d="M4 10v4h3l7 4V6L7 10H4Z" />
+      <path d="M14 9.5c1.6.8 1.6 4.2 0 5" />
+      <path d="M7 14v4" />
+    </Svg>
+  );
+}
+
+export function TruckIcon(props: IconProps) {
+  return (
+    <Svg {...props}>
+      <path d="M3 7h11v10H3z" />
+      <path d="M14 10h4l3 3v4h-7" />
+      <circle cx="7" cy="18" r="1.6" />
+      <circle cx="17" cy="18" r="1.6" />
+    </Svg>
+  );
+}
+
 export function BellIcon(props: IconProps) {
   return (
     <Svg {...props}>
@@ -217,6 +238,8 @@ const ICONS: Record<string, (props: IconProps) => ReactNode> = {
   supplies: SuppliesIcon,
   plans: PlansIcon,
   home: HomeIcon,
+  megaphone: MegaphoneIcon,
+  truck: TruckIcon,
 };
 
 export function AppGlyph({ id, className }: { id: string; className?: string }) {

@@ -32,11 +32,11 @@ const HELPER_COLORS: Record<string, string> = {
 
 const HELPER_ICONS: Record<string, string> = {
   sales: "orders",
-  marketing: "storefront",
+  marketing: "megaphone",
   stock: "inventory",
   money: "money",
   delivery: "riders",
-  supplies: "supplies",
+  supplies: "truck",
 };
 
 export function HomeScreen({
@@ -105,7 +105,8 @@ export function HomeScreen({
         </div>
 
         {data.stories.length > 0 ? (
-          <section className="story-row glass-card" aria-label="Shop updates">
+          <section className="story-row" aria-label="What's new">
+            <p className="story-row-label">What's new</p>
             {data.stories.map((story) => (
               <Link key={story.id} href={story.href} className="story-bubble">
                 <span className="story-avatar">

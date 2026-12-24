@@ -45,8 +45,8 @@ export function BrandMark({ size = 42 }: { size?: number }) {
 export function BrandLogo({ width = 216 }: { width?: number }) {
   return (
     <Image
-      source={require("../../assets/xiav-primary-logo.webp")}
-      style={{ width, height: width * 0.54 }}
+      source={require("../../assets/xiav-logo.png")}
+      style={{ width, height: width * (460 / 1300) }}
       contentFit="contain"
       accessibilityLabel="XiAV — Intelligence, Innovation, Impact"
     />
