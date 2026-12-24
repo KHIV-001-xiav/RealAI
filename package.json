@@ -10,7 +10,8 @@
     "build": "next build",
     "start": "next start",
     "typecheck": "tsc --noEmit",
-    "test": "node --experimental-strip-types --test tests/*.test.mjs"
+    "lint": "tsc --noEmit",
+    "test": "node --experimental-strip-types --import ./tests/register-ts-ext.mjs --test tests/*.test.mjs"
   },
   "dependencies": {
     "@supabase/ssr": "0.12.7",

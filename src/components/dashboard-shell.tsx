@@ -2,16 +2,9 @@ import Image from "next/image";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { signOutAction } from "@/app/auth/actions";
+import { NAV_ITEMS } from "@/lib/copy/plain";
 
-const navigation = [
-  { id: "overview", label: "Overview", href: "/dashboard", symbol: "◫" },
-  { id: "customers", label: "Customers", href: "/dashboard/customers", symbol: "▤" },
-  { id: "inventory", label: "Inventory", href: "/dashboard/inventory", symbol: "▦" },
-  { id: "orders", label: "Orders", href: "/dashboard/orders", symbol: "↗" },
-  { id: "ai-team", label: "AI team", href: "/dashboard/ai-team", symbol: "◇" },
-  { id: "approvals", label: "Approvals", href: "/dashboard/approvals", symbol: "◷" },
-  { id: "storefront", label: "Storefront", href: "/dashboard/storefront", symbol: "↗" },
-] as const;
+const navigation = NAV_ITEMS;
 
 export function DashboardShell({
   email,
@@ -38,7 +31,7 @@ export function DashboardShell({
             className="dashboard-brand-image"
           />
         </Link>
-        <div className="sidebar-label">WORKSPACE</div>
+        <div className="sidebar-label">MY BUSINESS</div>
         <nav className="sidebar-nav" aria-label="Main navigation">
           {navigation.map((item) => (
             <Link
@@ -53,7 +46,7 @@ export function DashboardShell({
           ))}
         </nav>
         <div className="sidebar-bottom">
-          <span className="secure-indicator"><i /> Secure workspace</span>
+          <span className="secure-indicator"><i /> Your records stay private</span>
           <span className="sidebar-email">{email}</span>
         </div>
       </aside>
@@ -61,8 +54,8 @@ export function DashboardShell({
       <section className="dashboard-main">
         <header className="dashboard-topbar">
           <div className="topbar-heading">
-            <p className="eyebrow">YOUR COMMAND CENTRE</p>
-            <p className="topbar-subtitle">Business operations, in one place.</p>
+            <p className="eyebrow">YOUR SHOP TODAY</p>
+            <p className="topbar-subtitle">Money, stock and customers in one place.</p>
           </div>
           <div className="topbar-account-actions">
             <div className="account-chip">

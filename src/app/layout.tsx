@@ -6,11 +6,11 @@ const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://xiav.business";
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
   title: {
-    default: "XiAV — Business Operating System",
+    default: "XiAV — Simple shop money and stock",
     template: "%s | XiAV",
   },
   description:
-    "XiAV is the AI-powered business operating system built to help African businesses run and grow. Manage customers, inventory, orders and business intelligence in one place.",
+    "XiAV helps African shops see money in, money out and what they kept. Track stock, customers and sales in plain words.",
   applicationName: "XiAV",
   alternates: {
     canonical: "/",
@@ -20,7 +20,7 @@ export const metadata: Metadata = {
     siteName: "XiAV",
     title: "XiAV — Business Operating System",
     description:
-      "XiAV is the AI-powered business operating system built to help African businesses run and grow.",
+      "XiAV helps African shops see money in, money out and what they kept.",
     url: "/",
     images: [
       {
@@ -33,7 +33,7 @@ export const metadata: Metadata = {
     card: "summary",
     title: "XiAV — Business Operating System",
     description:
-      "XiAV is the AI-powered business operating system built to help African businesses run and grow.",
+      "XiAV helps African shops see money in, money out and what they kept.",
     images: ["/xiav-primary-logo.webp"],
   },
   icons: {

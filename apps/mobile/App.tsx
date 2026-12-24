@@ -5,7 +5,14 @@ import { isSupabaseConfigured, supabase } from "./src/lib/supabase";
 import { VoiceAssistant } from "./src/components/voice-assistant";
 import { StorefrontManager } from "./src/components/storefront-manager";
 import { TradeNetwork } from "./src/components/trade-network";
+import { CashBookCard } from "./src/components/cash-book";
 import { ActionButton, Badge, BrandMark, BrandLogo, EmptyState, Field, PageScroll, Panel, SectionTitle, StatCard, palette } from "./src/components/ui";
+import * as Speech from "expo-speech";
+import { dateKeyInZone, startOfWeekKey, summarizeCashBook, type CashBookKind } from "../../src/lib/cash-book/totals";
+import { buildDailySpokenSummary } from "../../src/lib/cash-book/daily-summary";
+import { toSpokenText } from "../../src/lib/speech/to-spoken-text";
+import { PLAN_CATALOG } from "../../src/lib/plans/catalog";
+import { friendlyError } from "../../src/lib/copy/friendly-error";
 
 type Tab = "today" | "stock" | "orders" | "customers" | "storefront" | "trade" | "settings";
 type Workspace = { id:string; name:string; slug:string; country_code:string; default_currency:string; role:string };
@@ -13,12 +20,15 @@ type Product = { id:string; name:string; sku:string; category:string|null; unit:
 type Customer = { id:string; name:string; business_name:string|null; phone:string|null; email:string|null };
 type Order = { id:string; order_number:string; customer_id:string|null; status:string; payment_status:string; total_amount:number; currency:string; created_at:string };
 const tabs:Array<{key:Tab;label:string;glyph:string}> = [
-  {key:"today",label:"Today",glyph:"⌂"},{key:"stock",label:"Stock",glyph:"▦"},
-  {key:"orders",label:"Orders",glyph:"↗"},{key:"customers",label:"Customers",glyph:"♙"},
-  {key:"storefront",label:"Store",glyph:"◇"},{key:"trade",label:"Trade",glyph:"⇄"},{key:"settings",label:"Settings",glyph:"⚙"}
+  {key:"today",label:"Today",glyph:"⌂"},{key:"stock",label:"My stock",glyph:"▦"},
+  {key:"orders",label:"Sales",glyph:"↗"},{key:"customers",label:"Customers",glyph:"♙"},
+  {key:"storefront",label:"My shop",glyph:"◇"},{key:"trade",label:"Trade",glyph:"⇄"},{key:"settings",label:"More",glyph:"⚙"}
 ];
 const uid = () => "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, c => { const r=Math.floor(Math.random()*16); return (c==="x"?r:(r&3)|8).toString(16); });
-const money = (n:number,c="UGX") => c+" "+Math.round(Number(n)||0).toLocaleString("en-UG");
+const money = (n:number,c="UGX") => {
+  try { return new Intl.NumberFormat("en-UG",{style:"currency",currency:c,maximumFractionDigits:0}).format(Number(n)||0); }
+  catch { return c+" "+Math.round(Number(n)||0).toLocaleString("en-UG"); }
+};
 const dateLabel = (s:string) => { const d=new Date(s); return Number.isNaN(d.getTime())?"Recently":d.toLocaleDateString("en-UG",{day:"numeric",month:"short"}); };
 const canWrite = (role:string) => ["owner","admin","manager","staff"].includes(role);
 const canManage = (role:string) => ["owner","admin","manager"].includes(role);
@@ -34,10 +44,10 @@ function AuthScreen() {
     if(mode==="signup"&&name.trim().length<2) return setMessage("Enter your name.");
     setBusy(true);
     try {
-      if(mode==="login") { const {error}=await supabase.auth.signInWithPassword({email:email.trim().toLowerCase(),password}); if(error)setMessage(error.message); }
+      if(mode==="login") { const {error}=await supabase.auth.signInWithPassword({email:email.trim().toLowerCase(),password}); if(error){ console.error("[XiAV sign in]", error.name); setMessage("We could not sign you in. Check your email and password, then try again."); } }
       else {
         const {data,error}=await supabase.auth.signUp({email:email.trim().toLowerCase(),password,options:{data:{display_name:name.trim()},emailRedirectTo:"xiav://auth/callback"}});
-        if(error)setMessage(error.message); else if(!data.session)setMessage("Account created. Check your email to confirm it, then return to XiAV and sign in.");
+        if(error){ console.error("[XiAV sign up]", error.name); setMessage("We could not create your account. Check your details and try again."); } else if(!data.session)setMessage("Account created. Check your email to confirm it, then return to XiAV and sign in.");
       }
     } catch { setMessage("XiAV could not sign in. Check your connection and try again."); } finally {setBusy(false);}
   };
@@ -46,11 +56,11 @@ function AuthScreen() {
     <ScrollView contentContainerStyle={s.authScroll} keyboardShouldPersistTaps="handled">
       <View style={s.authHero}><BrandLogo width={220}/><Badge tone="green">YOUR BUSINESS, CONNECTED</Badge>
         <Text style={s.authHeadline}>Clarity for today.{"\n"}A stronger business tomorrow.</Text>
-        <Text style={s.authIntro}>Customers, stock and orders in one trusted workspace. Built for the way African businesses work.</Text>
+        <Text style={s.authIntro}>See money in, money out and what you kept. Built for African shops, even if you have never kept books.</Text>
       </View>
       <Panel style={s.authPanel}>
         <Text style={s.authTitle}>{mode==="login"?"Welcome back":"Create your XiAV account"}</Text>
-        <Text style={s.muted}>{mode==="login"?"Sign in to continue to your business.":"Start with one account. Add your business workspace next."}</Text>
+        <Text style={s.muted}>{mode==="login"?"Sign in to continue to your shop.":"Start with one account. Then write your business name."}</Text>
         {mode==="signup"?<Field label="YOUR NAME" value={name} onChangeText={setName} placeholder="Your name"/>:null}
         <Field label="EMAIL ADDRESS" value={email} onChangeText={setEmail} placeholder="you@example.com" keyboardType="email-address" autoCapitalize="none"/>
         <Field label="PASSWORD" value={password} onChangeText={setPassword} placeholder="At least 8 characters" secureTextEntry autoCapitalize="none"/>
@@ -85,6 +95,9 @@ export default function App() {
   const [loading,setLoading]=useState(false); const [busy,setBusy]=useState(false); const [notice,setNotice]=useState("");
   const [products,setProducts]=useState<Product[]>([]); const [customers,setCustomers]=useState<Customer[]>([]);
   const [orders,setOrders]=useState<Order[]>([]); const [stock,setStock]=useState<Record<string,number>>({});
+  const [cashEntries,setCashEntries]=useState<Array<{id:string;kind:CashBookKind;amount:number;currency:string;description:string;category:string|null;occurred_on:string}>>([]);
+  const [cashUnavailable,setCashUnavailable]=useState(false);
+  const [setupSell,setSetupSell]=useState("");
   const [query,setQuery]=useState(""); const [switcher,setSwitcher]=useState(false); const [workspaceModal,setWorkspaceModal]=useState(false);
   const [productModal,setProductModal]=useState(false); const [customerModal,setCustomerModal]=useState(false);
   const [receiptModal,setReceiptModal]=useState(false); const [orderModal,setOrderModal]=useState(false);
@@ -131,12 +144,15 @@ export default function App() {
     if(!workspace?.id)return;setLoading(true);setProducts([]);setCustomers([]);setOrders([]);setStock({});
     try{
       const id=workspace.id;
-      const [p,c,o]=await Promise.all([
+      const [p,c,o,cash]=await Promise.all([
         supabase.from("products").select("id,name,sku,category,unit,selling_price,reorder_level").eq("organization_id",id).eq("is_active",true).order("name").limit(500),
         supabase.from("customers").select("id,name,business_name,phone,email").eq("organization_id",id).eq("is_active",true).order("name").limit(500),
-        supabase.from("orders").select("id,order_number,customer_id,status,payment_status,total_amount,currency,created_at").eq("organization_id",id).order("created_at",{ascending:false}).limit(200)
+        supabase.from("orders").select("id,order_number,customer_id,status,payment_status,total_amount,currency,created_at").eq("organization_id",id).order("created_at",{ascending:false}).limit(200),
+        supabase.from("cash_book_entries").select("id,kind,amount,currency,description,category,occurred_on").eq("organization_id",id).order("created_at",{ascending:false}).limit(200)
       ]);
       const failure=[p,c,o].find(x=>x.error);if(failure?.error)throw failure.error;
+      setCashUnavailable(Boolean(cash.error));
+      setCashEntries(cash.error?[]:((cash.data??[]) as typeof cashEntries));
       const movements:{product_id:string;quantity_delta:number}[]=[];
       for(let offset=0;;offset+=1000){
         const page=await supabase.from("stock_movements").select("id,created_at,product_id,quantity_delta").eq("organization_id",id).order("created_at",{ascending:true}).order("id",{ascending:true}).range(offset,offset+999);
@@ -148,7 +164,7 @@ export default function App() {
       setProducts((p.data??[]) as Product[]);setCustomers((c.data??[]) as Customer[]);setOrders((o.data??[]) as Order[]);
       const quantities:Record<string,number>={};for(const row of movements)quantities[row.product_id]=(quantities[row.product_id]??0)+Number(row.quantity_delta);
       setStock(quantities);
-    }catch{setNotice("XiAV could not refresh this business's records. Your data has not been changed.");}
+    }catch{setNotice("XiAV could not refresh this shop's records. Your data has not been changed.");}
     finally{setLoading(false);}
   },[workspace?.id]);
   useEffect(()=>{if(workspace?.id)void refreshData();else{setProducts([]);setCustomers([]);setOrders([]);setStock({});}},[workspace?.id,refreshData]);
@@ -162,22 +178,23 @@ export default function App() {
     setBusy(true);try{
       const slug=name.normalize("NFKD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"").slice(0,36)||"business";
       const {error}=await supabase.from("organizations").insert({name,slug:slug+"-"+uid().slice(0,8),country_code:"UG",default_currency:"UGX",created_by:session.user.id});
-      if(error)throw error;setWorkspaceModal(false);setWorkspaceName("");await refreshWorkspaces();setNotice("Business workspace created.");
-    }catch{setNotice("Could not create the workspace. Check your name and account access.");}finally{setBusy(false);}
+      if(error)throw error;setWorkspaceModal(false);setWorkspaceName("");await refreshWorkspaces();setNotice("Your business is saved. Next, add what you sell.");
+    }catch{setNotice("Could not save that business. Check the name and try again.");}finally{setBusy(false);}
   };
   const addProduct=async()=>{
     if(!workspace||!session?.user.id)return;
     const price=Number(pPrice),cost=pCost.trim()===""?null:Number(pCost),reorder=Number(pReorder||0),opening=Number(pOpening||0);
     const name=pName.trim(),sku=pSku.trim(),category=pCategory.trim(),unit=pUnit.trim()||"unit";
-    if(name.length<2||name.length>180||!sku||sku.length>80||pPrice.trim()===""||!Number.isFinite(price)||price<0||(cost!==null&&(!Number.isFinite(cost)||cost<0))||category.length>100||unit.length>24||!Number.isFinite(reorder)||reorder<0||!Number.isFinite(opening)||opening<0||opening>1_000_000_000||Math.round(opening*1000)!==opening*1000){
-      setNotice("Check the product name, SKU, selling price, category, unit, reorder level and opening stock.");return;
+    const productCode=sku||name.toUpperCase().replace(/[^A-Z0-9]+/g,"").slice(0,8)+"-" + uid().slice(0,4).toUpperCase();
+    if(name.length<2||name.length>180||!productCode||productCode.length>80||pPrice.trim()===""||!Number.isFinite(price)||price<0||(cost!==null&&(!Number.isFinite(cost)||cost<0))||category.length>100||unit.length>24||!Number.isFinite(reorder)||reorder<0||!Number.isFinite(opening)||opening<0||opening>1_000_000_000||Math.round(opening*1000)!==opening*1000){
+      setNotice("Check the product name, selling price and how many you have.");return;
     }
     if(!canManage(workspace.role)){setNotice("Only owners, administrators and managers can add products.");return;}
     setBusy(true);
     try{
       const {data,error}=await supabase.rpc("create_product_with_opening_stock",{
         p_organization_id:workspace.id,
-        p_sku:sku,
+        p_sku:productCode,
         p_name:name,
         p_category:category||null,
         p_unit:unit,
@@ -195,9 +212,9 @@ export default function App() {
       await refreshData();setNotice(msg);
     }catch(error){
       const code=typeof error==="object"&&error!==null&&"code" in error?String((error as {code?:unknown}).code??""):"";
-      if(code==="23505")setNotice("That SKU is already in use. Choose another code; no product or stock was saved.");
-      else if(code==="42501")setNotice("Your workspace role does not allow product creation.");
-      else setNotice("The product was not saved. Check the details and try again. Product and opening stock are saved together, so a failed transaction leaves neither record.");
+      if(code==="23505")setNotice("That product code is already used. Change the code and try again.");
+      else if(code==="42501")setNotice("This account cannot add products. Ask the owner for help.");
+      else setNotice("The product was not saved. Check the details and try again.");
     }finally{setBusy(false);}
   };
   const addCustomer=async()=>{
@@ -241,7 +258,8 @@ export default function App() {
       await refreshData();setNotice("Order "+order.order_number+" confirmed. Stock was updated from the sold quantities.");
     }catch(error){
       const message=typeof error==="object"&&error!==null&&"message" in error?String((error as {message?:unknown}).message??""):"";
-      setNotice(message||"XiAV could not confirm that order. Stock was not assumed to have changed.");
+      console.error("[XiAV confirm sale]", message ? "ConfirmFailed" : "UnknownError");
+      setNotice(friendlyError(message, "XiAV could not confirm that sale. Stock was not changed."));
     }finally{setBusy(false);}
   };
   const signOut=async()=>{const {error}=await supabase.auth.signOut();if(error)setNotice("Sign-out could not be completed. Try again.");else setNotice("");};
@@ -250,8 +268,17 @@ export default function App() {
   if(!ready)return <SafeAreaView style={s.loading}><ActivityIndicator color={palette.cyan} size="large"/><Text style={s.muted}>Preparing your secure workspace…</Text></SafeAreaView>;
   if(!session)return <AuthScreen/>;
 
+  const todayKey=dateKeyInZone(new Date())??new Date().toISOString().slice(0,10);
+  const weekStart=startOfWeekKey(todayKey);
+  const todayCash=summarizeCashBook({entries:cashEntries,orders,currency:workspace?.default_currency??"UGX",startKey:todayKey,endKey:todayKey});
+  const weekCash=summarizeCashBook({entries:cashEntries,orders,currency:workspace?.default_currency??"UGX",startKey:weekStart,endKey:todayKey});
+  const spokenSummary=buildDailySpokenSummary({itemsSold:0,today:todayCash,lowStockNames:lowStock.map(p=>p.name),inactiveCustomerCount:0});
+
   const today=()=> <PageScroll>
-    <View style={s.intro}><Text style={s.eyebrow}>BUSINESS COMMAND CENTRE</Text><Text style={s.pageTitle}>Good morning.</Text><Text style={s.muted}>Here is what is happening in {workspace?.name??"your business"}.</Text></View>
+    <View style={s.intro}><Text style={s.eyebrow}>TODAY</Text><Text style={s.pageTitle}>Hello.</Text><Text style={s.muted}>Here is {workspace?.name??"your shop"} in plain words.</Text></View>
+    {!products.length&&canManage(workspace?.role??"")?<Panel><Text style={s.cardTitle}>Finish setup</Text><Text style={s.muted}>1. Business saved. 2. Write what you sell. 3. Add your first product.</Text><Field label="WHAT DO YOU SELL?" value={setupSell} onChangeText={setSetupSell} placeholder="e.g. maize flour, soap"/><ActionButton title="Add first product" onPress={()=>{setPCategory(setupSell);setProductModal(true);}}/></Panel>:null}
+    <Panel><Text style={s.cardTitle}>Daily summary</Text><Text style={s.muted}>{spokenSummary}</Text><ActionButton title="Hear today's summary" onPress={()=>{const spoken=toSpokenText(spokenSummary); if(spoken) Speech.speak(spoken,{language:"en-UG",rate:0.92});}}/></Panel>
+    {workspace&&session?<CashBookCard organizationId={workspace.id} userId={session.user.id} role={workspace.role} currency={workspace.default_currency} today={todayCash} week={weekCash} entries={cashEntries} unavailable={cashUnavailable} onSaved={refreshData}/>:null}
     <VoiceAssistant
       workspace={workspace!}
       accessToken={session.access_token}
@@ -273,63 +300,63 @@ export default function App() {
         setReceiptProduct(product); setReceiptQty(String(quantity)); setReceiptNote(""); setReceiptModal(true);
       }}
     />
-    <View style={s.stats}><StatCard label="PRODUCTS" value={products.length} detail="Active catalogue"/><StatCard label="CUSTOMERS" value={customers.length} detail="Active relationships" tone="cyan"/><StatCard label="ORDERS" value={orders.length} detail="Recorded orders" tone="green"/><StatCard label="LOW STOCK" value={lowStock.length} detail="At or below reorder level" tone="amber"/></View>
-    <Panel><View style={s.row}><Text style={s.cardTitle}>Business snapshot</Text><Badge tone="green">Connected</Badge></View><Text style={s.muted}>Your business records are available in one private workspace.</Text><View style={s.row}><Text style={s.muted}>Units in stock</Text><Text style={s.strong}>{Object.values(stock).reduce((a,b)=>a+b,0).toLocaleString("en-UG")}</Text></View><View style={s.row}><Text style={s.muted}>Unpaid orders</Text><Text style={s.strong}>{orders.filter(o=>o.payment_status!=="paid").length}</Text></View></Panel>
-    <SectionTitle title="Needs attention" detail="Products that may need a refill."/>
-    {lowStock.length?lowStock.slice(0,5).map(p=><Pressable key={p.id} style={s.listRow} onPress={()=>setTab("stock")}><View style={{flex:1}}><Text style={s.strong}>{p.name}</Text><Text style={s.small}>{p.sku} · Reorder at {p.reorder_level} {p.unit}</Text></View><Badge tone="amber">{stock[p.id]??0} left</Badge></Pressable>):<Panel><Text style={s.strong}>No low-stock alerts</Text><Text style={s.muted}>Record your opening quantities and reorder levels to activate stock alerts.</Text></Panel>}
-    <SectionTitle title="Recent orders" detail="Your latest order records." action={<Pressable onPress={()=>setTab("orders")}><Text style={s.link}>View all</Text></Pressable>}/>
+    <View style={s.stats}><StatCard label="PRODUCTS" value={products.length} detail="In My stock"/><StatCard label="CUSTOMERS" value={customers.length} detail="People who buy" tone="cyan"/><StatCard label="SALES" value={orders.length} detail="Written down" tone="green"/><StatCard label="RUNNING LOW" value={lowStock.length} detail="Need a refill soon" tone="amber"/></View>
+    <SectionTitle title="Needs attention" detail="Things to check today."/>
+    {lowStock.length?lowStock.slice(0,5).map(p=><Pressable key={p.id} style={s.listRow} onPress={()=>setTab("stock")}><View style={{flex:1}}><Text style={s.strong}>{p.name} is running low</Text><Text style={s.small}>Tap to open My stock</Text></View><Badge tone="amber">{stock[p.id]??0} left</Badge></Pressable>):<Panel><Text style={s.strong}>Stock looks fine</Text><Text style={s.muted}>When something is running low, it will show here. Tap My stock to add products.</Text></Panel>}
+    <SectionTitle title="Recent sales" detail="Your latest sales." action={<Pressable onPress={()=>setTab("orders")}><Text style={s.link}>View all</Text></Pressable>}/>
     {orders.slice(0,4).map(o=><View key={o.id} style={s.orderRow}><View style={{flex:1}}><Text style={s.strong}>{o.order_number}</Text><Text style={s.small}>{dateLabel(o.created_at)} · {o.payment_status}</Text></View><View style={{alignItems:"flex-end",gap:5}}><Text style={s.strong}>{money(Number(o.total_amount),o.currency)}</Text><Badge tone={o.status==="completed"?"green":"blue"}>{o.status}</Badge></View></View>)}
   </PageScroll>;
 
   const stockPage=()=> <PageScroll>
-    <View style={s.intro}><Text style={s.eyebrow}>PRODUCTS & INVENTORY</Text><Text style={s.pageTitle}>Stock</Text><Text style={s.muted}>Know what you have, what is moving and what needs a refill.</Text></View>
-    <View style={s.stats}><StatCard label="PRODUCTS" value={products.length} detail="Active catalogue"/><StatCard label="LOW STOCK" value={lowStock.length} detail="Needs review" tone="amber"/></View>
+    <View style={s.intro}><Text style={s.eyebrow}>MY STOCK</Text><Text style={s.pageTitle}>My stock</Text><Text style={s.muted}>See what you have and what is running low.</Text></View>
+    <View style={s.stats}><StatCard label="PRODUCTS" value={products.length} detail="Items you sell"/><StatCard label="RUNNING LOW" value={lowStock.length} detail="Need a refill" tone="amber"/></View>
     {canManage(workspace?.role??"")?<ActionButton title="+ Add a product" onPress={()=>setProductModal(true)}/>:null}
-    <TextInput style={s.search} value={query} onChangeText={setQuery} placeholder="Search products or SKU" placeholderTextColor={palette.subtle}/>
+    <TextInput style={s.search} value={query} onChangeText={setQuery} placeholder="Search products" placeholderTextColor={palette.subtle}/>
     {shownProducts.length?shownProducts.map(p=>{const q=stock[p.id]??0;const low=q<=Number(p.reorder_level??0);return <Panel key={p.id}>
       <View style={s.row}><View style={{flex:1}}><Text style={s.strong}>{p.name}</Text><Text style={s.small}>{p.sku}{p.category?" · "+p.category:""}</Text></View><Badge tone={low?"amber":"green"}>{low?"Low stock":"In stock"}</Badge></View>
       <View style={s.row}><View><Text style={s.stockNumber}>{q.toLocaleString("en-UG")} <Text style={s.muted}>{p.unit}</Text></Text><Text style={s.small}>Reorder at {p.reorder_level}</Text></View><View style={{alignItems:"flex-end"}}><Text style={s.strong}>{money(Number(p.selling_price),workspace?.default_currency)}</Text><Text style={s.small}>Selling price</Text></View></View>
-      {canWrite(workspace?.role??"")?<ActionButton title="Record received stock" onPress={()=>openReceipt(p)} variant="secondary" compact/>:null}
+      {canWrite(workspace?.role??"")?<ActionButton title="Stock arrived" onPress={()=>openReceipt(p)} variant="secondary" compact/>:null}
     </Panel>}):<Panel><EmptyState title={query?"No matching products":"Your catalogue is ready"} detail={query?"Try a different search.":"Add a product, set its price and record the quantity you already have."} action={canManage(workspace?.role??"")?<ActionButton title="Add a product" onPress={()=>setProductModal(true)}/>:undefined}/></Panel>}
   </PageScroll>;
 
   const ordersPage=()=> <PageScroll>
-    <View style={s.intro}><Text style={s.eyebrow}>SALES WORKFLOW</Text><Text style={s.pageTitle}>Orders</Text><Text style={s.muted}>Create and review orders. New orders remain drafts until your team acts on them.</Text></View>
-    <View style={s.stats}><StatCard label="ALL ORDERS" value={orders.length} detail="Recorded in this business"/><StatCard label="UNPAID" value={orders.filter(o=>o.payment_status!=="paid").length} detail="Payment status separate" tone="amber"/></View>
-    {canWrite(workspace?.role??"")&&products.length?<ActionButton title="+ Create draft order" onPress={()=>setOrderModal(true)}/>:null}
-    {orders.length?orders.map(o=><Panel key={o.id}><View style={s.row}><View style={{flex:1}}><Text style={s.strong}>{o.order_number}</Text><Text style={s.small}>{dateLabel(o.created_at)} · {customers.find(c=>c.id===o.customer_id)?.name??"No customer selected"}</Text></View><Text style={s.strong}>{money(Number(o.total_amount),o.currency)}</Text></View><View style={s.row}><Badge tone={o.status==="fulfilled"?"green":"blue"}>{o.status}</Badge><Badge tone={o.payment_status==="paid"?"green":"amber"}>{o.payment_status}</Badge></View>{(o.status==="draft"||o.status==="processing")&&canWrite(workspace?.role??"")?<ActionButton title="Confirm sale and update stock" onPress={()=>void confirmOrder(o)} variant="secondary" compact/>:null}</Panel>):<Panel><EmptyState title="No orders yet" detail={products.length?"Create a draft order when a customer is ready to buy.":"Add products first, then create a draft order."} action={products.length&&canWrite(workspace?.role??"")?<ActionButton title="Create draft order" onPress={()=>setOrderModal(true)}/>:undefined}/></Panel>}
-    <Text style={s.small}>A draft order does not change stock. Confirming a sale reduces stock, or stops if there is not enough.</Text>
+    <View style={s.intro}><Text style={s.eyebrow}>SALES</Text><Text style={s.pageTitle}>Sales</Text><Text style={s.muted}>Write down a sale, then confirm it when it is real.</Text></View>
+    <View style={s.stats}><StatCard label="ALL SALES" value={orders.length} detail="In this shop"/><StatCard label="NOT YET PAID" value={orders.filter(o=>o.payment_status!=="paid").length} detail="Money still waiting" tone="amber"/></View>
+    {canWrite(workspace?.role??"")&&products.length?<ActionButton title="+ New sale" onPress={()=>setOrderModal(true)}/>:null}
+    {orders.length?orders.map(o=><Panel key={o.id}><View style={s.row}><View style={{flex:1}}><Text style={s.strong}>{o.order_number}</Text><Text style={s.small}>{dateLabel(o.created_at)} · {customers.find(c=>c.id===o.customer_id)?.name??"Walk-in customer"}</Text></View><Text style={s.strong}>{money(Number(o.total_amount),o.currency)}</Text></View><View style={s.row}><Badge tone={o.status==="fulfilled"?"green":"blue"}>{o.status==="fulfilled"?"Delivered":o.status}</Badge><Badge tone={o.payment_status==="paid"?"green":"amber"}>{o.payment_status==="paid"?"Paid":"Not yet paid"}</Badge></View>{(o.status==="draft"||o.status==="processing")&&canWrite(workspace?.role??"")?<ActionButton title="Confirm sale and update stock" onPress={()=>void confirmOrder(o)} variant="secondary" compact/>:null}</Panel>):<Panel><EmptyState title="No sales yet" detail={products.length?"Tap New sale when a customer is ready to buy.":"Add a product first, then write a sale."} action={products.length&&canWrite(workspace?.role??"")?<ActionButton title="New sale" onPress={()=>setOrderModal(true)}/>:undefined}/></Panel>}
+    <Text style={s.small}>A saved sale does not change stock until you confirm it. Confirming reduces stock, or stops if there is not enough.</Text>
   </PageScroll>;
 
   const customersPage=()=> <PageScroll>
-    <View style={s.intro}><Text style={s.eyebrow}>RELATIONSHIPS</Text><Text style={s.pageTitle}>Customers</Text><Text style={s.muted}>Keep useful customer details in one private business workspace.</Text></View>
-    <View style={s.stats}><StatCard label="ACTIVE CUSTOMERS" value={customers.length} detail="In this workspace" tone="cyan"/></View>
+    <View style={s.intro}><Text style={s.eyebrow}>CUSTOMERS</Text><Text style={s.pageTitle}>Customers</Text><Text style={s.muted}>Keep the people who buy from you in one list.</Text></View>
+    <View style={s.stats}><StatCard label="CUSTOMERS" value={customers.length} detail="In this shop" tone="cyan"/></View>
     {canWrite(workspace?.role??"")?<ActionButton title="+ Add customer" onPress={()=>setCustomerModal(true)}/>:null}
     <TextInput style={s.search} value={query} onChangeText={setQuery} placeholder="Search by name, business or phone" placeholderTextColor={palette.subtle}/>
     {shownCustomers.length?shownCustomers.map(c=><Panel key={c.id} style={s.customer}><View style={s.avatar}><Text style={s.avatarText}>{c.name.slice(0,1).toUpperCase()}</Text></View><View style={{flex:1,gap:3}}><Text style={s.strong}>{c.name}</Text>{c.business_name?<Text style={s.small}>{c.business_name}</Text>:null}{c.phone?<Text style={s.small}>{c.phone}</Text>:null}{c.email?<Text style={s.small}>{c.email}</Text>:null}</View></Panel>):<Panel><EmptyState title={query?"No matching customers":"Build your customer book"} detail={query?"Try another search.":"Add customer details to make future orders easier to record."} action={canWrite(workspace?.role??"")?<ActionButton title="Add customer" onPress={()=>setCustomerModal(true)}/>:undefined}/></Panel>}
   </PageScroll>;
 
   const settingsPage=()=> <PageScroll>
-    <View style={s.intro}><Text style={s.eyebrow}>ACCOUNT & WORKSPACE</Text><Text style={s.pageTitle}>Settings</Text><Text style={s.muted}>Your account and business access.</Text></View>
-    <Panel><Text style={s.kicker}>SIGNED IN AS</Text><Text style={s.cardTitle}>{session.user.email??"XiAV account"}</Text><Text style={s.muted}>Your business data is protected by workspace membership and database access rules.</Text></Panel>
-    <Panel><Text style={s.kicker}>ACTIVE WORKSPACE</Text><Text style={s.cardTitle}>{workspace?.name??"No business selected"}</Text><Text style={s.muted}>{workspace?workspace.country_code+" · "+workspace.default_currency+" · "+workspace.role:"Create a workspace to begin."}</Text><ActionButton title="Switch business" onPress={()=>setSwitcher(true)} variant="secondary"/><ActionButton title="Create another business" onPress={()=>setWorkspaceModal(true)} variant="quiet"/></Panel>
-    <Panel><Text style={s.kicker}>TRUST BY DESIGN</Text><Text style={s.muted}>Your team controls business records. A draft order is not a payment or delivery confirmation. XiAV does not make payments or supplier commitments on your behalf.</Text></Panel>
+    <View style={s.intro}><Text style={s.eyebrow}>MORE</Text><Text style={s.pageTitle}>More</Text><Text style={s.muted}>Your account, shop and plans.</Text></View>
+    <Panel><Text style={s.kicker}>SIGNED IN AS</Text><Text style={s.cardTitle}>{session.user.email??"XiAV account"}</Text><Text style={s.muted}>Your shop records stay private to you and the people you add.</Text></Panel>
+    <Panel><Text style={s.kicker}>MY BUSINESS</Text><Text style={s.cardTitle}>{workspace?.name??"No business selected"}</Text><Text style={s.muted}>{workspace?workspace.default_currency+" · "+workspace.role:"Save a business name to begin."}</Text><ActionButton title="Switch business" onPress={()=>setSwitcher(true)} variant="secondary"/><ActionButton title="Add another business" onPress={()=>setWorkspaceModal(true)} variant="quiet"/></Panel>
+    <Panel><Text style={s.kicker}>PLANS</Text><Text style={s.cardTitle}>{PLAN_CATALOG.free.name}</Text><Text style={s.muted}>{PLAN_CATALOG.free.priceLabel}. {PLAN_CATALOG.free.summary}</Text><Text style={s.muted}>{PLAN_CATALOG.pro.name}: {PLAN_CATALOG.pro.priceLabel}. {PLAN_CATALOG.pro.summary}</Text><Text style={s.small}>No payment is taken in the app today. Prices and payment methods still need the founder’s decision.</Text></Panel>
+    <Panel><Text style={s.kicker}>YOUR OK</Text><Text style={s.muted}>XiAV does not send money or messages for you. A saved sale is not a payment until you mark it paid.</Text></Panel>
     <ActionButton title="Sign out" onPress={()=>void signOut()} variant="danger"/>
     <Text style={s.small}>Account deletion is not yet available inside this initial build. A secure deletion and data-retention process is still required before public App Store submission.</Text>
   </PageScroll>;
 
   const content= !workspace
-    ? <PageScroll><View style={s.intro}><Text style={s.eyebrow}>WELCOME TO XIAV</Text><Text style={s.pageTitle}>Start with your business.</Text><Text style={s.muted}>Create a private workspace for your products, customers and orders.</Text></View><Panel><EmptyState title="No business workspace yet" detail="Create a business workspace to start managing its day-to-day operations." action={<ActionButton title="Create business workspace" onPress={()=>setWorkspaceModal(true)}/>} /></Panel></PageScroll>
+    ? <PageScroll><View style={s.intro}><Text style={s.eyebrow}>WELCOME TO XIAV</Text><Text style={s.pageTitle}>Start with your shop.</Text><Text style={s.muted}>1. Business name. 2. What you sell. 3. First product.</Text></View><Panel><EmptyState title="No business yet" detail="Write the name customers know. Then add what you sell." action={<ActionButton title="Save my business" onPress={()=>setWorkspaceModal(true)}/>} /></Panel></PageScroll>
     : tab==="today"?today():tab==="stock"?stockPage():tab==="orders"?ordersPage():tab==="customers"?customersPage():tab==="storefront"?<StorefrontManager workspace={workspace} products={products} onChanged={refreshData}/>:tab==="trade"?<TradeNetwork workspace={workspace} products={products} stock={stock} userId={session.user.id}/>:settingsPage();
 
   return <SafeAreaView style={s.app}>
     <StatusBar barStyle="light-content"/>
     <View style={s.header}>
       <View style={s.brand}><BrandMark size={37}/><View><Text style={s.brandName}>XiAV</Text><Text style={s.brandTag}>BUSINESS, IN MOTION</Text></View></View>
-      <Pressable style={s.workspaceButton} onPress={()=>setSwitcher(true)}><View style={s.dot}/><View style={{maxWidth:135}}><Text style={s.kicker}>WORKSPACE</Text><Text style={s.workspaceText} numberOfLines={1}>{workspace?.name??(workspaceLoading?"Loading…":"Choose business")}</Text></View><Text style={s.chevron}>⌄</Text></Pressable>
+      <Pressable style={s.workspaceButton} onPress={()=>setSwitcher(true)}><View style={s.dot}/><View style={{maxWidth:135}}><Text style={s.kicker}>MY BUSINESS</Text><Text style={s.workspaceText} numberOfLines={1}>{workspace?.name??(workspaceLoading?"Loading…":"Choose business")}</Text></View><Text style={s.chevron}>⌄</Text></Pressable>
     </View>
     {notice?<Pressable style={s.notice} onPress={()=>setNotice("")}><Text style={s.noticeText}>{notice}</Text><Text style={s.close}>×</Text></Pressable>:null}
-    {loading||workspaceLoading?<View style={s.sync}><ActivityIndicator color={palette.cyan}/><Text style={s.small}>Syncing your workspace…</Text></View>:null}
+    {loading||workspaceLoading?<View style={s.sync}><ActivityIndicator color={palette.cyan}/><Text style={s.small}>Loading your shop…</Text></View>:null}
     <View style={s.main}>{content}</View>
     <View style={s.tabBar}>{tabs.map(t=><Pressable key={t.key} onPress={()=>{setTab(t.key);setQuery("");}} style={s.tab}><Text style={[s.tabGlyph,tab===t.key&&s.tabOn]}>{t.glyph}</Text><Text style={[s.tabText,tab===t.key&&s.tabTextOn]}>{t.label}</Text></Pressable>)}</View>
 
@@ -337,18 +364,18 @@ export default function App() {
       {workspaces.map(w=><Pressable key={w.id} style={[s.workspaceOption,workspace?.id===w.id&&s.workspaceSelected]} onPress={()=>{setWorkspace(w);setSwitcher(false);setTab("today");setQuery("");}}><BrandMark size={29}/><View style={{flex:1}}><Text style={s.strong}>{w.name}</Text><Text style={s.small}>{w.country_code} · {w.role}</Text></View>{workspace?.id===w.id?<Badge tone="green">Active</Badge>:null}</Pressable>)}
       <ActionButton title="Create another business" onPress={()=>{setSwitcher(false);setWorkspaceModal(true);}} variant="secondary"/>
     </FormModal>
-    <FormModal visible={workspaceModal} title="Create a business workspace" subtitle="Records are private to this business and its authorised team." onClose={()=>setWorkspaceModal(false)}>
-      <Field label="BUSINESS NAME" value={workspaceName} onChangeText={setWorkspaceName} placeholder="e.g. My Trading Business"/>
-      <Text style={s.small}>New workspaces use Uganda and UGX defaults.</Text>
-      <ActionButton title="Create workspace" onPress={()=>void createWorkspace()} loading={busy}/>
+    <FormModal visible={workspaceModal} title="Save your business" subtitle="Records stay private to this shop." onClose={()=>setWorkspaceModal(false)}>
+      <Field label="BUSINESS NAME" value={workspaceName} onChangeText={setWorkspaceName} placeholder="e.g. Nakato Shop"/>
+      <Text style={s.small}>New shops start in Uganda with Uganda shillings.</Text>
+      <ActionButton title="Save business" onPress={()=>void createWorkspace()} loading={busy}/>
     </FormModal>
     <FormModal visible={productModal} title="Add a product" subtitle="Add a catalogue item and its opening quantity." onClose={()=>setProductModal(false)}>
       <Field label="PRODUCT NAME" value={pName} onChangeText={setPName} placeholder="e.g. Maize flour"/>
-      <Field label="SKU / PRODUCT CODE" value={pSku} onChangeText={setPSku} placeholder="e.g. MF-001" autoCapitalize="characters"/>
+      <Field label="PRODUCT CODE (OPTIONAL)" value={pSku} onChangeText={setPSku} placeholder="Leave blank and XiAV will make one" autoCapitalize="characters"/>
       <Field label="CATEGORY (OPTIONAL)" value={pCategory} onChangeText={setPCategory} placeholder="Food products"/>
       <View style={s.two}><View style={{flex:1}}><Field label="UNIT" value={pUnit} onChangeText={setPUnit} placeholder="kg / bag / piece"/></View><View style={{flex:1}}><Field label="SELLING PRICE" value={pPrice} onChangeText={setPPrice} placeholder="0" keyboardType="decimal-pad"/></View></View><Field label="COST PRICE (OPTIONAL)" value={pCost} onChangeText={setPCost} placeholder="Leave blank if unknown" keyboardType="decimal-pad"/>
       <View style={s.two}><View style={{flex:1}}><Field label="REORDER LEVEL" value={pReorder} onChangeText={setPReorder} keyboardType="decimal-pad" placeholder="0"/></View><View style={{flex:1}}><Field label="OPENING STOCK" value={pOpening} onChangeText={setPOpening} keyboardType="decimal-pad" placeholder="0"/></View></View>
-      <Text style={s.small}>Only enter opening stock that you have physically counted. XiAV saves the product and opening stock together.</Text>
+      <Text style={s.small}>Enter only stock you have counted. XiAV saves the product and that quantity together.</Text>
       <ActionButton title="Save product" onPress={()=>void addProduct()} loading={busy}/>
     </FormModal>
     <FormModal visible={customerModal} title="Add a customer" subtitle="Save contact details in this business only." onClose={()=>setCustomerModal(false)}>
@@ -364,13 +391,13 @@ export default function App() {
       <Text style={s.small}>This records stock that has already arrived. It does not create a purchase order or pay a supplier.</Text>
       <ActionButton title="Confirm stock receipt" onPress={()=>void receiveStock()} loading={busy}/>
     </FormModal>
-    <FormModal visible={orderModal} title="Create a draft order" subtitle="Choose products and quantities. The database calculates the saved total." onClose={()=>setOrderModal(false)}>
+    <FormModal visible={orderModal} title="New sale" subtitle="Choose products and quantities. XiAV adds the total." onClose={()=>setOrderModal(false)}>
       {customers.length?<View style={{gap:8}}><Text style={s.kicker}>CUSTOMER (OPTIONAL)</Text><ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{gap:7}}><Pressable onPress={()=>setOrderCustomer(null)} style={[s.choice,!orderCustomer&&s.choiceOn]}><Text style={s.choiceText}>None</Text></Pressable>{customers.map(c=><Pressable key={c.id} onPress={()=>setOrderCustomer(c.id)} style={[s.choice,orderCustomer===c.id&&s.choiceOn]}><Text style={s.choiceText}>{c.name}</Text></Pressable>)}</ScrollView></View>:null}
       <Text style={s.kicker}>PRODUCTS & QUANTITIES</Text>
       {products.map(p=><View key={p.id} style={s.orderPick}><View style={{flex:1}}><Text style={s.strong}>{p.name}</Text><Text style={s.small}>{money(Number(p.selling_price),workspace?.default_currency)} · {stock[p.id]??0} {p.unit} recorded</Text></View><TextInput style={s.qty} value={orderQty[p.id]??""} onChangeText={v=>setOrderQty(old=>({...old,[p.id]:v}))} placeholder="Qty" placeholderTextColor={palette.subtle} keyboardType="decimal-pad"/></View>)}
       <Field label="ORDER NOTE (OPTIONAL)" value={orderNote} onChangeText={setOrderNote} placeholder="Delivery details or customer request" multiline/>
-      <Text style={s.small}>A draft order does not reserve stock, collect payment, send an invoice or confirm fulfilment.</Text>
-      <ActionButton title="Create draft order" onPress={()=>void createOrder()} loading={busy}/>
+      <Text style={s.small}>Saving a sale does not take payment or change stock until you confirm it.</Text>
+      <ActionButton title="Save sale" onPress={()=>void createOrder()} loading={busy}/>
     </FormModal>
   </SafeAreaView>;
 }

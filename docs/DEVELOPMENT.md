@@ -59,10 +59,13 @@ The customer-facing route `/store/[slug]` is a public, mobile-friendly catalogue
 
 All private module data is fetched using the authenticated Supabase server client and scoped to the user's workspace memberships. No client-supplied organization ID is trusted for writes; server actions recheck membership and role. The app uses responsive mobile navigation so all modules can be reached from a phone.
 
-Apply the new files in `supabase/migrations` before expecting the approval inbox, order confirmation RPCs, audit writes or public product photos:
+Apply the new files in `supabase/migrations` before expecting the approval inbox, order confirmation RPCs, audit writes, public product photos or the daily cash book:
 
 - `20261224140000_xiav_order_lifecycle_and_stock.sql`
 - `20261224141000_xiav_approvals_audit_and_storefront_photos.sql`
+- `20261224173000_xiav_cash_book.sql`
+
+Until the cash book migration is applied, confirmed orders still count as money in, but extra walk-in sales and expenses cannot be saved.
 
 Until those migrations are applied, draft orders still save, but Confirm sale / Approvals will report that the database update is required. Creating an order still starts as a draft. Confirming a sale deducts stock in one transaction and refuses if stock is insufficient. Cancelling a confirmed order restores that stock. Recording a payment status does not collect money.
 

@@ -144,7 +144,7 @@ export default async function DashboardModulePage({
   const workspaceById = new Map(workspaces.map((workspace) => [workspace.id, workspace]));
   const workspaceLabelById = new Map(workspaces.map((workspace) => [
     workspace.id,
-    `${workspace.name} · ${workspace.default_currency} · ${workspace.slug}`,
+    workspace.name,
   ]));
   const agentProducts = productRows.map((product) => ({
     id: product.id,
@@ -153,7 +153,7 @@ export default async function DashboardModulePage({
     sku: product.sku,
     unit: product.unit,
     image_path: product.image_path,
-    workspace_name: workspaceLabelById.get(product.organization_id) ?? "Business workspace",
+    workspace_name: workspaceLabelById.get(product.organization_id) ?? "My business",
   }));
   const products = productRows.map((product) => ({
     ...product,
@@ -228,20 +228,20 @@ export default async function DashboardModulePage({
         <section className="module-page ai-team-module-page">
           <div className="module-page-heading">
             <div>
-              <p className="eyebrow">XIAV SPECIALISTS</p>
-              <h1>Your AI team</h1>
-              <p className="muted">Voice-first business commands, live workspace reads and guarded actions.</p>
+              <p className="eyebrow">ASK IN PLAIN WORDS</p>
+              <h1>Talk to XiAV</h1>
+              <p className="muted">Speak or type. XiAV checks your real records and waits for your OK before changing anything.</p>
             </div>
           </div>
           <CommandCentre
-            workspaces={workspaces.map((workspace) => ({ id: workspace.id, name: `${workspace.name} · ${workspace.default_currency} · ${workspace.slug}` }))}
+            workspaces={workspaces.map((workspace) => ({ id: workspace.id, name: workspace.name }))}
             products={agentProducts}
           />
           <MarketIntelligence
-            workspaces={workspaces.map((workspace) => ({ id: workspace.id, name: `${workspace.name} · ${workspace.default_currency} · ${workspace.slug}` }))}
+            workspaces={workspaces.map((workspace) => ({ id: workspace.id, name: workspace.name }))}
           />
           <MarketingAgent
-            workspaces={workspaces.map((workspace) => ({ id: workspace.id, name: `${workspace.name} · ${workspace.default_currency} · ${workspace.slug}` }))}
+            workspaces={workspaces.map((workspace) => ({ id: workspace.id, name: workspace.name }))}
             products={agentProducts}
           />
         </section>
@@ -258,16 +258,16 @@ export default async function DashboardModulePage({
         <section className="module-page">
           <div className="module-page-heading">
             <div>
-              <p className="eyebrow">CONTROL & SECURITY</p>
-              <h1>Approvals</h1>
+              <p className="eyebrow">YOUR OK</p>
+              <h1>Waiting for your OK</h1>
               <p className="muted">XiAV can prepare work. You decide what is allowed to change.</p>
             </div>
           </div>
           <div className="approval-explainer">
             <div className="approval-explainer-icon">✓</div>
             <div>
-              <h2>Important actions wait for you</h2>
-              <p>Agents can read records immediately. Creating customers, products, orders, stock receipts and confirming sales stay pending until an owner, admin or manager approves them. XiAV never claims success until the database confirms the change.</p>
+              <h2>Important changes wait for you</h2>
+              <p>XiAV can look at records straight away. Adding customers, products, sales or stock waits until the owner or manager says yes. XiAV never says a change is done until it is actually saved.</p>
             </div>
           </div>
           <ApprovalsInbox
@@ -278,8 +278,8 @@ export default async function DashboardModulePage({
           <div className="approval-rule-grid">
             <article className="approval-rule-card">
               <span className="module-status module-status-warning">Not enabled</span>
-              <h3>Payments and external actions</h3>
-              <p>XiAV cannot move money, send WhatsApp messages or place supplier orders. Recording a payment status only notes what you already received.</p>
+              <h3>Money movement and messages</h3>
+              <p>XiAV cannot send money, WhatsApp messages or supplier orders. Marking paid only notes money you already received.</p>
             </article>
           </div>
         </section>

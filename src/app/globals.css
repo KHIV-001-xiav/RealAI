@@ -2619,3 +2619,28 @@ body {
 @media (max-width: 520px) {
   .dashboard-metric-grid, .dashboard-split-grid { grid-template-columns: 1fr; }
 }
+
+.cash-book-panel, .first-run-setup, .daily-summary-card, .plan-card {
+  display: grid;
+  gap: 14px;
+  margin: 8px 0 24px;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: rgba(16, 26, 43, .88);
+}
+.cash-book-totals, .plans-grid { display: grid; gap: 12px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.cash-book-totals article { display: grid; gap: 4px; padding: 12px; border-radius: 12px; background: rgba(8, 16, 30, .55); }
+.cash-book-totals span, .cash-book-totals small, .cash-book-recent small { color: var(--muted); font-size: .78rem; }
+.cash-book-totals strong, .plan-price { font-size: 1.25rem; }
+.cash-book-taps { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.cash-book-tap { min-height: 52px; }
+.cash-book-recent ul, .plan-card ul, .first-run-progress { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.cash-book-recent li { display: grid; gap: 2px; }
+.first-run-progress { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.first-run-progress li { padding: 10px; border-radius: 10px; background: rgba(8, 16, 30, .55); color: var(--muted); font-size: .82rem; }
+.first-run-progress li.is-current { color: #fff; border: 1px solid rgba(75, 224, 223, .4); }
+.agent-reply { white-space: pre-wrap; margin: 0; font: inherit; line-height: 1.55; }
+@media (max-width: 640px) {
+  .cash-book-totals, .plans-grid, .cash-book-taps, .first-run-progress { grid-template-columns: 1fr; }
+}

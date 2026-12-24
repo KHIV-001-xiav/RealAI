@@ -4,6 +4,8 @@ import * as Speech from "expo-speech";
 import { ExpoSpeechRecognitionModule } from "expo-speech-recognition";
 import { ActionButton, Badge, Panel, palette } from "./ui";
 import { isProductCreationCommand, parseProductDraft, type SpokenProductDraft } from "../lib/spoken-product-parser";
+import { pickNaturalVoice, speechPlaybackOptions } from "../../../../src/lib/speech/pick-voice";
+import { toSpokenText } from "../../../../src/lib/speech/to-spoken-text";
 
 type Workspace = { id: string; name: string; default_currency: string; role: string };
 type Product = { id: string; name: string; sku: string; category: string | null; unit: string; selling_price: number; reorder_level: number };
@@ -45,10 +47,6 @@ function parseCustomer(command: string): CustomerDraft | null {
   }
   if (draft.name.length < 2 || draft.name.length > 160) return null;
   return draft;
-}
-
-function cleanForSpeech(text: string) {
-  return text.replace(/[\u2022•]/g, ". ").replace(/\s+/g, " ").slice(0, 850);
 }
 
 export function VoiceAssistant({
@@ -278,18 +276,24 @@ export function VoiceAssistant({
               "Content-Type": "application/json",
               Authorization: "Bearer " + accessToken,
             },
-            body: JSON.stringify({ message: text, workspaceId: workspace.id }),
+            body: JSON.stringify({ message: text, workspaceId: workspace.id, voiceMode: true }),
           });
           const result = await response.json().catch(() => null) as
             | { ok?: boolean; message?: string; error?: string; toolsUsed?: string[] }
             | null;
 
           if (!response.ok || !result?.ok) {
-            setReply(result?.error || "XiAV could not complete that AI request. Please try again.");
+            setReply(result?.error || "XiAV could not answer just now. Please try again.");
             return;
           }
 
-          setReply(result.message || "XiAV completed the request but did not return a written answer.");
+          const nextReply = result.message || "XiAV finished, but there is no written answer yet.";
+          setReply(nextReply);
+          void Speech.stop();
+          const spoken = toSpokenText(nextReply);
+          if (spoken) {
+            Speech.speak(spoken, { language: "en-UG", rate: 0.92 });
+          }
           const used = Array.isArray(result.toolsUsed) ? result.toolsUsed.length : 0;
           setNotice(used
             ? "AI analysis complete using " + used + " authorised read-only tool(s). No business records were changed."
@@ -370,7 +374,7 @@ export function VoiceAssistant({
     setPendingVoiceCommand("");
   }, [pendingVoiceCommand]);
 
-  const speakReply = () => {
+  const speakReply = async () => {
     if (!reply.trim()) return;
     if (speaking) {
       void Speech.stop();
@@ -378,19 +382,35 @@ export function VoiceAssistant({
       return;
     }
     try {
-      Speech.speak(cleanForSpeech(reply), {
-        language: "en-UG",
-        rate: 0.94,
+      const spoken = toSpokenText(reply);
+      if (!spoken) return;
+      const options = speechPlaybackOptions();
+      let voice: string | undefined;
+      try {
+        const voices = await Speech.getAvailableVoicesAsync();
+        voice = pickNaturalVoice(voices.map((item) => ({
+          name: item.name,
+          lang: item.language,
+        })))?.name;
+        const match = voices.find((item) => item.name === voice);
+        voice = match?.identifier;
+      } catch {
+        voice = undefined;
+      }
+      Speech.speak(spoken, {
+        language: options.language,
+        rate: options.rate,
+        voice,
         onStart: () => setSpeaking(true),
         onDone: () => setSpeaking(false),
         onStopped: () => setSpeaking(false),
         onError: () => {
           setSpeaking(false);
-          setNotice("The spoken reply could not play. You can still read the answer.");
+          setNotice("XiAV could not speak just now. You can still read the answer.");
         },
       });
     } catch {
-      setNotice("Spoken replies are not available on this device. You can still read the answer.");
+      setNotice("Spoken replies are not available on this phone. You can still read the answer.");
     }
   };
 
@@ -398,9 +418,9 @@ export function VoiceAssistant({
     <Panel style={styles.panel}>
       <View style={styles.header}>
         <View style={{ flex: 1, gap: 4 }}>
-          <Text style={styles.eyebrow}>YOUR VOICE-FIRST BUSINESS ASSISTANT</Text>
+          <Text style={styles.eyebrow}>ASK IN PLAIN WORDS</Text>
           <Text style={styles.title}>Talk to XiAV</Text>
-          <Text style={styles.subtitle}>Speak naturally. XiAV checks your active business workspace.</Text>
+          <Text style={styles.subtitle}>Speak naturally. XiAV checks your shop records.</Text>
         </View>
         <Badge tone="green">Ready</Badge>
       </View>
@@ -431,7 +451,7 @@ export function VoiceAssistant({
       <TextInput
         value={command}
         onChangeText={setCommand}
-        placeholder="e.g. Add 100 bunches of matooke at UGX 40,000, or check low stock…"
+        placeholder="e.g. How much did I keep today? Or check what is running low…"
         placeholderTextColor={palette.subtle}
         multiline
         maxLength={1000}
@@ -443,7 +463,7 @@ export function VoiceAssistant({
 
       <View style={styles.actions}>
         <View style={{ flex: 1 }}>
-          <ActionButton title="Run request" onPress={() => void runCommand()} loading={running} disabled={!command.trim() || listening} />
+          <ActionButton title="Ask XiAV" onPress={() => void runCommand()} loading={running} disabled={!command.trim() || listening} />
         </View>
         <ActionButton title="Clear" onPress={() => { setCommand(""); setReply(""); setStockMatches([]); setNotice("Ready for your next request."); }} variant="secondary" disabled={running || listening} />
       </View>
@@ -473,15 +493,15 @@ export function VoiceAssistant({
         <View style={styles.replyBox}>
           <View style={styles.replyTop}>
             <Text style={styles.replyLabel}>XIAV RESPONSE</Text>
-            <Pressable onPress={speakReply} accessibilityRole="button">
-              <Text style={styles.speakText}>{speaking ? "Stop speaking" : "Read aloud"}</Text>
+            <Pressable onPress={() => void speakReply()} accessibilityRole="button">
+              <Text style={styles.speakText}>{speaking ? "Stop speaking" : "Hear the answer"}</Text>
             </Pressable>
           </View>
           <Text style={styles.replyText}>{reply}</Text>
         </View>
       ) : null}
 
-      <Text style={styles.privacy}>Your microphone is active only after you tap it. Your phone’s speech service transcribes the request and may use on-device or network processing according to its settings. XiAV does not save a voice recording. Business changes still require your confirmation.</Text>
+      <Text style={styles.privacy}>The microphone turns on only after you tap it. XiAV does not save a voice recording. Changes still wait for your OK.</Text>
     </Panel>
   );
 }
