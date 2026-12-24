@@ -55,11 +55,16 @@ The signed-in navigation routes to dedicated workspaces:
 - `/dashboard/approvals` — explains the current confirmation rules and which operations are disabled.
 - `/dashboard/storefront` — owners, admins and managers can configure and publish a public product catalogue for each workspace.
 
-The customer-facing route `/store/[slug]` is a public, mobile-friendly catalogue. It shows only active product names, categories, units and selling prices for a storefront that its business has explicitly published. It does not expose product cost prices, stock movements, customer records or private orders. Customers can use the configured WhatsApp contact link to reach the business. Public checkout, customer accounts and order tracking are not enabled yet.
+The customer-facing route `/store/[slug]` is a public, mobile-friendly catalogue. It shows only active product names, categories, units, selling prices and owner-uploaded product photos for a storefront that its business has explicitly published. It does not expose product cost prices, stock movements, customer records or private orders. Customers can use the configured WhatsApp contact link to reach the business. Public checkout, customer accounts and order tracking are not enabled yet.
 
 All private module data is fetched using the authenticated Supabase server client and scoped to the user's workspace memberships. No client-supplied organization ID is trusted for writes; server actions recheck membership and role. The app uses responsive mobile navigation so all modules can be reached from a phone.
 
-The database currently has no approval-request table. Customer and stock changes are confirmed inline at the time of the action; there is not yet a durable multi-user approval inbox. Creating an order explicitly creates a draft order; it does not confirm fulfilment, reserve stock or collect payment.
+Apply the new files in `supabase/migrations` before expecting the approval inbox, order confirmation RPCs, audit writes or public product photos:
+
+- `20261224140000_xiav_order_lifecycle_and_stock.sql`
+- `20261224141000_xiav_approvals_audit_and_storefront_photos.sql`
+
+Until those migrations are applied, draft orders still save, but Confirm sale / Approvals will report that the database update is required. Creating an order still starts as a draft. Confirming a sale deducts stock in one transaction and refuses if stock is insufficient. Cancelling a confirmed order restores that stock. Recording a payment status does not collect money.
 
 ## XiAV business command centre
 

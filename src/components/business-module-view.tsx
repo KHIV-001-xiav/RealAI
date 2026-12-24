@@ -9,7 +9,16 @@ import {
   recordReceivedStockWithApproval,
   updateProductPhotoWithApproval,
 } from "@/app/dashboard/agent-actions";
+import {
+  cancelOrderRecord,
+  confirmOrderRecord,
+  fulfillOrderRecord,
+  recordOrderPaymentStatus,
+  updateCustomerRecord,
+  updateProductRecord,
+} from "@/app/dashboard/record-actions";
 import { ProductPhoto } from "@/components/product-photo";
+import { followUpDraft, summarizeCustomerActivity } from "@/lib/crm/customer-activity";
 import { createClient as createBrowserSupabaseClient } from "@/lib/supabase/client";
 
 type Workspace = { id: string; name: string; slug: string; default_currency: string; role: string };
@@ -19,7 +28,7 @@ function workspaceLabel(workspace: Workspace): string {
 }
 type Customer = {
   id: string; organization_id: string; name: string; business_name: string | null;
-  phone: string | null; email: string | null; is_active: boolean; created_at: string;
+  phone: string | null; email: string | null; notes: string | null; is_active: boolean; created_at: string;
 };
 type Product = {
   id: string; organization_id: string; name: string; sku: string; category: string | null;
@@ -48,6 +57,7 @@ function validatePhoto(file: File): string | null {
 type Order = {
   id: string; organization_id: string; order_number: string; status: string;
   payment_status: string; total_amount: number; currency: string; created_at: string;
+  customer_id: string | null;
   customer_name: string;
   lines: Array<{ product_name_snapshot: string; quantity: number; unit_price: number }>;
 };
@@ -114,6 +124,11 @@ export function BusinessModuleView({
   const [costPrice, setCostPrice] = useState("");
   const [sellingPrice, setSellingPrice] = useState("0");
   const [reorderLevel, setReorderLevel] = useState("0");
+  const [openingStock, setOpeningStock] = useState("0");
+  const [editingCustomerId, setEditingCustomerId] = useState("");
+  const [editingProductId, setEditingProductId] = useState("");
+  const [customerNotes, setCustomerNotes] = useState("");
+  const [followUpText, setFollowUpText] = useState("");
   const [productId, setProductId] = useState("");
   const [receiptQuantity, setReceiptQuantity] = useState("1");
   const [receiptNote, setReceiptNote] = useState("");
@@ -170,6 +185,7 @@ export function BusinessModuleView({
         organizationId: workspaceId, sku, name: productName, category, unit,
         costPrice: costPrice.trim() ? Number(costPrice) : null,
         sellingPrice: Number(sellingPrice), reorderLevel: Number(reorderLevel),
+        initialQuantity: Number(openingStock),
       });
       if (!result.ok) {
         setNotice(result.message);
@@ -197,7 +213,7 @@ export function BusinessModuleView({
           uploadedImagePath = null;
           setNotice(`${result.message} The photo was not attached: ${photoResult.message}`);
           setSku(""); setProductName(""); setCategory(""); setUnit("unit");
-          setCostPrice(""); setSellingPrice("0"); setReorderLevel("0"); setProductPhoto(null);
+          setCostPrice(""); setSellingPrice("0"); setReorderLevel("0"); setOpeningStock("0"); setProductPhoto(null);
           setProductFormOpen(false); router.refresh();
           return;
         }
@@ -210,7 +226,7 @@ export function BusinessModuleView({
 
       setNotice(result.message);
       setSku(""); setProductName(""); setCategory(""); setUnit("unit");
-      setCostPrice(""); setSellingPrice("0"); setReorderLevel("0"); setProductPhoto(null);
+      setCostPrice(""); setSellingPrice("0"); setReorderLevel("0"); setOpeningStock("0"); setProductPhoto(null);
       setProductFormOpen(false); router.refresh();
     } catch (error) {
       if (uploadedImagePath) {
@@ -308,6 +324,76 @@ export function BusinessModuleView({
 
   function updateOrderLine(index: number, patch: Partial<{ productId: string; quantity: string }>) {
     setOrderLines((current) => current.map((line, lineIndex) => lineIndex === index ? { ...line, ...patch } : line));
+  }
+
+  async function saveCustomerEdits(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!editingCustomerId || saving) return;
+    setSaving(true);
+    setNotice("Saving customer changes…");
+    try {
+      const result = await updateCustomerRecord({
+        customerId: editingCustomerId,
+        name: customerName,
+        businessName,
+        phone,
+        email,
+        notes: customerNotes,
+      });
+      setNotice(result.message);
+      if (result.ok) {
+        setEditingCustomerId("");
+        setCustomerName(""); setBusinessName(""); setPhone(""); setEmail(""); setCustomerNotes("");
+        router.refresh();
+      }
+    } catch {
+      setNotice("XiAV could not confirm the customer changes.");
+    } finally { setSaving(false); }
+  }
+
+  async function saveProductEdits(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!editingProductId || saving) return;
+    setSaving(true);
+    setNotice("Saving product changes…");
+    try {
+      const result = await updateProductRecord({
+        productId: editingProductId,
+        name: productName,
+        sku,
+        category,
+        unit,
+        costPrice: costPrice.trim() ? Number(costPrice) : null,
+        sellingPrice: Number(sellingPrice),
+        reorderLevel: Number(reorderLevel),
+      });
+      setNotice(result.message);
+      if (result.ok) {
+        setEditingProductId("");
+        router.refresh();
+      }
+    } catch {
+      setNotice("XiAV could not confirm the product changes.");
+    } finally { setSaving(false); }
+  }
+
+  async function runOrderAction(orderId: string, action: "confirm" | "fulfill" | "cancel" | "paid") {
+    if (saving) return;
+    setSaving(true);
+    setNotice(action === "confirm" ? "Confirming the order and updating stock…" : "Updating the order…");
+    try {
+      const result = action === "confirm"
+        ? await confirmOrderRecord(orderId)
+        : action === "fulfill"
+          ? await fulfillOrderRecord(orderId)
+          : action === "cancel"
+            ? await cancelOrderRecord(orderId)
+            : await recordOrderPaymentStatus(orderId, "paid");
+      setNotice(result.message);
+      if (result.ok) router.refresh();
+    } catch {
+      setNotice("XiAV could not confirm the order update. Stock was not assumed to have changed.");
+    } finally { setSaving(false); }
   }
 
   async function submitOrder(event: FormEvent<HTMLFormElement>) {
@@ -412,7 +498,7 @@ export function BusinessModuleView({
           <div>
             <p className="eyebrow">SALES WORKFLOW</p>
             <h2>Create a draft order</h2>
-            <p className="module-helper">XiAV checks current product prices and calculates the total in the database. This creates a draft only; it does not deduct stock or mark a payment as received.</p>
+            <p className="module-helper">XiAV checks current product prices and calculates the total in the database. A draft does not change stock. Confirm the order when the sale is real; XiAV will then reduce stock or refuse if there is not enough.</p>
           </div>
           <label className="field">
             <span>Business workspace</span>
@@ -478,6 +564,35 @@ export function BusinessModuleView({
 
 
 
+      {editingCustomerId && section === "customers" && (
+        <form className="module-form-card" onSubmit={saveCustomerEdits}>
+          <div><p className="eyebrow">CUSTOMER RECORD</p><h2>Edit customer</h2></div>
+          <label className="field"><span>Customer name</span><input value={customerName} onChange={(e) => setCustomerName(e.target.value)} maxLength={160} required /></label>
+          <label className="field"><span>Business name (optional)</span><input value={businessName} onChange={(e) => setBusinessName(e.target.value)} maxLength={160} /></label>
+          <label className="field"><span>Phone (optional)</span><input value={phone} onChange={(e) => setPhone(e.target.value)} maxLength={40} inputMode="tel" /></label>
+          <label className="field"><span>Email (optional)</span><input value={email} onChange={(e) => setEmail(e.target.value)} maxLength={254} type="email" /></label>
+          <label className="field"><span>Notes (optional)</span><textarea value={customerNotes} onChange={(e) => setCustomerNotes(e.target.value)} maxLength={4000} rows={3} /></label>
+          {followUpText && <label className="field"><span>Follow-up draft · not sent</span><textarea value={followUpText} readOnly rows={3} /></label>}
+          <div className="module-form-actions"><button className="button button-secondary" type="button" onClick={() => { setEditingCustomerId(""); setFollowUpText(""); }} disabled={saving}>Cancel</button><button className="button button-primary" type="submit" disabled={saving}>{saving ? "Saving…" : "Save customer"}</button></div>
+        </form>
+      )}
+
+      {editingProductId && section === "inventory" && (
+        <form className="module-form-card" onSubmit={saveProductEdits}>
+          <div><p className="eyebrow">PRODUCT CATALOGUE</p><h2>Edit product</h2></div>
+          <div className="module-form-grid">
+            <label className="field"><span>Product name</span><input value={productName} onChange={(e) => setProductName(e.target.value)} maxLength={180} required /></label>
+            <label className="field"><span>SKU / product code</span><input value={sku} onChange={(e) => setSku(e.target.value)} maxLength={80} required /></label>
+            <label className="field"><span>Category (optional)</span><input value={category} onChange={(e) => setCategory(e.target.value)} maxLength={100} /></label>
+            <label className="field"><span>Unit</span><input value={unit} onChange={(e) => setUnit(e.target.value)} maxLength={24} required /></label>
+            <label className="field"><span>Cost price</span><input type="number" min="0" step="any" value={costPrice} onChange={(e) => setCostPrice(e.target.value)} /></label>
+            <label className="field"><span>Selling price</span><input type="number" min="0" step="any" value={sellingPrice} onChange={(e) => setSellingPrice(e.target.value)} required /></label>
+            <label className="field"><span>Low-stock alert level</span><input type="number" min="0" step="any" value={reorderLevel} onChange={(e) => setReorderLevel(e.target.value)} /></label>
+          </div>
+          <div className="module-form-actions"><button className="button button-secondary" type="button" onClick={() => setEditingProductId("")} disabled={saving}>Cancel</button><button className="button button-primary" type="submit" disabled={saving}>{saving ? "Saving…" : "Save product"}</button></div>
+        </form>
+      )}
+
       {customerFormOpen && section === "customers" && (
         <form className="module-form-card" onSubmit={submitCustomer}>
           <div><p className="eyebrow">CUSTOMER RECORD</p><h2>Add a customer</h2></div>
@@ -533,6 +648,7 @@ export function BusinessModuleView({
             <label className="field"><span>Cost price</span><input type="number" min="0" step="any" value={costPrice} onChange={(e) => setCostPrice(e.target.value)} /></label>
             <label className="field"><span>Selling price</span><input type="number" min="0" step="any" value={sellingPrice} onChange={(e) => setSellingPrice(e.target.value)} required /></label>
             <label className="field"><span>Low-stock alert level</span><input type="number" min="0" step="any" value={reorderLevel} onChange={(e) => setReorderLevel(e.target.value)} /></label>
+            <label className="field"><span>Opening stock you have counted</span><input type="number" min="0" step="any" value={openingStock} onChange={(e) => setOpeningStock(e.target.value)} /></label>
             <div className="field product-photo-field">
               <span>Real product photo (optional)</span>
               <div className="product-photo-actions">
@@ -549,7 +665,7 @@ export function BusinessModuleView({
               </div>}
             </div>
           </div>
-          <p className="module-helper">Adding a product creates its catalogue record. To enter its opening quantity, use Receive stock after saving. Only workspace owners, admins and managers can add products.</p>
+          <p className="module-helper">Enter only stock you have physically counted. XiAV saves the product and opening quantity together. Only workspace owners, admins and managers can add products.</p>
           <div className="module-form-actions"><button className="button button-secondary" type="button" onClick={() => setProductFormOpen(false)} disabled={saving}>Cancel</button><button className="button button-primary" type="submit" disabled={saving || !workspaceId || !productWorkspaceAllowed}>{saving ? "Saving…" : "Save product"}</button></div>
         </form>
       )}
@@ -571,17 +687,17 @@ export function BusinessModuleView({
 
       {section === "customers" && (
         customers.length === 0 ? <div className="module-empty"><h2>No customers yet</h2><p>Add your first customer to start building your customer book.</p><button type="button" className="button button-primary" onClick={() => setCustomerFormOpen(true)}>Add first customer</button></div> :
-        <div className="module-table-wrap"><table className="module-table"><thead><tr><th>Customer</th><th>Business</th><th>Phone / email</th><th>Workspace</th><th>Status</th></tr></thead><tbody>{filteredCustomers.map((row) => <tr key={row.id}><td><strong>{row.name}</strong></td><td>{row.business_name || "—"}</td><td>{row.phone || row.email || "—"}{row.phone && row.email && <small>{row.email}</small>}</td><td>{(() => { const workspace = workspaces.find((w) => w.id === row.organization_id); return workspace ? workspaceLabel(workspace) : "Workspace"; })()}</td><td><span className={row.is_active ? "module-status module-status-active" : "module-status"}>{row.is_active ? "Active" : "Inactive"}</span></td></tr>)}</tbody></table></div>
+        <div className="module-table-wrap"><table className="module-table"><thead><tr><th>Customer</th><th>Business</th><th>Phone / email</th><th>Orders</th><th>Workspace</th><th>Status</th><th>Manage</th></tr></thead><tbody>{filteredCustomers.map((row) => { const activity = summarizeCustomerActivity(row.id, orders); const workspace = workspaces.find((w) => w.id === row.organization_id); return <tr key={row.id}><td><strong>{row.name}</strong>{activity.repeatCustomer && <small>Repeat customer</small>}{activity.inactiveCustomer && <small>No recent purchase</small>}</td><td>{row.business_name || "—"}</td><td>{row.phone || row.email || "—"}{row.phone && row.email && <small>{row.email}</small>}</td><td>{activity.orderCount}{activity.lastOrderAt && <small>Last {new Date(activity.lastOrderAt).toLocaleDateString("en-UG")}</small>}</td><td>{workspace ? workspaceLabel(workspace) : "Workspace"}</td><td><span className={row.is_active ? "module-status module-status-active" : "module-status"}>{row.is_active ? "Active" : "Inactive"}</span></td><td><button type="button" className="product-photo-row-action" onClick={() => { setEditingCustomerId(row.id); setCustomerName(row.name); setBusinessName(row.business_name ?? ""); setPhone(row.phone ?? ""); setEmail(row.email ?? ""); setCustomerNotes(row.notes ?? ""); setFollowUpText(followUpDraft({ customerName: row.name, businessName: workspace?.name ?? "your business", lastOrderAt: activity.lastOrderAt })); }}>Edit</button></td></tr>; })}</tbody></table></div>
       )}
 
       {section === "inventory" && (
         products.length === 0 ? <div className="module-empty"><h2>Your product catalogue is empty</h2><p>Add a product, then record its opening stock or a delivery that has arrived.</p><button type="button" className="button button-primary" onClick={() => setProductFormOpen(true)}>Add first product</button></div> :
-        <div className="module-table-wrap"><table className="module-table"><thead><tr><th>Photo</th><th>Product</th><th>SKU</th><th>Workspace</th><th>On hand</th><th>Reorder at</th><th>Price</th><th>Status</th><th>Manage photo</th></tr></thead><tbody>{filteredProducts.map((row) => { const low = row.quantity <= row.reorder_level; const canManagePhoto = ["owner","admin","manager"].includes(workspaces.find((workspace) => workspace.id === row.organization_id)?.role ?? ""); return <tr key={row.id}><td>{row.image_path ? <ProductPhoto path={row.image_path} name={row.name} className="inventory-product-photo" loading="eager" /> : <span className="inventory-product-photo-placeholder">No photo</span>}</td><td><strong>{row.name}</strong><small>{row.category || row.unit}</small></td><td>{row.sku}</td><td>{row.workspace_name}</td><td><strong>{stockLoadFailed ? "—" : `${row.quantity.toLocaleString("en-UG")} ${row.unit}`}</strong></td><td>{row.reorder_level} {row.unit}</td><td>{currencyFormat(Number(row.selling_price),row.currency)}</td><td><span className={low ? "module-status module-status-warning" : "module-status module-status-active"}>{stockLoadFailed ? "Unknown" : low ? "Low stock" : "In stock"}</span></td><td>{canManagePhoto && <button type="button" className="product-photo-row-action" onClick={() => { setPhotoEditProductId(row.id); setReplacementPhoto(null); if (editCameraInputRef.current) editCameraInputRef.current.value = ""; if (editGalleryInputRef.current) editGalleryInputRef.current.value = ""; }}>{row.image_path ? "Change photo" : "Add photo"}</button>}</td></tr>; })}</tbody></table><p className="module-helper">*Total units combines quantities across products; different units may not be directly comparable.</p></div>
+        <div className="module-table-wrap"><table className="module-table"><thead><tr><th>Photo</th><th>Product</th><th>SKU</th><th>Workspace</th><th>On hand</th><th>Reorder at</th><th>Price</th><th>Status</th><th>Manage</th></tr></thead><tbody>{filteredProducts.map((row) => { const low = row.quantity <= row.reorder_level; const canManagePhoto = ["owner","admin","manager"].includes(workspaces.find((workspace) => workspace.id === row.organization_id)?.role ?? ""); return <tr key={row.id}><td>{row.image_path ? <ProductPhoto path={row.image_path} name={row.name} className="inventory-product-photo" loading="eager" /> : <span className="inventory-product-photo-placeholder">No photo</span>}</td><td><strong>{row.name}</strong><small>{row.category || row.unit}</small></td><td>{row.sku}</td><td>{row.workspace_name}</td><td><strong>{stockLoadFailed ? "—" : `${row.quantity.toLocaleString("en-UG")} ${row.unit}`}</strong></td><td>{row.reorder_level} {row.unit}</td><td>{currencyFormat(Number(row.selling_price),row.currency)}</td><td><span className={low ? "module-status module-status-warning" : "module-status module-status-active"}>{stockLoadFailed ? "Unknown" : low ? "Low stock" : "In stock"}</span></td><td className="module-row-actions">{canManagePhoto && <button type="button" className="product-photo-row-action" onClick={() => { setEditingProductId(row.id); setProductName(row.name); setSku(row.sku); setCategory(row.category ?? ""); setUnit(row.unit); setCostPrice(row.cost_price == null ? "" : String(row.cost_price)); setSellingPrice(String(row.selling_price)); setReorderLevel(String(row.reorder_level)); }}>Edit</button>}{canManagePhoto && <button type="button" className="product-photo-row-action" onClick={() => { setPhotoEditProductId(row.id); setReplacementPhoto(null); if (editCameraInputRef.current) editCameraInputRef.current.value = ""; if (editGalleryInputRef.current) editGalleryInputRef.current.value = ""; }}>{row.image_path ? "Change photo" : "Add photo"}</button>}</td></tr>; })}</tbody></table><p className="module-helper">*Total units combines quantities across products; different units may not be directly comparable.</p></div>
       )}
 
       {section === "orders" && (
         orders.length === 0 ? <div className="module-empty"><h2>No orders recorded yet</h2><p>Create your first draft order from an existing product catalogue. XiAV will calculate the total using current product prices.</p><button type="button" className="button button-primary" onClick={() => setOrderFormOpen(true)} disabled={products.length === 0}>Create first order</button>{products.length === 0 && <small className="module-helper">Add at least one product in Inventory before creating an order.</small>}</div> :
-        <div className="module-table-wrap"><table className="module-table"><thead><tr><th>Order</th><th>Workspace</th><th>Customer</th><th>Items</th><th>Date</th><th>Order status</th><th>Payment</th><th>Total</th></tr></thead><tbody>{filteredOrders.map((row) => <tr key={row.id}><td><strong>{row.order_number}</strong></td><td>{(() => { const workspace = workspaces.find((w) => w.id === row.organization_id); return workspace ? workspaceLabel(workspace) : "Workspace"; })()}</td><td>{row.customer_name || "Walk-in"}</td><td><details className="order-item-details"><summary>{row.lines.length} line(s)</summary><div className="order-item-popover">{row.lines.map((line,index) => <div key={`${row.id}-${index}`}><span>{line.product_name_snapshot} × {line.quantity}</span><strong>{currencyFormat(line.quantity * line.unit_price,row.currency)}</strong></div>)}</div></details></td><td>{new Date(row.created_at).toLocaleDateString("en-UG")}</td><td><span className="module-status">{row.status}</span></td><td><span className={row.payment_status.toLowerCase() === "paid" ? "module-status module-status-active" : "module-status module-status-warning"}>{row.payment_status}</span></td><td><strong>{currencyFormat(Number(row.total_amount),row.currency)}</strong></td></tr>)}</tbody></table></div>
+        <div className="module-table-wrap"><table className="module-table"><thead><tr><th>Order</th><th>Workspace</th><th>Customer</th><th>Items</th><th>Date</th><th>Order status</th><th>Payment</th><th>Total</th><th>Actions</th></tr></thead><tbody>{filteredOrders.map((row) => <tr key={row.id}><td><strong>{row.order_number}</strong></td><td>{(() => { const workspace = workspaces.find((w) => w.id === row.organization_id); return workspace ? workspaceLabel(workspace) : "Workspace"; })()}</td><td>{row.customer_name || "Walk-in"}</td><td><details className="order-item-details"><summary>{row.lines.length} line(s)</summary><div className="order-item-popover">{row.lines.map((line,index) => <div key={`${row.id}-${index}`}><span>{line.product_name_snapshot} × {line.quantity}</span><strong>{currencyFormat(line.quantity * line.unit_price,row.currency)}</strong></div>)}</div></details></td><td>{new Date(row.created_at).toLocaleDateString("en-UG")}</td><td><span className="module-status">{row.status}</span></td><td><span className={row.payment_status.toLowerCase() === "paid" ? "module-status module-status-active" : "module-status module-status-warning"}>{row.payment_status}</span></td><td><strong>{currencyFormat(Number(row.total_amount),row.currency)}</strong></td><td className="module-row-actions">{(row.status === "draft" || row.status === "processing") && <button type="button" className="product-photo-row-action" disabled={saving} onClick={() => runOrderAction(row.id, "confirm")}>Confirm sale</button>}{row.status === "confirmed" && <button type="button" className="product-photo-row-action" disabled={saving} onClick={() => runOrderAction(row.id, "fulfill")}>Mark fulfilled</button>}{row.status !== "cancelled" && row.payment_status !== "paid" && <button type="button" className="product-photo-row-action" disabled={saving} onClick={() => runOrderAction(row.id, "paid")}>Record paid</button>}{row.status !== "cancelled" && <button type="button" className="product-photo-row-action" disabled={saving} onClick={() => runOrderAction(row.id, "cancel")}>Cancel</button>}</td></tr>)}</tbody></table></div>
       )}
     </section>
   );

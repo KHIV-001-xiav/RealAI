@@ -59,7 +59,9 @@ The connected Supabase project already has baseline tables for profiles, organis
 
 **AI reasoning foundation:** the web command centre has a server-side AI agent with workspace-scoped, read-only tools for business overview, inventory, product lookup, sales summaries and customer-name lookup. The current low-cost route uses Groq directly (`openai/gpt-oss-120b`) through the AI SDK; the server-side `GROQ_API_KEY` is required and must never be exposed to browser or mobile clients. The alternative Vercel AI Gateway path remains available with `XIAV_AI_PROVIDER=gateway` and `AI_GATEWAY_MODEL=spacexai/grok-4.7`. The mobile app can use the same endpoint when an externally reachable XiAV API origin is configured. This is an initial reasoning layer, not yet autonomous business workers.
 
-**Still in development:** public customer checkout, customer accounts and order tracking; autonomous or approval-queued agent actions; purchase orders and supplier workflows, order fulfilment and stock reservation, customer messaging, MoMo/bank reconciliation, payments and finance automation. The current Groq Free plan has provider-enforced request and token limits; account-specific limits can change. No model call is made until a valid server-side provider credential is configured.
+The signed-in dashboard now shows sales, orders, customers, stock alerts and recent activity from live workspace records only. Customers and products can be edited. Confirming an order updates stock; cancelling a confirmed order restores it. AI agents can prepare write actions as approval requests. Those actions do not run until an owner, admin or manager approves them.
+
+**Still in development:** public customer checkout, customer accounts and order tracking; purchase orders and supplier workflows, customer messaging, MoMo/bank reconciliation, payments and finance automation. Paid fal.ai video rendering stays unavailable until `FAL_KEY` is configured. The current Groq Free plan has provider-enforced request and token limits; account-specific limits can change. No model call is made until a valid server-side provider credential is configured.
 
 ## Demand-driven XiAV Trade Network
 

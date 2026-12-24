@@ -406,7 +406,7 @@ export function CommandCentre({ workspaces, products }: { workspaces: WorkspaceC
         body: JSON.stringify({ message: command.trim(), workspaceId }),
       });
       const result = await response.json().catch(() => null) as
-        | { ok?: boolean; message?: string; error?: string; toolsUsed?: string[] }
+        | { ok?: boolean; message?: string; error?: string; toolsUsed?: string[]; pendingApprovals?: Array<{ id: string; title: string }> }
         | null;
 
       if (!response.ok || !result?.ok) {
@@ -416,9 +416,12 @@ export function CommandCentre({ workspaces, products }: { workspaces: WorkspaceC
 
       setReply(result.message || "XiAV completed the request but did not return a written answer.");
       const toolsUsed = Array.isArray(result.toolsUsed) ? result.toolsUsed.length : 0;
-      setNotice(toolsUsed
-        ? "AI analysis complete using " + toolsUsed + " authorised read-only tool(s). No business records were changed."
-        : "AI response ready. No business records were changed.");
+      const pendingCount = Array.isArray(result.pendingApprovals) ? result.pendingApprovals.length : 0;
+      setNotice(pendingCount
+        ? "XiAV prepared " + pendingCount + " action(s) for your approval. Open Approvals to review them. Nothing has been saved yet."
+        : toolsUsed
+          ? "AI analysis complete using " + toolsUsed + " authorised tool(s). No business records were changed."
+          : "AI response ready. No business records were changed.");
     } catch {
       setNotice("XiAV could not reach its AI reasoning service. Please try again.");
     } finally {
@@ -475,7 +478,7 @@ export function CommandCentre({ workspaces, products }: { workspaces: WorkspaceC
           <p className="eyebrow">VOICE-FIRST CONTROL</p>
           <h2 id="voice-panel-title">Talk to XiAV</h2>
           <p className="muted">
-            Speak naturally or type a question. XiAV can reason over authorised business information. This chat is read-only; changes still require separate approval.
+            Speak naturally or type a question. You can edit the words before running them. XiAV can read your records and prepare changes, but important actions wait for your approval.
           </p>
         </div>
 
@@ -678,6 +681,9 @@ export function CommandCentre({ workspaces, products }: { workspaces: WorkspaceC
             <button type="button" className="agent-read-aloud-button" onClick={toggleReplySpeech}>
               {speaking ? "Stop speaking" : "Read reply aloud"}
             </button>
+            {notice.includes("Approvals") && (
+              <a className="button button-secondary" href="/dashboard/approvals">Review approvals</a>
+            )}
           </div>
         )}
         <p className="voice-permission-hint">
