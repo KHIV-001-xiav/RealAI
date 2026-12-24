@@ -1,0 +1,110 @@
+export const APPROVAL_ACTION_TYPES = [
+  "create_customer",
+  "update_customer",
+  "create_product",
+  "update_product",
+  "receive_stock",
+  "create_order",
+  "confirm_order",
+  "cancel_order",
+  "fulfill_order",
+  "record_payment",
+] as const;
+
+export type ApprovalActionType = (typeof APPROVAL_ACTION_TYPES)[number];
+
+export type ApprovalPayload = Record<string, unknown>;
+
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+function asString(value: unknown): string {
+  return typeof value === "string" ? value.trim() : "";
+}
+
+function asNumber(value: unknown): number {
+  return typeof value === "number" ? value : Number(value);
+}
+
+export function isApprovalActionType(value: string): value is ApprovalActionType {
+  return (APPROVAL_ACTION_TYPES as readonly string[]).includes(value);
+}
+
+export function validateApprovalPayload(
+  actionType: ApprovalActionType,
+  payload: ApprovalPayload,
+): { ok: true } | { ok: false; message: string } {
+  if (!payload || typeof payload !== "object" || Array.isArray(payload)) {
+    return { ok: false, message: "The approval details are missing." };
+  }
+
+  switch (actionType) {
+    case "create_customer": {
+      const name = asString(payload.name);
+      if (name.length < 1 || name.length > 160) {
+        return { ok: false, message: "A customer name is required." };
+      }
+      return { ok: true };
+    }
+    case "update_customer": {
+      if (!UUID_PATTERN.test(asString(payload.customerId))) {
+        return { ok: false, message: "Choose a valid customer to update." };
+      }
+      const name = asString(payload.name);
+      if (name.length < 1 || name.length > 160) {
+        return { ok: false, message: "A customer name is required." };
+      }
+      return { ok: true };
+    }
+    case "create_product": {
+      if (!asString(payload.name) || !asString(payload.sku)) {
+        return { ok: false, message: "A product name and SKU are required." };
+      }
+      const sellingPrice = asNumber(payload.sellingPrice);
+      if (!Number.isFinite(sellingPrice) || sellingPrice < 0) {
+        return { ok: false, message: "Enter a valid selling price." };
+      }
+      return { ok: true };
+    }
+    case "update_product": {
+      if (!UUID_PATTERN.test(asString(payload.productId))) {
+        return { ok: false, message: "Choose a valid product to update." };
+      }
+      return { ok: true };
+    }
+    case "receive_stock": {
+      if (!UUID_PATTERN.test(asString(payload.productId))) {
+        return { ok: false, message: "Choose a valid product for the stock receipt." };
+      }
+      const quantity = asNumber(payload.quantity);
+      if (!Number.isFinite(quantity) || quantity <= 0) {
+        return { ok: false, message: "Enter a positive received quantity." };
+      }
+      return { ok: true };
+    }
+    case "create_order": {
+      if (!Array.isArray(payload.lines) || payload.lines.length < 1) {
+        return { ok: false, message: "An order needs at least one product line." };
+      }
+      return { ok: true };
+    }
+    case "confirm_order":
+    case "cancel_order":
+    case "fulfill_order":
+    case "record_payment": {
+      if (!UUID_PATTERN.test(asString(payload.orderId))) {
+        return { ok: false, message: "Choose a valid order." };
+      }
+      return { ok: true };
+    }
+    default:
+      return { ok: false, message: "That approval action is not supported." };
+  }
+}
+
+export function canDecideApprovals(role: string): boolean {
+  return ["owner", "admin", "manager"].includes(role);
+}
+
+export function canRequestApprovals(role: string): boolean {
+  return ["owner", "admin", "manager", "staff"].includes(role);
+}

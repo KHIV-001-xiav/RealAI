@@ -8,7 +8,9 @@ import { MarketingAgent } from "@/components/marketing-agent";
 import { MarketIntelligence } from "@/components/market-intelligence";
 import { StorefrontSettings } from "@/components/storefront-settings";
 import { StorefrontOrderQueue, type StorefrontOrderRequest } from "@/components/storefront-order-queue";
+import { ApprovalsInbox, type ApprovalInboxItem } from "@/components/approvals-inbox";
 import { loadStockQuantities } from "@/lib/inventory/stock-quantities";
+import { canDecideApprovals } from "@/lib/approvals/payloads";
 
 export const dynamic = "force-dynamic";
 
@@ -17,7 +19,7 @@ type Workspace = { id: string; name: string; slug: string; default_currency: str
 type StorefrontSetting = { organization_id: string; store_slug: string; store_name: string; description: string; whatsapp_phone: string | null; currency: string; is_published: boolean };
 type Customer = {
   id: string; organization_id: string; name: string; business_name: string | null;
-  phone: string | null; email: string | null; is_active: boolean; created_at: string;
+  phone: string | null; email: string | null; notes: string | null; is_active: boolean; created_at: string;
 };
 type ProductRow = {
   id: string; organization_id: string; name: string; sku: string; category: string | null;
@@ -82,7 +84,7 @@ export default async function DashboardModulePage({
 
   const [customerResult, productResult, orderResult, stockSnapshot] = await Promise.all([
     activeOrganizationIds.length > 0
-      ? supabase.from("customers").select("id,organization_id,name,business_name,phone,email,is_active,created_at").in("organization_id", activeOrganizationIds).order("created_at", { ascending: false }).limit(500)
+      ? supabase.from("customers").select("id,organization_id,name,business_name,phone,email,notes,is_active,created_at").in("organization_id", activeOrganizationIds).order("created_at", { ascending: false }).limit(500)
       : Promise.resolve({ data: [], error: null }),
     activeOrganizationIds.length > 0
       ? supabase.from("products").select("id,organization_id,name,sku,category,unit,cost_price,selling_price,reorder_level,is_active,image_path").in("organization_id", activeOrganizationIds).eq("is_active", true).order("name", { ascending: true }).limit(500)
@@ -178,6 +180,33 @@ export default async function DashboardModulePage({
     profileResult.data?.display_name ||
     (email.includes("@") ? email.split("@")[0] : email);
 
+  let approvalUnavailable = false;
+  let pendingApprovals: ApprovalInboxItem[] = [];
+  let approvalHistory: ApprovalInboxItem[] = [];
+  if (section === "approvals" && activeOrganizationIds.length > 0) {
+    const { data: approvalRows, error: approvalError } = await supabase
+      .from("approval_requests")
+      .select("id,organization_id,action_type,status,title,explanation,created_at,decided_at,result")
+      .in("organization_id", activeOrganizationIds)
+      .order("created_at", { ascending: false })
+      .limit(80);
+    if (approvalError) {
+      approvalUnavailable = true;
+    } else {
+      const roleById = new Map(workspaces.map((workspace) => [workspace.id, workspace.role]));
+      const items = ((approvalRows ?? []) as Array<Omit<ApprovalInboxItem, "workspace_name" | "can_decide">>).map((row) => ({
+        ...row,
+        result: row.result && typeof row.result === "object" ? row.result as { message?: string } : null,
+        workspace_name: workspaceById.get(row.organization_id)?.name ?? "Business workspace",
+        can_decide: canDecideApprovals(roleById.get(row.organization_id) ?? ""),
+      }));
+      pendingApprovals = items.filter((item) => item.status === "pending");
+      approvalHistory = items.filter((item) => item.status !== "pending");
+    }
+  } else if (section === "approvals") {
+    approvalUnavailable = false;
+  }
+
   return (
     <DashboardShell email={email} displayName={displayName} activeSection={section}>
       {section === "customers" && (
@@ -231,36 +260,28 @@ export default async function DashboardModulePage({
             <div>
               <p className="eyebrow">CONTROL & SECURITY</p>
               <h1>Approvals</h1>
-              <p className="muted">Review how XiAV asks permission before changing business records.</p>
+              <p className="muted">XiAV can prepare work. You decide what is allowed to change.</p>
             </div>
           </div>
           <div className="approval-explainer">
             <div className="approval-explainer-icon">✓</div>
             <div>
-              <h2>Human approval is required for write actions</h2>
-              <p>Customer creation and received-stock recording are presented for review before the database is changed. You must press the confirmation button for each action.</p>
+              <h2>Important actions wait for you</h2>
+              <p>Agents can read records immediately. Creating customers, products, orders, stock receipts and confirming sales stay pending until an owner, admin or manager approves them. XiAV never claims success until the database confirms the change.</p>
             </div>
           </div>
+          <ApprovalsInbox
+            pending={pendingApprovals}
+            history={approvalHistory}
+            unavailable={approvalUnavailable}
+          />
           <div className="approval-rule-grid">
-            <article className="approval-rule-card">
-              <span className="module-status module-status-active">Approval required</span>
-              <h3>Create a customer</h3>
-              <p>Review the name, contact details and target workspace before saving.</p>
-              <a href="/dashboard/customers">Open Customers →</a>
-            </article>
-            <article className="approval-rule-card">
-              <span className="module-status module-status-active">Approval required</span>
-              <h3>Record received stock</h3>
-              <p>Review the product, unit, quantity and workspace. Only record goods that have physically arrived.</p>
-              <a href="/dashboard/inventory">Open Inventory →</a>
-            </article>
             <article className="approval-rule-card">
               <span className="module-status module-status-warning">Not enabled</span>
               <h3>Payments and external actions</h3>
-              <p>Payments, supplier orders and external messages are not enabled. XiAV cannot move money or send messages in this version.</p>
+              <p>XiAV cannot move money, send WhatsApp messages or place supplier orders. Recording a payment status only notes what you already received.</p>
             </article>
           </div>
-          <p className="module-helper">This version uses confirmation at the moment an action is requested. A persistent multi-user approval queue is not yet available because the current database does not contain an approval-request table.</p>
         </section>
       )}
     </DashboardShell>

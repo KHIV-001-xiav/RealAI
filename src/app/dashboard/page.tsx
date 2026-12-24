@@ -5,7 +5,10 @@ import { createClient } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
 import { createWorkspaceAction } from "@/app/dashboard/actions";
 import { CommandCentre } from "@/components/command-centre";
+import { DashboardOverview } from "@/components/dashboard-overview";
 import { DashboardShell } from "@/components/dashboard-shell";
+import { loadStockQuantities } from "@/lib/inventory/stock-quantities";
+import { summarizeDashboard } from "@/lib/dashboard/metrics";
 
 type DashboardProps = {
   searchParams: Promise<{ issue?: string; created?: string }>;
@@ -95,24 +98,129 @@ export default async function DashboardPage({ searchParams }: DashboardProps) {
 
   const activeOrganizationIds = organizations.map((organization) => organization.id);
   let agentProducts: AgentProduct[] = [];
+  let loadFailed = false;
+  let stockComplete = true;
+  let pendingApprovals = 0;
+  let metrics = summarizeDashboard({
+    orders: [],
+    products: [],
+    customers: [],
+    stockComplete: true,
+  });
+  const alerts: Array<{ title: string; detail: string; href: string }> = [];
+  const activity: Array<{ title: string; detail: string; when: string }> = [];
 
   if (activeOrganizationIds.length > 0) {
-    const { data: productRows } = await supabase
-      .from("products")
-      .select("id, organization_id, name, sku, unit")
-      .in("organization_id", activeOrganizationIds)
-      .eq("is_active", true)
-      .order("name", { ascending: true })
-      .limit(250);
+    const [productResult, customerResult, orderResult, stockSnapshot, approvalResult] = await Promise.all([
+      supabase
+        .from("products")
+        .select("id, organization_id, name, sku, unit, reorder_level, created_at")
+        .in("organization_id", activeOrganizationIds)
+        .eq("is_active", true)
+        .order("name", { ascending: true })
+        .limit(500),
+      supabase
+        .from("customers")
+        .select("id, name, is_active, created_at")
+        .in("organization_id", activeOrganizationIds)
+        .order("created_at", { ascending: false })
+        .limit(500),
+      supabase
+        .from("orders")
+        .select("id, order_number, status, payment_status, total_amount, currency, created_at")
+        .in("organization_id", activeOrganizationIds)
+        .order("created_at", { ascending: false })
+        .limit(500),
+      loadStockQuantities({ supabase, organizationIds: activeOrganizationIds }).catch(() => ({
+        quantities: new Map<string, number>(),
+        complete: false,
+        movementCount: 0,
+      })),
+      supabase
+        .from("approval_requests")
+        .select("id", { count: "exact", head: true })
+        .in("organization_id", activeOrganizationIds)
+        .eq("status", "pending"),
+    ]);
+
+    loadFailed = Boolean(productResult.error || customerResult.error || orderResult.error);
+    stockComplete = stockSnapshot.complete;
+    pendingApprovals = approvalResult.error ? 0 : (approvalResult.count ?? 0);
 
     const workspaceNameById = new Map(organizations.map((organization) => [
       organization.id,
       `${organization.name} · ${organization.default_currency} · ${organization.slug}`,
     ]));
-    agentProducts = (productRows ?? []).map((product) => ({
+    const products = (productResult.data ?? []).map((product) => ({
       ...product,
+      quantity: stockSnapshot.quantities.get(product.id) ?? 0,
+    }));
+    agentProducts = products.map((product) => ({
+      id: product.id,
+      organization_id: product.organization_id,
+      name: product.name,
+      sku: product.sku,
+      unit: product.unit,
       workspace_name: workspaceNameById.get(product.organization_id) ?? "Business workspace",
     }));
+
+    metrics = summarizeDashboard({
+      orders: (orderResult.data ?? []).map((order) => ({
+        status: order.status,
+        payment_status: order.payment_status,
+        total_amount: Number(order.total_amount ?? 0),
+        currency: order.currency,
+        created_at: order.created_at,
+      })),
+      products: products.map((product) => ({
+        quantity: product.quantity,
+        reorder_level: Number(product.reorder_level ?? 0),
+      })),
+      customers: (customerResult.data ?? []).map((customer) => ({
+        id: customer.id,
+        is_active: customer.is_active !== false,
+      })),
+      stockComplete,
+    });
+
+    if (stockComplete) {
+      for (const product of products.filter((item) => item.quantity <= Number(item.reorder_level ?? 0)).slice(0, 4)) {
+        alerts.push({
+          title: product.name + " is low on stock",
+          detail: product.quantity + " " + product.unit + " on hand",
+          href: "/dashboard/inventory",
+        });
+      }
+    }
+    if (metrics.unpaidOrderCount > 0) {
+      alerts.push({
+        title: metrics.unpaidOrderCount + " unpaid order" + (metrics.unpaidOrderCount === 1 ? "" : "s"),
+        detail: "Record payment only after money has actually been received.",
+        href: "/dashboard/orders",
+      });
+    }
+    if (pendingApprovals > 0) {
+      alerts.push({
+        title: pendingApprovals + " action" + (pendingApprovals === 1 ? "" : "s") + " waiting for approval",
+        detail: "XiAV will not change records until you decide.",
+        href: "/dashboard/approvals",
+      });
+    }
+
+    for (const order of (orderResult.data ?? []).slice(0, 4)) {
+      activity.push({
+        title: order.order_number,
+        detail: order.status + " · " + order.payment_status,
+        when: new Date(order.created_at).toLocaleString("en-UG"),
+      });
+    }
+    for (const customer of (customerResult.data ?? []).slice(0, 2)) {
+      activity.push({
+        title: customer.name,
+        detail: "Customer record",
+        when: new Date(customer.created_at).toLocaleString("en-UG"),
+      });
+    }
   }
 
   const roleByOrganization = new Map(
@@ -147,6 +255,16 @@ export default async function DashboardPage({ searchParams }: DashboardProps) {
               We could not create that workspace. Try another business name.
             </div>
           )}
+
+          <DashboardOverview
+            metrics={metrics}
+            stockComplete={stockComplete}
+            loadFailed={loadFailed}
+            alerts={alerts}
+            activity={activity}
+            pendingApprovals={pendingApprovals}
+            hasWorkspace={organizations.length > 0}
+          />
 
           <section className="section-heading">
             <div>

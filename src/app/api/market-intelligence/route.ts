@@ -321,6 +321,8 @@ export async function POST(request: NextRequest) {
         currency: workspace.default_currency || "UGX",
       },
       prompt,
+      userId,
+      allowWriteTools: false,
       marketSignals: sources,
       abortSignal: request.signal,
     });

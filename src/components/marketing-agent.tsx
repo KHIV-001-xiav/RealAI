@@ -78,10 +78,23 @@ export function MarketingAgent({
   const [campaignsLoading, setCampaignsLoading] = useState(false);
   const [currentCampaignId, setCurrentCampaignId] = useState<string | null>(null);
   const [saveBusy, setSaveBusy] = useState(false);
+  const [videoConnected, setVideoConnected] = useState<boolean | null>(null);
+  const [seriesEpisodes, setSeriesEpisodes] = useState("5");
+  const [seriesDuration, setSeriesDuration] = useState(String(XIAV_VIDEO_CONFIG.defaultDurationSeconds));
+  const [seriesPlan, setSeriesPlan] = useState("");
 
   const workspaceProducts = products.filter((product) => product.organization_id === workspaceId);
   const selectedVideoProduct = workspaceProducts.find((product) => product.id === productId);
   const estimatedVideoCostUsd = estimateXiAVVideoCostUsd(videoDurationSeconds);
+
+  useEffect(() => {
+    fetch("/api/marketing/video", { method: "GET", credentials: "same-origin", cache: "no-store" })
+      .then(async (response) => {
+        const result = await response.json().catch(() => null) as { connected?: boolean } | null;
+        setVideoConnected(Boolean(response.ok && result?.connected));
+      })
+      .catch(() => setVideoConnected(false));
+  }, []);
 
   useEffect(() => {
     if (!workspaceId) {
@@ -536,6 +549,49 @@ export function MarketingAgent({
         </section>
       )}
 
+      <section className="marketing-video-studio" aria-labelledby="campaign-series-title">
+        <div className="marketing-agent-result-heading">
+          <div>
+            <p className="eyebrow">CAMPAIGN SERIES PLANNER</p>
+            <h3 id="campaign-series-title">Plan a multi-episode campaign</h3>
+            <p className="muted">Choose how many episodes and how long each one should be. This creates a plan for review. It does not render video or publish anything.</p>
+          </div>
+        </div>
+        <div className="module-form-grid">
+          <label className="marketing-field">
+            <span>Episodes</span>
+            <input type="number" min="3" max="7" value={seriesEpisodes} onChange={(event) => setSeriesEpisodes(event.target.value)} />
+          </label>
+          <label className="marketing-field">
+            <span>Seconds per episode</span>
+            <input type="number" min={XIAV_VIDEO_CONFIG.minDurationSeconds} max={XIAV_VIDEO_CONFIG.maxDurationSeconds} value={seriesDuration} onChange={(event) => setSeriesDuration(event.target.value)} />
+          </label>
+        </div>
+        <button
+          className="button button-secondary"
+          type="button"
+          onClick={() => {
+            const count = Math.min(7, Math.max(3, Number(seriesEpisodes) || 5));
+            const duration = Math.min(XIAV_VIDEO_CONFIG.maxDurationSeconds, Math.max(XIAV_VIDEO_CONFIG.minDurationSeconds, Number(seriesDuration) || 15));
+            const titles = [
+              "Introduce the business",
+              "Show the problem the product solves",
+              "Demonstrate the product",
+              "Explain the recorded benefits",
+              "Present the offer",
+              "Invite customers to take action",
+              "Remind customers how to enquire",
+            ];
+            setSeriesPlan(titles.slice(0, count).map((title, index) =>
+              "Episode " + (index + 1) + " · " + duration + " seconds\n" + title + "\nUse only real product names, prices and photos from this workspace. Do not invent discounts or testimonials."
+            ).join("\n\n"));
+          }}
+        >
+          Prepare campaign plan
+        </button>
+        {seriesPlan && <textarea className="marketing-campaign-editor" value={seriesPlan} onChange={(event) => setSeriesPlan(event.target.value)} rows={12} />}
+      </section>
+
       <section className="marketing-video-studio" aria-labelledby="marketing-video-title">
         <div className="marketing-agent-result-heading">
           <div>
@@ -543,7 +599,7 @@ export function MarketingAgent({
             <h3 id="marketing-video-title">Create a video preview</h3>
             <p className="muted">XiAV animates the actual product photo stored in this workspace. Only workspace owners, admins and managers can start paid video jobs.</p>
           </div>
-          <span className="marketing-agent-status">AI video preview</span>
+          <span className="marketing-agent-status">{videoConnected === false ? "Video provider not connected" : "AI video preview"}</span>
         </div>
 
         <label className="marketing-field">
@@ -613,11 +669,14 @@ export function MarketingAgent({
           className="button button-primary marketing-agent-approve-button"
           type="button"
           onClick={generateVideo}
-          disabled={videoBusy || videoState === "queued" || !workspaceId || !selectedVideoProduct?.image_path || !paidVideoConfirmed}
+          disabled={videoBusy || videoState === "queued" || !workspaceId || !selectedVideoProduct?.image_path || !paidVideoConfirmed || videoConnected === false}
         >
           {videoBusy ? "Starting video…" : videoState === "queued" ? "Generating video…" : videoState === "ready" ? "Generate another video" : "Generate " + videoDurationSeconds + "-second video"}
         </button>
 
+        {videoConnected === false && (
+          <p className="inline-notice" role="status">Video rendering is not connected. Add the server-side FAL_KEY in Vercel before generating paid product videos. Duration controls and campaign planning still work.</p>
+        )}
         <p className="marketing-agent-notice" role="status" aria-live="polite">
           {videoNotice || "Choose a product with its real photo, confirm the generation cost and create your first video preview."}
         </p>

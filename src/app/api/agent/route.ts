@@ -130,6 +130,7 @@ export async function POST(request: NextRequest) {
         currency: organization.default_currency || "UGX",
       },
       prompt: message,
+      userId,
       abortSignal: request.signal,
     });
 
@@ -139,7 +140,8 @@ export async function POST(request: NextRequest) {
         message: result.message,
         toolsUsed: result.toolsUsed,
         model: result.model,
-        readOnly: true,
+        pendingApprovals: result.pendingApprovals,
+        readOnly: result.pendingApprovals.length === 0,
       },
       { headers: { "Cache-Control": "no-store" } },
     );

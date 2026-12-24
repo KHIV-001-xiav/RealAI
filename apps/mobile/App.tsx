@@ -230,8 +230,19 @@ export default function App() {
       const row=data as {order_id?:string;order_number?:string;total_amount?:number;currency?:string};
       if(!row.order_id||!row.order_number)throw new Error("Order not confirmed");
       setOrderModal(false);setOrderCustomer(null);setOrderNote("");setOrderQty({});await refreshData();
-      setNotice("Draft "+row.order_number+" created: "+money(Number(row.total_amount??0),row.currency??workspace.default_currency)+". It has not been paid or fulfilled.");
+      setNotice("Draft "+row.order_number+" created: "+money(Number(row.total_amount??0),row.currency??workspace.default_currency)+". Confirm the sale when it is real so stock can be updated.");
     }catch{setNotice("Could not create this draft order. Check the selected products, customer and workspace role.");}finally{setBusy(false);}
+  };
+  const confirmOrder=async(order:Order)=>{
+    if(!workspace||!canWrite(workspace.role)){setNotice("Your role cannot confirm orders.");return;}
+    setBusy(true);try{
+      const {data,error}=await supabase.rpc("confirm_order",{p_order_id:order.id});
+      if(error||!data)throw error??new Error("Order was not confirmed");
+      await refreshData();setNotice("Order "+order.order_number+" confirmed. Stock was updated from the sold quantities.");
+    }catch(error){
+      const message=typeof error==="object"&&error!==null&&"message" in error?String((error as {message?:unknown}).message??""):"";
+      setNotice(message||"XiAV could not confirm that order. Stock was not assumed to have changed.");
+    }finally{setBusy(false);}
   };
   const signOut=async()=>{const {error}=await supabase.auth.signOut();if(error)setNotice("Sign-out could not be completed. Try again.");else setNotice("");};
 
@@ -286,8 +297,8 @@ export default function App() {
     <View style={s.intro}><Text style={s.eyebrow}>SALES WORKFLOW</Text><Text style={s.pageTitle}>Orders</Text><Text style={s.muted}>Create and review orders. New orders remain drafts until your team acts on them.</Text></View>
     <View style={s.stats}><StatCard label="ALL ORDERS" value={orders.length} detail="Recorded in this business"/><StatCard label="UNPAID" value={orders.filter(o=>o.payment_status!=="paid").length} detail="Payment status separate" tone="amber"/></View>
     {canWrite(workspace?.role??"")&&products.length?<ActionButton title="+ Create draft order" onPress={()=>setOrderModal(true)}/>:null}
-    {orders.length?orders.map(o=><Panel key={o.id}><View style={s.row}><View style={{flex:1}}><Text style={s.strong}>{o.order_number}</Text><Text style={s.small}>{dateLabel(o.created_at)} · {customers.find(c=>c.id===o.customer_id)?.name??"No customer selected"}</Text></View><Text style={s.strong}>{money(Number(o.total_amount),o.currency)}</Text></View><View style={s.row}><Badge tone={o.status==="completed"?"green":"blue"}>{o.status}</Badge><Badge tone={o.payment_status==="paid"?"green":"amber"}>{o.payment_status}</Badge></View></Panel>):<Panel><EmptyState title="No orders yet" detail={products.length?"Create a draft order when a customer is ready to buy.":"Add products first, then create a draft order."} action={products.length&&canWrite(workspace?.role??"")?<ActionButton title="Create draft order" onPress={()=>setOrderModal(true)}/>:undefined}/></Panel>}
-    <Text style={s.small}>A draft order does not reserve stock, collect payment or confirm delivery.</Text>
+    {orders.length?orders.map(o=><Panel key={o.id}><View style={s.row}><View style={{flex:1}}><Text style={s.strong}>{o.order_number}</Text><Text style={s.small}>{dateLabel(o.created_at)} · {customers.find(c=>c.id===o.customer_id)?.name??"No customer selected"}</Text></View><Text style={s.strong}>{money(Number(o.total_amount),o.currency)}</Text></View><View style={s.row}><Badge tone={o.status==="fulfilled"?"green":"blue"}>{o.status}</Badge><Badge tone={o.payment_status==="paid"?"green":"amber"}>{o.payment_status}</Badge></View>{(o.status==="draft"||o.status==="processing")&&canWrite(workspace?.role??"")?<ActionButton title="Confirm sale and update stock" onPress={()=>void confirmOrder(o)} variant="secondary" compact/>:null}</Panel>):<Panel><EmptyState title="No orders yet" detail={products.length?"Create a draft order when a customer is ready to buy.":"Add products first, then create a draft order."} action={products.length&&canWrite(workspace?.role??"")?<ActionButton title="Create draft order" onPress={()=>setOrderModal(true)}/>:undefined}/></Panel>}
+    <Text style={s.small}>A draft order does not change stock. Confirming a sale reduces stock, or stops if there is not enough.</Text>
   </PageScroll>;
 
   const customersPage=()=> <PageScroll>

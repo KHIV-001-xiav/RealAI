@@ -59,6 +59,7 @@ type PublicProduct = {
   category: string | null;
   unit: string;
   selling_price: number | string;
+  image_path: string | null;
 };
 
 function formatPrice(value: number | string, currency: string): string {
@@ -95,15 +96,33 @@ export default async function PublicStorePage({
   if (storefrontError || !storefront) notFound();
   const store = storefront as StorefrontRow;
 
-  const { data: productRows, error: productError } = await supabase
+  const productQuery = await supabase
     .from("products")
-    .select("id,organization_id,name,category,unit,selling_price")
+    .select("id,organization_id,name,category,unit,selling_price,image_path")
     .eq("organization_id", store.organization_id)
     .eq("is_active", true)
     .order("name", { ascending: true })
     .limit(100);
 
-  const products = (productRows ?? []) as PublicProduct[];
+  const fallbackQuery = productQuery.error
+    ? await supabase
+        .from("products")
+        .select("id,organization_id,name,category,unit,selling_price")
+        .eq("organization_id", store.organization_id)
+        .eq("is_active", true)
+        .order("name", { ascending: true })
+        .limit(100)
+    : productQuery;
+
+  const productError = fallbackQuery.error;
+  const products = ((fallbackQuery.data ?? []) as Array<Record<string, unknown>>).map((product) => ({
+    id: String(product.id ?? ""),
+    name: String(product.name ?? ""),
+    category: typeof product.category === "string" ? product.category : null,
+    unit: String(product.unit ?? "unit"),
+    selling_price: (product.selling_price as number | string | undefined) ?? 0,
+    image_path: typeof product.image_path === "string" ? product.image_path : null,
+  }));
   const whatsappMessage = "Hello, I found " + store.store_name + " on XiAV. Please help me with your products.";
   const whatsappLink = store.whatsapp_phone
     ? "https://wa.me/" + store.whatsapp_phone + "?text=" + encodeURIComponent(whatsappMessage)

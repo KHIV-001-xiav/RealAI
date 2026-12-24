@@ -240,10 +240,25 @@ export async function POST(request: NextRequest) {
 
 export async function GET(request: NextRequest) {
   if (!isSupabaseConfigured()) return jsonError("XiAV is not connected to its business database.", 503);
+
+  const token = request.nextUrl.searchParams.get("job") ?? "";
+  if (!token) {
+    const { userId } = await getSignedInUser();
+    if (!userId) return jsonError("Your XiAV session has expired. Sign in again.", 401);
+    return NextResponse.json(
+      {
+        ok: true,
+        connected: Boolean(process.env.FAL_KEY?.trim()),
+        minDurationSeconds: XIAV_VIDEO_CONFIG.minDurationSeconds,
+        maxDurationSeconds: XIAV_VIDEO_CONFIG.maxDurationSeconds,
+      },
+      { headers: { "Cache-Control": "no-store" } },
+    );
+  }
+
   const falKey = process.env.FAL_KEY?.trim();
   if (!falKey) return jsonError("The video-generation service is not connected.", 503);
 
-  const token = request.nextUrl.searchParams.get("job") ?? "";
   const job = verifyJob(token, falKey);
   if (!job) return jsonError("This video job has expired. Start a new preview.", 400);
 
