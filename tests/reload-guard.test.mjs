@@ -3,9 +3,12 @@ import assert from "node:assert/strict";
 import {
   clearRetryAttempt,
   isDeploymentSkewError,
-  rememberBuildId,
   takeRetryAttempt,
 } from "../src/lib/errors/reload-guard.ts";
+import {
+  resolveBuildId,
+  shouldReloadForBuild,
+} from "../src/lib/errors/build-id.ts";
 
 function memoryStorage(initial = {}) {
   const data = { ...initial };
@@ -37,10 +40,31 @@ test("reload guard allows one automatic retry and then stops", () => {
   assert.equal(takeRetryAttempt(storage), true);
 });
 
-test("build id check reloads only after a later deploy", () => {
-  const storage = memoryStorage();
-  assert.equal(rememberBuildId(storage, "aaa"), "first");
-  assert.equal(rememberBuildId(storage, "aaa"), "same");
-  assert.equal(rememberBuildId(storage, "bbb"), "changed");
-  assert.equal(rememberBuildId(storage, "bbb"), "same");
+test("build id prefers the Vercel deployment id and ignores empty commit SHAs", () => {
+  assert.equal(resolveBuildId({
+    VERCEL_DEPLOYMENT_ID: "dpl_123",
+    VERCEL_GIT_COMMIT_SHA: "",
+    NEXT_PUBLIC_XIAV_BUILD_ID: "build_old",
+  }), "dpl_123");
+  assert.equal(resolveBuildId({
+    VERCEL_DEPLOYMENT_ID: "",
+    VERCEL_GIT_COMMIT_SHA: "abc123",
+  }), "abc123");
+  assert.equal(resolveBuildId({
+    VERCEL_DEPLOYMENT_ID: "",
+    VERCEL_GIT_COMMIT_SHA: "",
+  }, "next_build"), "next_build");
+  assert.equal(resolveBuildId({
+    VERCEL_DEPLOYMENT_ID: "",
+    VERCEL_GIT_COMMIT_SHA: "",
+  }), "");
+});
+
+test("build id check reloads only when both ids are known and different", () => {
+  assert.equal(shouldReloadForBuild("dpl_1", "dpl_1"), false);
+  assert.equal(shouldReloadForBuild("dpl_1", "dpl_2"), true);
+  assert.equal(shouldReloadForBuild("", "dpl_2"), false);
+  assert.equal(shouldReloadForBuild("dpl_1", ""), false);
+  assert.equal(shouldReloadForBuild("dev", "dpl_2"), false);
+  assert.equal(shouldReloadForBuild("dpl_1", "unknown"), false);
 });

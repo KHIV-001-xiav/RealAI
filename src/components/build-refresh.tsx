@@ -2,7 +2,10 @@
 
 import { useEffect } from "react";
 import { usePathname } from "next/navigation";
-import { clearRetryAttempt, rememberBuildId } from "@/lib/errors/reload-guard";
+import { shouldReloadForBuild } from "@/lib/errors/build-id";
+import { clearRetryAttempt } from "@/lib/errors/reload-guard";
+
+const EMBEDDED_BUILD_ID = process.env.NEXT_PUBLIC_XIAV_BUILD_ID ?? "";
 
 export function BuildRefresh() {
   const pathname = usePathname();
@@ -12,9 +15,8 @@ export function BuildRefresh() {
     void fetch("/api/build-id", { cache: "no-store", credentials: "same-origin" })
       .then((response) => (response.ok ? response.json() : null))
       .then((payload: { id?: string } | null) => {
-        if (cancelled || !payload?.id) return;
-        const status = rememberBuildId(window.sessionStorage, payload.id);
-        if (status === "changed") {
+        if (cancelled) return;
+        if (shouldReloadForBuild(EMBEDDED_BUILD_ID, payload?.id ?? "")) {
           window.location.reload();
           return;
         }

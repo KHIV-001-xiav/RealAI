@@ -1,13 +1,20 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { NextResponse } from "next/server";
+import { resolveBuildId } from "@/lib/errors/build-id";
 
 export const dynamic = "force-dynamic";
 
+function readNextBuildId(): string {
+  try {
+    return readFileSync(join(process.cwd(), ".next", "BUILD_ID"), "utf8").trim();
+  } catch {
+    return "";
+  }
+}
+
 export function GET() {
-  const id =
-    process.env.VERCEL_GIT_COMMIT_SHA ||
-    process.env.VERCEL_DEPLOYMENT_ID ||
-    process.env.NEXT_PUBLIC_BUILD_ID ||
-    "dev";
+  const id = resolveBuildId(process.env, readNextBuildId());
   return NextResponse.json(
     { id },
     { headers: { "Cache-Control": "no-store" } },

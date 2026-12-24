@@ -1,5 +1,4 @@
 export const ERROR_RETRY_KEY = "xiav_error_retry";
-export const BUILD_ID_KEY = "xiav_build_id";
 
 export type GuardStorage = {
   getItem(key: string): string | null;
@@ -47,17 +46,3 @@ export function clearRetryAttempt(storage: GuardStorage, key = ERROR_RETRY_KEY):
   }
 }
 
-export function rememberBuildId(storage: GuardStorage, buildId: string, key = BUILD_ID_KEY): "same" | "first" | "changed" {
-  try {
-    const previous = storage.getItem(key);
-    if (!previous) {
-      storage.setItem(key, buildId);
-      return "first";
-    }
-    if (previous === buildId) return "same";
-    storage.setItem(key, buildId);
-    return "changed";
-  } catch {
-    return "same";
-  }
-}
