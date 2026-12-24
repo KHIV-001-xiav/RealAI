@@ -1151,6 +1151,13 @@ export const lg: Messages = {
     ai: "XiAV tesobola kuddamu kati. Gezaako oluvannyuma.",
     cashSchema: "Ebiwandiiko by’essente byetaaga okulongoosa database. Saba oyo eyateekawo XiAV.",
   },
+  errorPage: {
+    title: "XiAV teyasobodde kuggulawo olupapula luno",
+    help: "Kino kiyinza okubaawo oluvannyuma lw’okukyusa. Gezaako nate, oba ddayo Awaka.",
+    retry: "Gezaako nate",
+    home: "Ddayo Awaka",
+    updating: "XiAV ekyusibwa…",
+  },
   followUp: {
     hello: "Gyebale {name},",
     noOrder: "Gyebale {name}, kino kye {business}. Twagala okukuyamba ku kiragiro kyo ekiddako. Ddamu bw’oba weetegese.",

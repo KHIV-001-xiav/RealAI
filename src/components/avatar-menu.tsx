@@ -106,7 +106,7 @@ export function AvatarMenu({
     </form>
   );
 
-  const overlay = open && mounted
+  const overlay = open && mounted && typeof document !== "undefined"
     ? createPortal(
         mobile ? (
           <div className="language-sheet-root">

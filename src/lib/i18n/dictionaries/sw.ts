@@ -1151,6 +1151,13 @@ export const sw: Messages = {
     ai: "XiAV haiwezi kujibu sasa. Tafadhali jaribu baadaye kidogo.",
     cashSchema: "Rekodi za pesa zinahitaji sasisho dogo la hifadhidata. Mwombe aliyeweka XiAV.",
   },
+  errorPage: {
+    title: "XiAV haikuweza kufungua ukurasa huu",
+    help: "Hii inaweza kutokea baada ya sasisho. Jaribu tena, au rudi Nyumbani.",
+    retry: "Jaribu tena",
+    home: "Rudi Nyumbani",
+    updating: "XiAV inasasishwa…",
+  },
   followUp: {
     hello: "Habari {name},",
     noOrder: "Habari {name}, hii ni {business}. Tungependa kukusaidia kwa oda yako ijayo. Jibu ukiwa tayari.",

@@ -138,7 +138,7 @@ export function LanguageGlobe({ publicPage = false }: { publicPage?: boolean }) 
     </button>
   ));
 
-  const overlay = open && mounted
+  const overlay = open && mounted && typeof document !== "undefined"
     ? createPortal(
         mobile ? (
           <div className="language-sheet-root">
@@ -245,15 +245,16 @@ export function LocaleBootstrap() {
   const router = useRouter();
 
   useEffect(() => {
-    persistLocal(locale);
     try {
       const stored = window.localStorage.getItem(LOCALE_STORAGE_KEY);
       if (stored && stored !== locale && (stored === "en" || stored === "lg" || stored === "sw")) {
         void saveLocaleAction({ locale: stored }).then(() => router.refresh());
+        return;
       }
     } catch {
       // Ignore storage errors.
     }
+    persistLocal(locale);
   }, [locale, router]);
 
   return null;

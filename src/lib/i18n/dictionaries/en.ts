@@ -1147,6 +1147,13 @@ export const en = {
     ai: "XiAV cannot answer right now. Please try again in a little while.",
     cashSchema: "Money records need a small database update. Ask the person who set up XiAV to apply it.",
   },
+  errorPage: {
+    title: "XiAV could not open this page",
+    help: "This can happen after an update. Try again, or go back Home.",
+    retry: "Try again",
+    home: "Go to Home",
+    updating: "Updating XiAV…",
+  },
   followUp: {
     hello: "Hello {name},",
     noOrder: "Hello {name}, this is {business}. We would like to help with your next order. Reply when you are ready.",

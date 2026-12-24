@@ -18,7 +18,8 @@ function kampalaHour(now = new Date()): number {
     hour: "numeric",
     hour12: false,
   }).format(now);
-  return Number(hour);
+  const value = Number(hour);
+  return value === 24 ? 0 : value;
 }
 
 function walletFigure(amount: number): string {
