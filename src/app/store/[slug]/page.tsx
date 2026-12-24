@@ -5,7 +5,43 @@ import { createClient } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
 import { StorefrontCatalogue } from "@/components/storefront-catalogue";
 
+import type { Metadata } from "next";
+
 export const dynamic = "force-dynamic";
+
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ slug: string }>;
+}): Promise<Metadata> {
+  const { slug } = await params;
+  // Each storefront is its own page, so it must not inherit the home canonical.
+  const canonical = "/store/" + encodeURIComponent(slug);
+  const metadata: Metadata = {
+    alternates: { canonical },
+    openGraph: { url: canonical },
+  };
+  if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(slug) || !isSupabaseConfigured()) {
+    return metadata;
+  }
+  try {
+    const supabase = await createClient();
+    const { data } = await supabase
+      .from("storefront_settings")
+      .select("store_name,description")
+      .eq("store_slug", slug)
+      .eq("is_published", true)
+      .maybeSingle();
+    if (data?.store_name) {
+      metadata.title = data.store_name;
+      metadata.description =
+        data.description || "Browse products from " + data.store_name + ", a XiAV business storefront.";
+    }
+  } catch {
+    // Fall back to the site-wide title and description.
+  }
+  return metadata;
+}
 
 type StorefrontRow = {
   organization_id: string;

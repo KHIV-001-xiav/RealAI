@@ -1,9 +1,25 @@
 import Image from "next/image";
 import Link from "next/link";
 
+const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL || "https://xiav.business").replace(/\/$/, "");
+
+const organizationJsonLd = {
+  "@context": "https://schema.org",
+  "@type": "Organization",
+  name: "XiAV",
+  url: siteUrl,
+  logo: siteUrl + "/xiav-primary-logo.webp",
+};
+
 export default function HomePage() {
   return (
     <main className="landing">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{
+          __html: JSON.stringify(organizationJsonLd).replace(/</g, "\\u003c"),
+        }}
+      />
       <nav className="landing-nav">
         <Link className="brand-lockup landing-brand" href="/" aria-label="XiAV home">
           <Image src="/xiav-primary-logo.webp" alt="XiAV — Intelligence, Innovation, Impact" width={174} height={84} priority unoptimized />

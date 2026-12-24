@@ -2,6 +2,14 @@ import Image from "next/image";
 import Link from "next/link";
 import { AuthForm } from "@/components/auth-form";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
+import type { Metadata } from "next";
+
+export const metadata: Metadata = {
+  title: "Sign in",
+  description: "Sign in to your XiAV workspace.",
+  alternates: { canonical: "/login" },
+  openGraph: { url: "/login", title: "Sign in | XiAV" },
+};
 
 export default function LoginPage() {
   const configured = isSupabaseConfigured();
