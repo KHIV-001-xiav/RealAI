@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { Alert, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { supabase } from "../lib/supabase";
 import { ActionButton, Badge, EmptyState, Field, PageScroll, Panel, SectionTitle, palette } from "./ui";
+import { formatMoney, resolveCurrency } from "../../../../src/lib/cash-book/totals";
 
 type Workspace = { id: string; name: string; country_code: string; default_currency: string; role: string };
 type Product = { id: string; name: string; sku: string; category: string | null; unit: string; selling_price: number; reorder_level: number };
@@ -15,7 +16,7 @@ type MatchView = { match: Match; demand: Demand; listing: Listing };
 type Props = { workspace: Workspace; products: Product[]; stock: Record<string, number>; userId: string };
 
 const canManage = (role: string) => ["owner", "admin", "manager"].includes(role);
-const money = (value: number | string, currency: string) => currency + " " + Math.round(Number(value) || 0).toLocaleString("en-UG");
+const money = (value: number | string, currency: string) => formatMoney(Number(value) || 0, resolveCurrency(currency));
 const dateLabel = (value: string | null) => {
   if (!value) return "Not specified";
   const date = new Date(value);
@@ -198,7 +199,7 @@ export function TradeNetwork({ workspace, products, stock, userId }: Props) {
         available_quantity: available,
         minimum_order_quantity: minimum,
         asking_price: price,
-        currency: workspace.default_currency || "UGX",
+        currency: resolveCurrency(workspace.default_currency),
         lead_time_days: days,
         is_active: true,
         product_name: product.name,
@@ -228,7 +229,7 @@ export function TradeNetwork({ workspace, products, stock, userId }: Props) {
       const { error } = await supabase.from("demand_requests").insert({
         title, description: demandDescription.trim(), category: demandCategory.trim(),
         quantity, unit: demandUnit.trim(), max_unit_price: maxPrice,
-        currency: workspace.default_currency || "UGX",
+        currency: resolveCurrency(workspace.default_currency),
         country_code: workspace.country_code || "UG",
         district, city,
         needed_by: neededBy.trim() || null,

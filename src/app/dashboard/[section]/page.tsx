@@ -11,6 +11,7 @@ import { StorefrontOrderQueue, type StorefrontOrderRequest } from "@/components/
 import { ApprovalsInbox, type ApprovalInboxItem } from "@/components/approvals-inbox";
 import { loadStockQuantities } from "@/lib/inventory/stock-quantities";
 import { canDecideApprovals } from "@/lib/approvals/payloads";
+import { resolveCurrency } from "@/lib/money/currency";
 import { PhotoListingForm } from "@/components/photo-listing-form";
 import { OrdersLoopList } from "@/components/orders-loop-list";
 import { ShopLoopManager } from "@/components/shop-loop-manager";
@@ -51,10 +52,10 @@ export default async function DashboardModulePage({
   searchParams,
 }: {
   params: Promise<{ section: string }>;
-  searchParams?: Promise<{ saved?: string; error?: string }>;
+  searchParams?: Promise<{ saved?: string; error?: string; say?: string }>;
 }) {
   const { section } = await params;
-  const query = await (searchParams ?? Promise.resolve({ saved: undefined, error: undefined }));
+  const query = await (searchParams ?? Promise.resolve({ saved: undefined, error: undefined, say: undefined }));
   if (!allowedSections.includes(section)) notFound();
   if (!isSupabaseConfigured()) redirect("/");
 
@@ -83,6 +84,7 @@ export default async function DashboardModulePage({
     const roleById = new Map(memberships.map((entry) => [entry.organization_id, entry.role]));
     workspaces = (data ?? []).map((row) => ({
       ...row,
+      default_currency: resolveCurrency(row.default_currency),
       role: roleById.get(row.id) ?? "member",
     }));
   }
@@ -170,7 +172,7 @@ export default async function DashboardModulePage({
     ...product,
     quantity: stockByProduct.get(product.id) ?? 0,
     workspace_name: workspaceById.get(product.organization_id)?.name ?? "Business workspace",
-    currency: workspaceById.get(product.organization_id)?.default_currency ?? "UGX",
+    currency: resolveCurrency(workspaceById.get(product.organization_id)?.default_currency),
   }));
   const customerNameById = new Map(customers.map((customer) => [customer.id, customer.name]));
   const orders = orderRows.map((order) => ({
@@ -267,6 +269,7 @@ export default async function DashboardModulePage({
           <CommandCentre
             workspaces={workspaces.map((workspace) => ({ id: workspace.id, name: workspace.name }))}
             products={agentProducts}
+            initialCommand={typeof query.say === "string" ? query.say : ""}
           />
           <MarketIntelligence
             workspaces={workspaces.map((workspace) => ({ id: workspace.id, name: workspace.name }))}

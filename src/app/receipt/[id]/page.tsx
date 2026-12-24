@@ -3,17 +3,14 @@ import { createClient as createSupabaseClient } from "@supabase/supabase-js";
 import { isSupabaseConfigured, getSupabasePublicConfig } from "@/lib/supabase/env";
 import { isPublicToken, toPublicReceiptView } from "@/lib/tokens/public-access";
 import { PrintReceiptButton } from "@/components/public-loop-forms";
+import { formatMoney } from "@/lib/money/currency";
 
 export const dynamic = "force-dynamic";
 
 export const metadata = { robots: { index: false, follow: false } };
 
 function money(amount: number, currency: string) {
-  try {
-    return new Intl.NumberFormat("en-UG", { style: "currency", currency, maximumFractionDigits: 0 }).format(amount);
-  } catch {
-    return currency + " " + Math.round(amount).toLocaleString("en-UG");
-  }
+  return formatMoney(amount, currency);
 }
 
 export default async function ReceiptPage({ params }: { params: Promise<{ id: string }> }) {

@@ -3,6 +3,7 @@
 import { useMemo, useState, type FormEvent } from "react";
 import { createStorefrontOrderRequest } from "@/app/store/order-actions";
 import { ProductPhoto } from "@/components/product-photo";
+import { formatMoney } from "@/lib/money/currency";
 
 export type StorefrontProduct = {
   id: string;
@@ -14,15 +15,7 @@ export type StorefrontProduct = {
 };
 
 function formatPrice(value: number, currency: string): string {
-  try {
-    return new Intl.NumberFormat("en-UG", {
-      style: "currency",
-      currency: currency.trim(),
-      maximumFractionDigits: 2,
-    }).format(value);
-  } catch {
-    return currency.trim() + " " + value.toLocaleString("en-UG");
-  }
+  return formatMoney(value, currency);
 }
 
 export function StorefrontCatalogue({

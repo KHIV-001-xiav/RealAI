@@ -6,6 +6,7 @@ import { ActionButton, Badge, Panel, palette } from "./ui";
 import { isProductCreationCommand, parseProductDraft, type SpokenProductDraft } from "../lib/spoken-product-parser";
 import { pickNaturalVoice, speechPlaybackOptions } from "../../../../src/lib/speech/pick-voice";
 import { toSpokenText } from "../../../../src/lib/speech/to-spoken-text";
+import { formatMoney, resolveCurrency } from "../../../../src/lib/cash-book/totals";
 
 type Workspace = { id: string; name: string; default_currency: string; role: string };
 type Product = { id: string; name: string; sku: string; category: string | null; unit: string; selling_price: number; reorder_level: number };
@@ -27,7 +28,7 @@ type Props = {
 };
 
 const fmt = (value: number, currency: string) =>
-  currency + " " + Math.round(Number(value) || 0).toLocaleString("en-UG");
+  formatMoney(Number(value) || 0, resolveCurrency(currency));
 
 const canWrite = (role: string) => ["owner", "admin", "manager", "staff"].includes(role);
 const canManage = (role: string) => ["owner", "admin", "manager"].includes(role);
@@ -152,7 +153,7 @@ export function VoiceAssistant({
       setReply("");
       setStockMatches([]);
       ExpoSpeechRecognitionModule.start({
-        lang: "en-US",
+        lang: "en-UG",
         interimResults: true,
         continuous: false,
         maxAlternatives: 1,

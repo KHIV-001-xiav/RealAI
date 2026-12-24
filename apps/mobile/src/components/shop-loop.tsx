@@ -5,7 +5,13 @@ import { supabase } from "../lib/supabase";
 
 type Workspace = { id: string; name: string; role: string };
 
-export function ShopLoopMobile({ workspace }: { workspace: Workspace }) {
+export function ShopLoopMobile({
+  workspace,
+  section = "all",
+}: {
+  workspace: Workspace;
+  section?: "all" | "suppliers" | "riders" | "supplies";
+}) {
   const [supplier, setSupplier] = useState("");
   const [rider, setRider] = useState("");
   const [phone, setPhone] = useState("");
@@ -29,20 +35,30 @@ export function ShopLoopMobile({ workspace }: { workspace: Workspace }) {
     setNotice(error ? "Could not save that rider. Apply the latest database update first." : "Rider saved.");
   }
 
+  const showSuppliers = section === "all" || section === "suppliers" || section === "supplies";
+  const showRiders = section === "all" || section === "riders";
+
   return (
     <View style={{ gap: 12 }}>
-      <Panel>
-        <Text style={{ color: "#F1F6FF", fontWeight: "800" }}>My suppliers</Text>
-        <Field label="SUPPLIER NAME" value={supplier} onChangeText={setSupplier} placeholder="Maker or raw materials" />
-        <ActionButton title="Save supplier" onPress={() => void saveSupplier()} />
-      </Panel>
-      <Panel>
-        <Text style={{ color: "#F1F6FF", fontWeight: "800" }}>My delivery riders</Text>
-        <Field label="RIDER NAME" value={rider} onChangeText={setRider} placeholder="Boda rider" />
-        <Field label="PHONE" value={phone} onChangeText={setPhone} placeholder="07..." />
-        <ActionButton title="Save rider" onPress={() => void saveRider()} />
-        <ActionButton title="Open XiAV on the web for the map" variant="secondary" onPress={() => void Linking.openURL("https://xiav.business/dashboard/riders")} />
-      </Panel>
+      {showSuppliers ? (
+        <Panel>
+          <Text style={{ color: "#F1F6FF", fontWeight: "800" }}>{section === "supplies" ? "Supplies" : "My suppliers"}</Text>
+          {section === "supplies" ? (
+            <Text style={{ color: "#93A8C5" }}>Save the people you buy from. Open XiAV on the web to send a supply order.</Text>
+          ) : null}
+          <Field label="SUPPLIER NAME" value={supplier} onChangeText={setSupplier} placeholder="Maker or raw materials" />
+          <ActionButton title="Save supplier" onPress={() => void saveSupplier()} />
+        </Panel>
+      ) : null}
+      {showRiders ? (
+        <Panel>
+          <Text style={{ color: "#F1F6FF", fontWeight: "800" }}>My delivery riders</Text>
+          <Field label="RIDER NAME" value={rider} onChangeText={setRider} placeholder="Boda rider" />
+          <Field label="PHONE" value={phone} onChangeText={setPhone} placeholder="07..." />
+          <ActionButton title="Save rider" onPress={() => void saveRider()} />
+          <ActionButton title="Open XiAV on the web for the map" variant="secondary" onPress={() => void Linking.openURL("https://xiav.business/dashboard/riders")} />
+        </Panel>
+      ) : null}
       {notice ? <Text style={{ color: "#93A8C5" }}>{notice}</Text> : null}
     </View>
   );

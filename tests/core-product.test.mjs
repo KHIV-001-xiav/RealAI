@@ -41,7 +41,7 @@ test("empty businesses produce empty dashboard figures", () => {
     stockComplete: true,
   });
   assert.equal(metrics.recordedSales.length, 0);
-  assert.equal(formatCurrencyTotals(metrics.recordedSales), "0");
+  assert.equal(formatCurrencyTotals(metrics.recordedSales), "UGX 0");
   assert.equal(metrics.lowStockCount, 0);
 });
 

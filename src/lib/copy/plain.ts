@@ -17,16 +17,22 @@ export const PLAIN = {
 } as const;
 
 export const NAV_ITEMS = [
-  { id: "overview", label: "Today", href: "/dashboard", symbol: "⌂" },
-  { id: "money", label: "Money", href: "/dashboard/money", symbol: "◈" },
-  { id: "customers", label: "Customers", href: "/dashboard/customers", symbol: "▤" },
-  { id: "inventory", label: "My stock", href: "/dashboard/inventory", symbol: "▦" },
-  { id: "orders", label: "Orders", href: "/dashboard/orders", symbol: "↗" },
-  { id: "ai-team", label: "Talk to XiAV", href: "/dashboard/ai-team", symbol: "◇" },
-  { id: "approvals", label: "Waiting for your OK", href: "/dashboard/approvals", symbol: "◷" },
-  { id: "storefront", label: "My shop", href: "/dashboard/storefront", symbol: "▣" },
-  { id: "riders", label: "Riders", href: "/dashboard/riders", symbol: "⇢" },
-  { id: "suppliers", label: "My suppliers", href: "/dashboard/suppliers", symbol: "⇄" },
-  { id: "supplies", label: "Supplies", href: "/dashboard/supplies", symbol: "▤" },
-  { id: "plans", label: "Plans", href: "/dashboard/plans", symbol: "★" },
+  { id: "today", label: "Today", shortLabel: "Today", href: "/dashboard/today", color: "#2F80ED" },
+  { id: "money", label: "Money", shortLabel: "Money", href: "/dashboard/money", color: "#12B886" },
+  { id: "customers", label: "Customers", shortLabel: "Customers", href: "/dashboard/customers", color: "#F08C00" },
+  { id: "inventory", label: "My stock", shortLabel: "Stock", href: "/dashboard/inventory", color: "#7048E8" },
+  { id: "orders", label: "Orders", shortLabel: "Orders", href: "/dashboard/orders", color: "#E03131" },
+  { id: "ai-team", label: "Talk to XiAV", shortLabel: "Talk to XiAV", href: "/dashboard/ai-team", color: "#0CA678" },
+  { id: "approvals", label: "Waiting for your OK", shortLabel: "Needs OK", href: "/dashboard/approvals", color: "#F59F00" },
+  { id: "storefront", label: "My shop", shortLabel: "My shop", href: "/dashboard/storefront", color: "#1C7ED6" },
+  { id: "riders", label: "Riders", shortLabel: "Riders", href: "/dashboard/riders", color: "#1098AD" },
+  { id: "suppliers", label: "My suppliers", shortLabel: "Suppliers", href: "/dashboard/suppliers", color: "#D6336C" },
+  { id: "supplies", label: "Supplies", shortLabel: "Supplies", href: "/dashboard/supplies", color: "#5C7CFA" },
+  { id: "plans", label: "Plans", shortLabel: "Plans", href: "/dashboard/plans", color: "#845EF7" },
 ] as const;
+
+export type NavItemId = (typeof NAV_ITEMS)[number]["id"];
+
+export function navItemById(id: string) {
+  return NAV_ITEMS.find((item) => item.id === id) ?? null;
+}

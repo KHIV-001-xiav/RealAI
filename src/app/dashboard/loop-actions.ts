@@ -11,6 +11,7 @@ import { suggestRider, type RiderChoice } from "@/lib/delivery/suggest-rider";
 import { siteOrigin, whatsappClickToChat } from "@/lib/whatsapp";
 import { newPublicToken } from "@/lib/tokens/public-access";
 import { asLatLng } from "@/lib/maps/geo";
+import { resolveCurrency } from "@/lib/money/currency";
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
@@ -379,7 +380,7 @@ export async function preparePhotoListing(input: {
   const adCaption = buildAdCaption({
     name: draft.name,
     price: draft.sellingPrice,
-    currency: access.workspace?.default_currency || "UGX",
+    currency: resolveCurrency(access.workspace?.default_currency),
     shopUrl,
   });
 

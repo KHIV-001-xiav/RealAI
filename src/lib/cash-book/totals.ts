@@ -1,3 +1,7 @@
+import { formatMoney, resolveCurrency } from "../money/currency";
+
+export { formatMoney, resolveCurrency };
+
 export type CashBookKind = "sale" | "expense";
 
 export type CashBookEntry = {
@@ -67,7 +71,7 @@ export function summarizeCashBook(input: {
   endKey: string;
   timeZone?: string;
 }): CashBookTotals {
-  const currency = (input.currency || "UGX").toUpperCase();
+  const currency = resolveCurrency(input.currency);
   const timeZone = input.timeZone ?? "Africa/Kampala";
   let moneyIn = 0;
   let moneyOut = 0;
@@ -76,7 +80,7 @@ export function summarizeCashBook(input: {
   let confirmedOrderCount = 0;
 
   for (const entry of input.entries) {
-    if ((entry.currency || currency).toUpperCase() !== currency) continue;
+    if (resolveCurrency(entry.currency) !== currency) continue;
     if (!inDateRange(entry.occurred_on, input.startKey, input.endKey)) continue;
     const amount = Number(entry.amount) || 0;
     if (amount <= 0) continue;
@@ -91,7 +95,7 @@ export function summarizeCashBook(input: {
 
   for (const order of input.orders) {
     if (!isConfirmedSale(order.status)) continue;
-    if ((order.currency || currency).toUpperCase() !== currency) continue;
+    if (resolveCurrency(order.currency) !== currency) continue;
     const dayKey = dateKeyInZone(order.created_at, timeZone);
     if (!dayKey || !inDateRange(dayKey, input.startKey, input.endKey)) continue;
     moneyIn = addAmount(moneyIn, Number(order.total_amount) || 0);
@@ -107,19 +111,6 @@ export function summarizeCashBook(input: {
     expenseCount,
     confirmedOrderCount,
   };
-}
-
-export function formatMoney(amount: number, currency = "UGX"): string {
-  const code = (currency || "UGX").toUpperCase();
-  try {
-    return new Intl.NumberFormat("en-UG", {
-      style: "currency",
-      currency: code,
-      maximumFractionDigits: 0,
-    }).format(amount);
-  } catch {
-    return code + " " + Math.round(amount).toLocaleString("en-UG");
-  }
 }
 
 export const CASH_BOOK_SALE_CATEGORIES = [

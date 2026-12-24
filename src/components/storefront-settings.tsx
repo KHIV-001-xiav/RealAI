@@ -76,7 +76,7 @@ export function StorefrontSettings({
           <div className="empty-state-icon">◇</div>
           <h3>Save your business first</h3>
           <p>Your public shop uses the products in My stock.</p>
-          <Link className="button button-primary" href="/dashboard">Open Today</Link>
+          <Link className="button button-primary" href="/dashboard">Open Home</Link>
         </div>
       ) : (
         <div className="storefront-config-list">
