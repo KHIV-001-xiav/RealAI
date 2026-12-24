@@ -1,4 +1,3 @@
-import Image from "next/image";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { signOutAction } from "@/app/auth/actions";
@@ -47,7 +46,7 @@ export async function DashboardShell({
       </div>
       <aside className="desktop-sidebar" aria-label="Shop apps">
         <Link className="desktop-brand" href="/dashboard" aria-label="XiAV home">
-          <Image src="/xiav-logo.svg" alt="XiAV" width={148} height={52} unoptimized />
+          <img src="/xiav-logo.svg" alt="XiAV" width={148} height={52} />
         </Link>
         <nav className="desktop-nav">
           {SIDEBAR_ITEMS.map((item) => (
@@ -93,7 +92,7 @@ export async function DashboardShell({
         {isHome ? (
           <header className="home-topbar">
             <Link className="home-brand" href="/dashboard" aria-label="XiAV home">
-              <Image src="/xiav-logo.svg" alt="XiAV" width={132} height={46} unoptimized />
+              <img src="/xiav-logo.svg" alt="XiAV" width={132} height={46} />
             </Link>
             <div className="home-topbar-actions">
               <Link className="icon-button" href="/dashboard/approvals" aria-label={showBellBadge ? "Alerts, " + bellCount + " waiting" : "Alerts"}>

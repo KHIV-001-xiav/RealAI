@@ -2693,9 +2693,11 @@ body {
   min-width: 0;
 }
 .home-brand img {
-  width: 40px;
-  height: 40px;
+  display: block;
+  width: min(132px, 42vw);
+  height: auto;
   object-fit: contain;
+  background: transparent;
 }
 .home-brand strong,
 .app-topbar-name {
@@ -2969,7 +2971,9 @@ body {
   display: block;
   width: min(148px, 42vw);
   height: auto;
+  max-width: 100%;
   object-fit: contain;
+  background: transparent;
 }
 .home-topbar-actions,
 .icon-button {
