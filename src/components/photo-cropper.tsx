@@ -110,7 +110,7 @@ export function PhotoCropper({
     ? Math.max(VIEW / photo.width, VIEW / photo.height) * crop.zoom
     : 1;
 
-  if (!mounted) return null;
+  if (!mounted || typeof document === "undefined") return null;
 
   return createPortal(
     <div className="photo-sheet-root">

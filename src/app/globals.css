@@ -319,6 +319,7 @@ button, a { -webkit-tap-highlight-color: transparent; }
 .setup-card { width: min(100%, 500px); padding: 30px; }
 .setup-card h1 { margin: 10px 0; font-size: 1.8rem; }
 .setup-card .button { margin-top: 10px; }
+.setup-card .button + .button { margin-left: 8px; }
 
 @media (max-width: 900px) {
   .landing { padding: 0 5%; }

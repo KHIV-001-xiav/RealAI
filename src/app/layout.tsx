@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { I18nProvider } from "@/components/i18n-provider";
 import { LocaleBootstrap } from "@/components/language-picker";
+import { BuildRefresh } from "@/components/build-refresh";
 import { getRequestLocale } from "@/lib/i18n/server";
 import { htmlLang } from "@/lib/i18n/locales";
 import { loadSignedInPersonalisation } from "@/lib/profile/load";
@@ -63,6 +64,7 @@ export default async function RootLayout({
       <body>
         <I18nProvider locale={locale}>
           <LocaleBootstrap />
+          <BuildRefresh />
           {children}
         </I18nProvider>
       </body>
