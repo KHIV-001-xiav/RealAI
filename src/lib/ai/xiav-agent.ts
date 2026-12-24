@@ -429,6 +429,50 @@ export async function runXiAVAgent(input: {
         },
       }),
 
+      getOrderProgress: tool({
+        description: "Read recent orders with receipt, delivery and buyer confirmation progress. Use this when the owner asks what is happening with orders.",
+        inputSchema: emptyInput,
+        execute: async () => {
+          const { data, error } = await supabase.from("orders")
+            .select("order_number,status,payment_status,receipt_sent_at,buyer_confirmed_at,auto_completed_at,needs_delivery,disputed_at")
+            .eq("organization_id", workspace.id)
+            .order("created_at", { ascending: false })
+            .limit(20);
+          let orders = data ?? [];
+          if (error) {
+            const fallback = await supabase.from("orders")
+              .select("order_number,status,payment_status")
+              .eq("organization_id", workspace.id)
+              .order("created_at", { ascending: false })
+              .limit(20);
+            if (fallback.error) throw new Error("Order progress could not be read.");
+            orders = (fallback.data ?? []).map((order) => ({
+              ...order,
+              receipt_sent_at: null,
+              buyer_confirmed_at: null,
+              auto_completed_at: null,
+              needs_delivery: false,
+              disputed_at: null,
+            }));
+          }
+          const orderIds = orders.map((order) => order.order_number);
+          return {
+            selectedWorkspace: { name: workspace.name, slug: workspace.slug, currency: workspace.currency },
+            spokenHint: "Say the order number, whether the receipt is ready, whether a rider is on the way, and whether the buyer confirmed.",
+            orders: orders.map((order) => ({
+              orderNumber: order.order_number,
+              status: order.status,
+              paymentStatus: order.payment_status,
+              receiptReady: Boolean(order.receipt_sent_at),
+              needsDelivery: Boolean(order.needs_delivery),
+              buyerConfirmed: Boolean(order.buyer_confirmed_at || order.auto_completed_at),
+              problemReported: Boolean(order.disputed_at),
+            })),
+            orderCount: orderIds.length,
+          };
+        },
+      }),
+
       searchCustomers: tool({
         description: "Find active customer records by name or business name. Returns names only, not phone numbers or email addresses.",
         inputSchema: customerSearchInput,

@@ -25,5 +25,8 @@ export const NAV_ITEMS = [
   { id: "ai-team", label: "Talk to XiAV", href: "/dashboard/ai-team", symbol: "◇" },
   { id: "approvals", label: "Waiting for your OK", href: "/dashboard/approvals", symbol: "◷" },
   { id: "storefront", label: "My shop", href: "/dashboard/storefront", symbol: "▣" },
+  { id: "riders", label: "Riders", href: "/dashboard/riders", symbol: "⇢" },
+  { id: "suppliers", label: "My suppliers", href: "/dashboard/suppliers", symbol: "⇄" },
+  { id: "supplies", label: "Supplies", href: "/dashboard/supplies", symbol: "▤" },
   { id: "plans", label: "Plans", href: "/dashboard/plans", symbol: "★" },
 ] as const;

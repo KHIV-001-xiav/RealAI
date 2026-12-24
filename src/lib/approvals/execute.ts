@@ -14,6 +14,7 @@ import {
   updateProductRecord,
 } from "@/app/dashboard/record-actions";
 import { validateApprovalPayload, type ApprovalActionType } from "@/lib/approvals/payloads";
+import { executePublishListing, executeSendPurchaseOrder } from "@/app/dashboard/loop-actions";
 
 function asString(value: unknown): string {
   return typeof value === "string" ? value : "";
@@ -128,6 +129,17 @@ export async function executeApprovedAction(input: {
       const status = asString(input.payload.paymentStatus) as
         "unpaid" | "partially_paid" | "paid" | "refunded" | "under_review";
       const result = await recordOrderPaymentStatus(asString(input.payload.orderId), status);
+      return { ok: result.ok, message: result.message };
+    }
+    case "publish_listing": {
+      const result = await executePublishListing({
+        organizationId: input.organizationId,
+        payload: input.payload,
+      });
+      return { ok: result.ok, message: result.message };
+    }
+    case "send_purchase_order": {
+      const result = await executeSendPurchaseOrder(asString(input.payload.purchaseOrderId));
       return { ok: result.ok, message: result.message };
     }
     default:

@@ -79,7 +79,7 @@ export function ApprovalsInbox({
                     <>
                       <button className="button button-secondary" type="button" disabled={Boolean(busyId)} onClick={() => decide(item.id, "rejected")}>Reject</button>
                       <button className="button button-primary" type="button" disabled={Boolean(busyId)} onClick={() => decide(item.id, "approved")}>
-                        {busyId === item.id ? "Working…" : "Yes, do it"}
+                        {busyId === item.id ? "Working…" : item.action_type === "publish_listing" ? "OK, post it" : "Yes, do it"}
                       </button>
                     </>
                   )}

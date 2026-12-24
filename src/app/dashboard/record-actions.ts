@@ -4,6 +4,7 @@ import { createClient } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
 import { recordAuditEvent } from "@/lib/audit";
 import type { AgentReply } from "@/app/dashboard/agent-actions";
+import { afterOrderConfirmed } from "@/lib/loop/after-confirm";
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
@@ -250,9 +251,21 @@ async function runOrderRpc(
   });
 
   if (rpc === "confirm_order") {
+    const auth = await requireUser();
+    let extra = "";
+    if (auth.ok) {
+      const links = await afterOrderConfirmed({
+        supabase: auth.supabase,
+        organizationId: order.organization_id,
+        orderId: order.id,
+      });
+      if (links.receiptNumber) {
+        extra = " Receipt " + links.receiptNumber + " is ready to share.";
+      }
+    }
     return {
       ok: true,
-      message: "Order " + (result.order_number ?? order.order_number) + " is confirmed. Stock has been reduced to match the sold quantities.",
+      message: "Order " + (result.order_number ?? order.order_number) + " is confirmed. Stock has been reduced to match the sold quantities." + extra,
     };
   }
   if (rpc === "fulfill_order") {

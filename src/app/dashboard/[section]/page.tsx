@@ -11,6 +11,10 @@ import { StorefrontOrderQueue, type StorefrontOrderRequest } from "@/components/
 import { ApprovalsInbox, type ApprovalInboxItem } from "@/components/approvals-inbox";
 import { loadStockQuantities } from "@/lib/inventory/stock-quantities";
 import { canDecideApprovals } from "@/lib/approvals/payloads";
+import { PhotoListingForm } from "@/components/photo-listing-form";
+import { OrdersLoopList } from "@/components/orders-loop-list";
+import { ShopLoopManager } from "@/components/shop-loop-manager";
+import type { OrderLoopInfo } from "@/components/order-loop-panel";
 
 export const dynamic = "force-dynamic";
 
@@ -28,6 +32,9 @@ type ProductRow = {
 type OrderRow = {
   id: string; organization_id: string; order_number: string; customer_id: string | null;
   status: string; payment_status: string; total_amount: number; currency: string; created_at: string;
+  receipt_token?: string | null; track_token?: string | null; receipt_sent_at?: string | null;
+  buyer_confirmed_at?: string | null; auto_completed_at?: string | null;
+  dropoff_latitude?: number | null; dropoff_longitude?: number | null;
 };
 type OrderItemRow = {
   order_id: string;
@@ -37,7 +44,7 @@ type OrderItemRow = {
 };
 type StorefrontOrderRequestRow = Omit<StorefrontOrderRequest, "workspace_name">;
 
-const allowedSections = ["customers", "inventory", "orders", "ai-team", "approvals", "storefront"];
+const allowedSections = ["customers", "inventory", "orders", "ai-team", "approvals", "storefront", "riders", "suppliers", "supplies"];
 
 export default async function DashboardModulePage({
   params,
@@ -90,7 +97,7 @@ export default async function DashboardModulePage({
       ? supabase.from("products").select("id,organization_id,name,sku,category,unit,cost_price,selling_price,reorder_level,is_active,image_path").in("organization_id", activeOrganizationIds).eq("is_active", true).order("name", { ascending: true }).limit(500)
       : Promise.resolve({ data: [], error: null }),
     activeOrganizationIds.length > 0
-      ? supabase.from("orders").select("id,organization_id,order_number,customer_id,status,payment_status,total_amount,currency,created_at").in("organization_id", activeOrganizationIds).order("created_at", { ascending: false }).limit(500)
+      ? supabase.from("orders").select("id,organization_id,order_number,customer_id,status,payment_status,total_amount,currency,created_at,receipt_token,track_token,receipt_sent_at,buyer_confirmed_at,auto_completed_at,dropoff_latitude,dropoff_longitude").in("organization_id", activeOrganizationIds).order("created_at", { ascending: false }).limit(500)
       : Promise.resolve({ data: [], error: null }),
     activeOrganizationIds.length > 0
       ? loadStockQuantities({ supabase, organizationIds: activeOrganizationIds }).catch(() => ({
@@ -121,7 +128,11 @@ export default async function DashboardModulePage({
 
   const customers = (customerResult.data ?? []) as Customer[];
   const productRows = (productResult.data ?? []) as ProductRow[];
-  const orderRows = (orderResult.data ?? []) as OrderRow[];
+  let orderRows = (orderResult.data ?? []) as OrderRow[];
+  if (orderResult.error && activeOrganizationIds.length > 0) {
+    const fallbackOrders = await supabase.from("orders").select("id,organization_id,order_number,customer_id,status,payment_status,total_amount,currency,created_at").in("organization_id", activeOrganizationIds).order("created_at", { ascending: false }).limit(500);
+    orderRows = (fallbackOrders.data ?? []) as OrderRow[];
+  }
   const orderIds = orderRows.map((order) => order.id);
   const { data: orderItemRows } = orderIds.length > 0
     ? await supabase
@@ -224,6 +235,26 @@ export default async function DashboardModulePage({
       {section === "orders" && (
         <BusinessModuleView section="orders" workspaces={workspaces} customers={customers} products={products} orders={orders} />
       )}
+      {section === "orders" && (
+        <OrdersLoopList orders={orders.map((order) => {
+          const customer = customers.find((row) => row.id === order.customer_id);
+          return {
+            id: order.id,
+            order_number: order.order_number,
+            status: order.status,
+            receipt_token: order.receipt_token ?? null,
+            track_token: order.track_token ?? null,
+            receipt_sent_at: order.receipt_sent_at ?? null,
+            buyer_confirmed_at: order.buyer_confirmed_at ?? null,
+            auto_completed_at: order.auto_completed_at ?? null,
+            customer_phone: customer?.phone ?? null,
+            customer_email: customer?.email ?? null,
+            delivery_status: null,
+            dropoff_latitude: order.dropoff_latitude ?? null,
+            dropoff_longitude: order.dropoff_longitude ?? null,
+          } satisfies OrderLoopInfo;
+        })} />
+      )}
       {section === "ai-team" && (
         <section className="module-page ai-team-module-page">
           <div className="module-page-heading">
@@ -247,11 +278,27 @@ export default async function DashboardModulePage({
         </section>
       )}
       {section === "storefront" && (
-        <StorefrontSettings
+        <>
+          <PhotoListingForm workspaces={workspaces.map((workspace) => ({ id: workspace.id, name: workspace.name }))} />
+          <StorefrontSettings
+            workspaces={workspaces}
+            settings={storefrontSettings}
+            saved={query.saved === "1"}
+            error={query.error}
+          />
+        </>
+      )}
+      {(section === "riders" || section === "suppliers" || section === "supplies") && (
+        <ShopLoopSection
+          mode={section}
           workspaces={workspaces}
-          settings={storefrontSettings}
-          saved={query.saved === "1"}
-          error={query.error}
+          products={products.map((product) => ({
+            id: product.id,
+            name: product.name,
+            organization_id: product.organization_id,
+            reorder_level: product.reorder_level,
+          }))}
+          organizationIds={activeOrganizationIds}
         />
       )}
       {section === "approvals" && (
@@ -279,11 +326,43 @@ export default async function DashboardModulePage({
             <article className="approval-rule-card">
               <span className="module-status module-status-warning">Not enabled</span>
               <h3>Money movement and messages</h3>
-              <p>XiAV cannot send money, WhatsApp messages or supplier orders. Marking paid only notes money you already received.</p>
+              <p>XiAV can draft a listing or supply order. You still tap OK before it is posted or sent. WhatsApp shares use a tap-to-chat link. Email needs the Resend key.</p>
             </article>
           </div>
         </section>
       )}
     </DashboardShell>
+  );
+}
+
+async function ShopLoopSection({
+  mode,
+  workspaces,
+  products,
+  organizationIds,
+}: {
+  mode: "riders" | "suppliers" | "supplies";
+  workspaces: Workspace[];
+  products: Array<{ id: string; name: string; organization_id: string; reorder_level: number }>;
+  organizationIds: string[];
+}) {
+  const supabase = await createClient();
+  const [supplierResult, riderResult, poResult] = organizationIds.length > 0
+    ? await Promise.all([
+        supabase.from("shop_suppliers").select("id,organization_id,name,phone,whatsapp,email,supplies_what,usual_price,lead_time_days,kind").in("organization_id", organizationIds).eq("is_active", true).order("name"),
+        supabase.from("delivery_riders").select("id,organization_id,name,phone,area_landmark,latitude,longitude").in("organization_id", organizationIds).eq("is_active", true).order("name"),
+        supabase.from("purchase_orders").select("id,organization_id,po_number,status,product_name_snapshot,quantity,unit_snapshot,public_token").in("organization_id", organizationIds).order("created_at", { ascending: false }).limit(100),
+      ])
+    : [{ data: [] }, { data: [] }, { data: [] }];
+
+  return (
+    <ShopLoopManager
+      mode={mode}
+      workspaces={workspaces}
+      products={products}
+      suppliers={(supplierResult.data ?? []) as never}
+      riders={(riderResult.data ?? []) as never}
+      purchaseOrders={(poResult.data ?? []) as never}
+    />
   );
 }
