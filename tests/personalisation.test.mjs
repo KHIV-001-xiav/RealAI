@@ -8,7 +8,8 @@ import {
   parseVoicePreference,
   preferredPersonName,
 } from "../src/lib/profile/prefs.ts";
-import { cropSourceRect } from "../src/lib/profile/crop-image.ts";
+import { cropSourceRect, fitWithinEdge } from "../src/lib/profile/crop-image.ts";
+import { isPublicStorageUrl } from "../src/lib/profile/prefs.ts";
 import { firstNameFrom } from "../src/lib/copy/plain.ts";
 import { pickNaturalVoice } from "../src/lib/speech/pick-voice.ts";
 import { sunbirdVoiceForPreference } from "../src/lib/speech/voice-preference.ts";
@@ -73,4 +74,27 @@ test("circle crop stays inside the photo and public receipts keep shop logos", (
   });
   assert.equal(receipt?.shop_logo_url, "https://example.test/logo.jpg");
   assert.equal("organization_id" in (receipt ?? {}), false);
+});
+
+test("large camera photos downscale and public storage URLs stay valid", () => {
+  const fitted = fitWithinEdge(4000, 3000, 2048);
+  assert.equal(fitted.width, 2048);
+  assert.equal(fitted.height, 1536);
+  const rect = cropSourceRect({
+    imageWidth: 4000,
+    imageHeight: 3000,
+    viewSize: 280,
+    zoom: 1,
+    offsetX: 0,
+    offsetY: 0,
+  });
+  assert.equal(rect.size, 3000);
+  assert.ok(rect.sx >= 0 && rect.sy >= 0);
+  const avatar = "https://adlgvulrhwemvzwvhpbk.supabase.co/storage/v1/object/public/avatars/11111111-1111-4111-8111-111111111111/photo.jpg";
+  const logo = "https://adlgvulrhwemvzwvhpbk.supabase.co/storage/v1/object/public/shop-logos/22222222-2222-4222-8222-222222222222/logo.jpg";
+  assert.equal(avatar.length < 500, true);
+  assert.equal(isPublicStorageUrl(avatar, "avatars"), true);
+  assert.equal(isPublicStorageUrl(logo, "shop-logos"), true);
+  assert.equal(isPublicStorageUrl(avatar, "shop-logos"), false);
+  assert.equal(isPublicStorageUrl("javascript:alert(1)", "avatars"), false);
 });

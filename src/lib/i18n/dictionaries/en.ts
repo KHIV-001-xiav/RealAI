@@ -1045,6 +1045,10 @@ export const en = {
     saved: "Saved.",
     saveFailed: "XiAV could not save that. Please try again.",
     photoFailed: "XiAV could not save that photo. Try a smaller picture.",
+    photoReadFailed: "XiAV could not open that photo. Try another picture, or use the photo as is.",
+    usePhotoAsIs: "Use photo as is",
+    savingPhoto: "Saving your photo...",
+    photoSaved: "Photo saved",
   },
   settings: {
     title: "Settings",
