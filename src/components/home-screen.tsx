@@ -3,8 +3,8 @@ import { AppLauncher } from "@/components/app-launcher";
 import { TalkHero } from "@/components/talk-hero";
 import { DeliveryMap } from "@/components/maps/delivery-map";
 import { StoryPhoto } from "@/components/story-photo";
+import { AfricaOutline } from "@/components/africa-outline";
 import { AppGlyph } from "@/components/app-icons";
-import { formatMoney } from "@/lib/money/currency";
 import { firstNameFrom, greetingForHour } from "@/lib/copy/plain";
 import type { HomeDashboardData } from "@/lib/dashboard/home-data";
 
@@ -17,6 +17,28 @@ function kampalaHour(now = new Date()): number {
   return Number(hour);
 }
 
+function walletFigure(amount: number): string {
+  return Math.round(amount).toLocaleString("en-UG");
+}
+
+const HELPER_COLORS: Record<string, string> = {
+  sales: "#12B886",
+  marketing: "#7C5CFF",
+  stock: "#F08C00",
+  money: "#1E6BFF",
+  delivery: "#22D3EE",
+  supplies: "#D6336C",
+};
+
+const HELPER_ICONS: Record<string, string> = {
+  sales: "orders",
+  marketing: "storefront",
+  stock: "inventory",
+  money: "money",
+  delivery: "riders",
+  supplies: "supplies",
+};
+
 export function HomeScreen({
   displayName,
   data,
@@ -24,51 +46,66 @@ export function HomeScreen({
   displayName: string;
   data: HomeDashboardData;
 }) {
-  const greeting = greetingForHour(kampalaHour()) + ", " + firstNameFrom(displayName);
+  const greeting = greetingForHour(kampalaHour());
+  const firstName = firstNameFrom(displayName);
   const emptyWallet = !data.hasSalesToday && data.moneyIn === 0 && data.moneyOut === 0;
 
   return (
     <div className="home-screen">
       <div className="home-main-col">
+        <h1 className="phone-greeting">
+          {greeting}, {firstName}
+        </h1>
+
         <section className="home-greeting-banner glass-card">
           <div>
-            <p className="eyebrow">TODAY</p>
-            <h1>{greeting}</h1>
-            <p className="muted">Money, stock and orders in one place.</p>
+            <h1>
+              {greeting},
+              <br />
+              {firstName}
+            </h1>
+          </div>
+          <div className="greeting-visual" aria-hidden="true">
+            <AfricaOutline className="greeting-africa" />
           </div>
         </section>
 
-        <section className="wallet-card glass-card" aria-labelledby="wallet-title">
-          <div className="wallet-card-top">
-            <h2 id="wallet-title">Today</h2>
-            <Link href="/dashboard/today">See details</Link>
-          </div>
-          {data.cashUnavailable ? (
-            <p className="muted">XiAV could not load today’s money. Refresh and try again.</p>
-          ) : emptyWallet ? (
-            <p className="wallet-empty">No sales yet today</p>
-          ) : (
-            <div className="wallet-grid">
-              <article>
-                <span>Money in</span>
-                <strong>{formatMoney(data.moneyIn, data.currency)}</strong>
-              </article>
-              <article>
-                <span>Money out</span>
-                <strong>{formatMoney(data.moneyOut, data.currency)}</strong>
-              </article>
-              <article>
-                <span>You kept</span>
-                <strong>{formatMoney(data.kept, data.currency)}</strong>
-              </article>
+        <div className="home-hero-row">
+          <section className="wallet-card glass-card" aria-labelledby="wallet-title">
+            <div className="wallet-card-top">
+              <h2 id="wallet-title">Today</h2>
+              <Link href="/dashboard/today">See details</Link>
             </div>
-          )}
-        </section>
+            {data.cashUnavailable ? (
+              <p className="muted">XiAV could not load today’s money. Refresh and try again.</p>
+            ) : emptyWallet ? (
+              <p className="wallet-empty">No sales yet today</p>
+            ) : (
+              <div className="wallet-grid">
+                <article>
+                  <span>Money in</span>
+                  <strong>{walletFigure(data.moneyIn)}</strong>
+                  <small>{data.currency}</small>
+                </article>
+                <article>
+                  <span>Money out</span>
+                  <strong>{walletFigure(data.moneyOut)}</strong>
+                  <small>{data.currency}</small>
+                </article>
+                <article>
+                  <span>You kept</span>
+                  <strong>{walletFigure(data.kept)}</strong>
+                  <small>{data.currency}</small>
+                </article>
+              </div>
+            )}
+          </section>
 
-        <TalkHero />
+          <TalkHero />
+        </div>
 
         {data.stories.length > 0 ? (
-          <section className="story-row" aria-label="Shop updates">
+          <section className="story-row glass-card" aria-label="Shop updates">
             {data.stories.map((story) => (
               <Link key={story.id} href={story.href} className="story-bubble">
                 <span className="story-avatar">
@@ -111,12 +148,17 @@ export function HomeScreen({
             )}
           </section>
 
-          {data.deliveryPins.length > 0 ? (
-            <section className="delivery-map-card glass-card" aria-labelledby="delivery-map-title">
-              <h2 id="delivery-map-title">Deliveries out</h2>
+          <section className="delivery-map-card glass-card" aria-labelledby="delivery-map-title">
+            <h2 id="delivery-map-title">Deliveries</h2>
+            {data.deliveryPins.length > 0 ? (
               <DeliveryMap pins={data.deliveryPins} startOpen />
-            </section>
-          ) : null}
+            ) : (
+              <div className="map-placeholder">
+                <AfricaOutline className="map-placeholder-africa" />
+                <p>No deliveries out right now</p>
+              </div>
+            )}
+          </section>
         </div>
       </div>
 
@@ -125,11 +167,17 @@ export function HomeScreen({
         <ul>
           {data.helpers.map((helper) => (
             <li key={helper.id}>
-              <span className={"helper-dot helper-dot-" + helper.tone} aria-hidden="true" />
+              <span
+                className="helper-icon"
+                style={{ background: HELPER_COLORS[helper.id] ?? "#1E6BFF" }}
+              >
+                <AppGlyph id={HELPER_ICONS[helper.id] ?? "home"} />
+              </span>
               <div>
                 <strong>{helper.name}</strong>
                 <span>{helper.line}</span>
               </div>
+              <span className={"helper-dot helper-dot-" + helper.tone} aria-hidden="true" />
             </li>
           ))}
         </ul>

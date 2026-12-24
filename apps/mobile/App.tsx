@@ -349,7 +349,7 @@ export default function App() {
     <Text style={s.pageTitle}>{greeting}</Text>
     <Panel>
       <Text style={s.cardTitle}>Today</Text>
-      {emptyWallet?<Text style={s.muted}>No sales yet today</Text>:<View style={s.stats}><StatCard label="MONEY IN" value={money(todayCash.moneyIn,shopCurrency)} detail={shopCurrency}/><StatCard label="MONEY OUT" value={money(todayCash.moneyOut,shopCurrency)} detail={shopCurrency} tone="amber"/><StatCard label="YOU KEPT" value={money(todayCash.kept,shopCurrency)} detail={shopCurrency} tone="green"/></View>}
+      {emptyWallet?<Text style={s.muted}>No sales yet today</Text>:<View style={s.stats}><StatCard label="MONEY IN" value={Math.round(todayCash.moneyIn).toLocaleString("en-UG")} detail={shopCurrency}/><StatCard label="MONEY OUT" value={Math.round(todayCash.moneyOut).toLocaleString("en-UG")} detail={shopCurrency} tone="amber"/><StatCard label="YOU KEPT" value={Math.round(todayCash.kept).toLocaleString("en-UG")} detail={shopCurrency} tone="green"/></View>}
     </Panel>
     <TalkHero onPress={()=>setTab("talk")}/>
     {stories.length?<ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{gap:12,paddingVertical:8}}>{stories.map(story=><Pressable key={story.id} onPress={()=>setTab(story.tab)} style={{alignItems:"center",width:76}}><View style={{width:64,height:64,borderRadius:32,borderWidth:2,borderColor:palette.cyan,alignItems:"center",justifyContent:"center",backgroundColor:palette.surfaceRaised}}><Text style={s.strong}>{story.label.slice(0,1)}</Text></View><Text style={s.small}>{story.label}</Text></Pressable>)}</ScrollView>:null}

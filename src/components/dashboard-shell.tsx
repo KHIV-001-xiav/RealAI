@@ -15,6 +15,7 @@ import {
 } from "@/components/app-icons";
 import { firstNameFrom, navItemById, SIDEBAR_ITEMS } from "@/lib/copy/plain";
 import { loadLauncherBadges } from "@/lib/dashboard/launcher-badges";
+import { AfricaOutline } from "@/components/africa-outline";
 
 export async function DashboardShell({
   email,
@@ -40,10 +41,13 @@ export async function DashboardShell({
 
   return (
     <main className={isHome ? "dashboard-layout dashboard-layout-home" : "dashboard-layout dashboard-layout-app"}>
-      <div className="africa-glow" aria-hidden="true" />
+      <div className="africa-glow" aria-hidden="true">
+        <AfricaOutline className="africa-glow-map africa-glow-map-one" />
+        <AfricaOutline className="africa-glow-map africa-glow-map-two" />
+      </div>
       <aside className="desktop-sidebar" aria-label="Shop apps">
         <Link className="desktop-brand" href="/dashboard" aria-label="XiAV home">
-          <Image src="/xiav-primary-logo.webp" alt="XiAV" width={148} height={56} unoptimized />
+          <Image src="/xiav-logo.svg" alt="XiAV" width={148} height={52} unoptimized />
         </Link>
         <nav className="desktop-nav">
           {SIDEBAR_ITEMS.map((item) => (
@@ -89,7 +93,7 @@ export async function DashboardShell({
         {isHome ? (
           <header className="home-topbar">
             <Link className="home-brand" href="/dashboard" aria-label="XiAV home">
-              <Image src="/xiav-primary-logo.webp" alt="XiAV" width={132} height={48} unoptimized />
+              <Image src="/xiav-logo.svg" alt="XiAV" width={132} height={46} unoptimized />
             </Link>
             <div className="home-topbar-actions">
               <Link className="icon-button" href="/dashboard/approvals" aria-label={showBellBadge ? "Alerts, " + bellCount + " waiting" : "Alerts"}>

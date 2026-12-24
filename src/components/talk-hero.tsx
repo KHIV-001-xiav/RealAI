@@ -81,6 +81,7 @@ export function TalkHero() {
 
   return (
     <section className="talk-hero" aria-labelledby="talk-hero-title">
+      <span className="talk-hero-streak" aria-hidden="true" />
       <button
         type="button"
         className={listening ? "talk-hero-mic talk-hero-mic-active" : "talk-hero-mic"}
