@@ -1,0 +1,101 @@
+import { redirect } from "next/navigation";
+import { createClient } from "@/lib/supabase/server";
+import { isSupabaseConfigured } from "@/lib/supabase/env";
+import { DashboardShell } from "@/components/dashboard-shell";
+import { CashBookPanel } from "@/components/cash-book-panel";
+import {
+  dateKeyInZone,
+  startOfWeekKey,
+  summarizeCashBook,
+  type CashBookEntry,
+  type CashBookOrder,
+} from "@/lib/cash-book/totals";
+
+export const dynamic = "force-dynamic";
+
+export default async function MoneyPage() {
+  if (!isSupabaseConfigured()) redirect("/");
+  const supabase = await createClient();
+  const { data: claimsData, error: claimsError } = await supabase.auth.getClaims();
+  const claims = claimsData?.claims;
+  if (claimsError || !claims?.sub) redirect("/login");
+
+  const userId = claims.sub;
+  const email = typeof claims.email === "string" ? claims.email : "Signed-in account";
+  const [profileResult, membershipResult] = await Promise.all([
+    supabase.from("profiles").select("display_name").eq("id", userId).maybeSingle(),
+    supabase.from("organization_members").select("organization_id, role").eq("user_id", userId),
+  ]);
+
+  const memberships = membershipResult.data ?? [];
+  const organizationIds = memberships.map((item) => item.organization_id);
+  const { data: organizations } = organizationIds.length
+    ? await supabase.from("organizations").select("id,name,default_currency").in("id", organizationIds).eq("is_archived", false)
+    : { data: [] };
+
+  const workspaces = (organizations ?? []).map((organization) => ({
+    id: organization.id,
+    name: organization.name,
+    default_currency: organization.default_currency || "UGX",
+    role: memberships.find((item) => item.organization_id === organization.id)?.role ?? "member",
+  }));
+  const currency = workspaces[0]?.default_currency || "UGX";
+  const todayKey = dateKeyInZone(new Date()) ?? new Date().toISOString().slice(0, 10);
+  const weekStart = startOfWeekKey(todayKey);
+
+  let unavailable = false;
+  let entries: Array<CashBookEntry & { id: string; description: string; category: string | null }> = [];
+  if (organizationIds.length) {
+    const entryResult = await supabase
+      .from("cash_book_entries")
+      .select("id,kind,amount,currency,description,category,occurred_on")
+      .in("organization_id", workspaces.map((item) => item.id))
+      .gte("occurred_on", weekStart)
+      .order("created_at", { ascending: false })
+      .limit(200);
+    if (entryResult.error) unavailable = true;
+    else entries = (entryResult.data ?? []) as typeof entries;
+  }
+
+  const { data: orderRows } = workspaces.length
+    ? await supabase
+        .from("orders")
+        .select("status,total_amount,currency,created_at")
+        .in("organization_id", workspaces.map((item) => item.id))
+        .order("created_at", { ascending: false })
+        .limit(500)
+    : { data: [] };
+
+  const orders = ((orderRows ?? []) as CashBookOrder[]).map((order) => ({
+    status: order.status,
+    total_amount: Number(order.total_amount ?? 0),
+    currency: order.currency,
+    created_at: order.created_at,
+  }));
+
+  const today = summarizeCashBook({ entries, orders, currency, startKey: todayKey, endKey: todayKey });
+  const week = summarizeCashBook({ entries, orders, currency, startKey: weekStart, endKey: todayKey });
+  const displayName = profileResult.data?.display_name || (email.includes("@") ? email.split("@")[0] : email);
+
+  return (
+    <DashboardShell email={email} displayName={displayName} activeSection="money">
+      <section className="module-page">
+        <div className="module-page-heading">
+          <div>
+            <p className="eyebrow">SIMPLE MONEY BOOK</p>
+            <h1>Money</h1>
+            <p className="muted">Record a sale or an expense. See what came in, what went out, and what you kept.</p>
+          </div>
+        </div>
+        {workspaces.length === 0 ? (
+          <div className="module-empty">
+            <h2>Add your business first</h2>
+            <p>Open Today and save your business name. Then you can record money here.</p>
+          </div>
+        ) : (
+          <CashBookPanel workspaces={workspaces} today={today} week={week} entries={entries} unavailable={unavailable} />
+        )}
+      </section>
+    </DashboardShell>
+  );
+}

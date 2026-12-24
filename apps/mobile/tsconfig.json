@@ -4,5 +4,13 @@
     "strict": true,
     "noEmit": true,
     "skipLibCheck": true
-  }
+  },
+  "include": [
+    "**/*.ts",
+    "**/*.tsx",
+    "../../src/lib/speech/**/*.ts",
+    "../../src/lib/cash-book/**/*.ts",
+    "../../src/lib/plans/**/*.ts",
+    "../../src/lib/copy/**/*.ts"
+  ]
 }

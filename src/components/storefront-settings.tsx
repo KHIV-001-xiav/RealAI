@@ -48,10 +48,10 @@ export function StorefrontSettings({
     <section className="module-page storefront-settings-page">
       <div className="module-page-heading">
         <div>
-          <p className="eyebrow">CUSTOMER EXPERIENCE</p>
-          <h1>Your public storefront</h1>
+          <p className="eyebrow">MY SHOP</p>
+          <h1>Your public shop</h1>
           <p className="muted">
-            Give each business a simple catalogue that customers can open on their phones.
+            Give customers a simple product list they can open on their phones.
           </p>
         </div>
       </div>
@@ -74,9 +74,9 @@ export function StorefrontSettings({
       {workspaces.length === 0 ? (
         <div className="empty-state storefront-empty">
           <div className="empty-state-icon">◇</div>
-          <h3>Create a business workspace first</h3>
-          <p>Your customer storefront will be connected to a workspace and its product catalogue.</p>
-          <Link className="button button-primary" href="/dashboard">Open dashboard</Link>
+          <h3>Save your business first</h3>
+          <p>Your public shop uses the products in My stock.</p>
+          <Link className="button button-primary" href="/dashboard">Open Today</Link>
         </div>
       ) : (
         <div className="storefront-config-list">

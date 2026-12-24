@@ -51,8 +51,8 @@ export function ApprovalsInbox({
       <div className="approval-explainer">
         <div className="approval-explainer-icon">◷</div>
         <div>
-          <h2>Approval inbox is waiting for a database update</h2>
-          <p>Until the new approval table is applied, confirm customer, stock, product and order actions on their own screens. XiAV will not pretend a queued approval exists.</p>
+          <h2>Waiting for your OK needs a small update</h2>
+          <p>Until that update is applied, confirm customer, stock, product and sale actions on their own screens. XiAV will not pretend a waiting change exists.</p>
         </div>
       </div>
     );
@@ -62,14 +62,14 @@ export function ApprovalsInbox({
     <div className="approvals-inbox">
       {notice && <p className="inline-notice" role="status">{notice}</p>}
       <section>
-        <h2>Waiting for a decision</h2>
+        <h2>Waiting for your OK</h2>
         {pending.length === 0 ? (
-          <p className="muted">No actions are waiting. When XiAV prepares a change, it will appear here for approval.</p>
+          <p className="muted">Nothing is waiting. When XiAV prepares a change, it will appear here for your OK.</p>
         ) : (
           <div className="approval-request-list">
             {pending.map((item) => (
               <article className="approval-request-card" key={item.id}>
-                <span className="module-status module-status-warning">Pending</span>
+                <span className="module-status module-status-warning">Waiting</span>
                 <h3>{item.title}</h3>
                 <p>{item.explanation}</p>
                 <small>{item.workspace_name} · {item.action_type.replaceAll("_", " ")}</small>
@@ -79,7 +79,7 @@ export function ApprovalsInbox({
                     <>
                       <button className="button button-secondary" type="button" disabled={Boolean(busyId)} onClick={() => decide(item.id, "rejected")}>Reject</button>
                       <button className="button button-primary" type="button" disabled={Boolean(busyId)} onClick={() => decide(item.id, "approved")}>
-                        {busyId === item.id ? "Working…" : "Approve and run"}
+                        {busyId === item.id ? "Working…" : "Yes, do it"}
                       </button>
                     </>
                   )}
@@ -90,9 +90,9 @@ export function ApprovalsInbox({
         )}
       </section>
       <section>
-        <h2>Approval history</h2>
+        <h2>History</h2>
         {history.length === 0 ? (
-          <p className="muted">Decided requests will be listed here with the verified result.</p>
+          <p className="muted">Decisions you already made will be listed here.</p>
         ) : (
           <div className="approval-request-list">
             {history.map((item) => (

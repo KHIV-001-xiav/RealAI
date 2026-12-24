@@ -3,6 +3,8 @@
 import { useState, type FormEvent } from "react";
 import { createCustomerWithApproval, createProductWithApproval, recordReceivedStockWithApproval } from "@/app/dashboard/agent-actions";
 import { isProductCreationCommand, parseProductDraft, type SpokenProductDraft } from "../../apps/mobile/src/lib/spoken-product-parser";
+import { pickNaturalVoice, speechPlaybackOptions } from "@/lib/speech/pick-voice";
+import { toSpokenText } from "@/lib/speech/to-spoken-text";
 
 type SpeechAlternative = { transcript: string };
 type SpeechResult = { [index: number]: SpeechAlternative; isFinal: boolean };
@@ -29,40 +31,40 @@ type SpeechWindow = Window & {
 
 const agents = [
   {
-    name: "Sales agent",
+    name: "Sales helper",
     symbol: "↗",
-    description: "Customer enquiries, quotations and follow-ups.",
-    tasks: ["Lead follow-up", "Quotations", "Sales summaries"],
+    description: "Helps you follow up with customers and see what sold.",
+    tasks: ["Customer follow-up", "Price quotes", "Sales summary"],
   },
   {
-    name: "Marketing agent",
+    name: "Marketing helper",
     symbol: "◇",
-    description: "Product campaigns grounded in your real catalogue and sales records.",
-    tasks: ["Platform-specific drafts", "Local-language copy", "Campaign ideas"],
+    description: "Writes adverts from the products you actually sell.",
+    tasks: ["Advert drafts", "Local language", "Campaign ideas"],
   },
   {
-    name: "Inventory agent",
+    name: "Stock helper",
     symbol: "▦",
-    description: "Stock levels, low-stock alerts and movements.",
-    tasks: ["Stock tracking", "Reorder alerts", "Stock reports"],
+    description: "Tells you what is running low and what you still have.",
+    tasks: ["Stock check", "Low stock", "Stock notes"],
   },
   {
-    name: "Finance agent",
+    name: "Money helper",
     symbol: "◈",
-    description: "Income, expenses, cash flow and reconciliation.",
-    tasks: ["Cash summaries", "Expense tracking", "Reconciliation"],
+    description: "Explains money in, money out and what you kept.",
+    tasks: ["Daily money", "Expenses", "What you kept"],
   },
   {
-    name: "Customer care agent",
+    name: "Customer helper",
     symbol: "◎",
-    description: "Customer questions, order updates and service.",
-    tasks: ["Customer replies", "Order updates", "Issue summaries"],
+    description: "Helps you answer customers and check their orders.",
+    tasks: ["Customer replies", "Order updates", "Problem notes"],
   },
   {
-    name: "Operations agent",
+    name: "Daily helper",
     symbol: "⌘",
-    description: "Daily tasks, order coordination and business insights.",
-    tasks: ["Daily briefings", "Order coordination", "Business insights"],
+    description: "Gives a short summary of how the shop is doing.",
+    tasks: ["Daily summary", "Orders", "Next steps"],
   },
 ];
 
@@ -143,6 +145,7 @@ export function CommandCentre({ workspaces, products }: { workspaces: WorkspaceC
   const [selectedProductId, setSelectedProductId] = useState("");
   const [recordingStock, setRecordingStock] = useState(false);
   const [speaking, setSpeaking] = useState(false);
+  const [usedVoice, setUsedVoice] = useState(false);
 
   async function confirmCustomerCreation() {
     if (!customerDraft || !selectedWorkspaceId || creatingCustomer) return;
@@ -240,13 +243,23 @@ export function CommandCentre({ workspaces, products }: { workspaces: WorkspaceC
     }
 
     if (!reply.trim()) return;
-    const utterance = new SpeechSynthesisUtterance(reply);
-    utterance.lang = "en-UG";
-    utterance.rate = 1;
+    speakCleanText(reply);
+  }
+
+  function speakCleanText(text: string) {
+    if (typeof window === "undefined" || !("speechSynthesis" in window)) return;
+    const spoken = toSpokenText(text);
+    if (!spoken) return;
+    const utterance = new SpeechSynthesisUtterance(spoken);
+    const options = speechPlaybackOptions();
+    utterance.lang = options.language;
+    utterance.rate = options.rate;
+    const voice = pickNaturalVoice(window.speechSynthesis.getVoices());
+    if (voice) utterance.voice = voice as SpeechSynthesisVoice;
     utterance.onend = () => setSpeaking(false);
     utterance.onerror = () => {
       setSpeaking(false);
-      setNotice("XiAV could not play the spoken reply. You can still read the text.");
+      setNotice("XiAV could not speak just now. You can still read the answer.");
     };
 
     window.speechSynthesis.cancel();
@@ -278,7 +291,10 @@ export function CommandCentre({ workspaces, products }: { workspaces: WorkspaceC
         .join(" ")
         .trim();
 
-      if (spokenText) setCommand(spokenText);
+      if (spokenText) {
+        setCommand(spokenText);
+        setUsedVoice(true);
+      }
     };
     recognition.onerror = (event) => {
       setListening(false);
@@ -318,12 +334,12 @@ export function CommandCentre({ workspaces, products }: { workspaces: WorkspaceC
         return;
       }
       if (workspaces.length === 0) {
-        setNotice("Create a business workspace before adding products.");
+        setNotice("Save your business name first, then you can add products.");
         return;
       }
       const workspaceId = selectedWorkspaceId || (workspaces.length === 1 ? workspaces[0].id : "");
       if (!workspaceId) {
-        setNotice("Choose the business workspace where this product should be created.");
+        setNotice("Choose which business this product belongs to.");
         return;
       }
       setProductDraft(proposedProduct);
@@ -374,7 +390,7 @@ export function CommandCentre({ workspaces, products }: { workspaces: WorkspaceC
         return;
       }
       if (workspaces.length === 0) {
-        setNotice("Create a business workspace before adding customers.");
+        setNotice("Save your business name first, then you can add customers.");
         return;
       }
       setCustomerDraft(proposedCustomer);
@@ -387,8 +403,8 @@ export function CommandCentre({ workspaces, products }: { workspaces: WorkspaceC
     const workspaceId = selectedWorkspaceId || (workspaces.length === 1 ? workspaces[0].id : "");
     if (!workspaceId) {
       setNotice(workspaces.length
-        ? "Choose the business workspace that XiAV should use for this question."
-        : "Create a business workspace before asking XiAV to analyse business records.");
+        ? "Choose which business this question is about."
+        : "Save your business name first, then XiAV can check your records.");
       return;
     }
 
@@ -403,25 +419,24 @@ export function CommandCentre({ workspaces, products }: { workspaces: WorkspaceC
         method: "POST",
         credentials: "same-origin",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ message: command.trim(), workspaceId }),
+        body: JSON.stringify({ message: command.trim(), workspaceId, voiceMode: usedVoice }),
       });
       const result = await response.json().catch(() => null) as
         | { ok?: boolean; message?: string; error?: string; toolsUsed?: string[]; pendingApprovals?: Array<{ id: string; title: string }> }
         | null;
 
       if (!response.ok || !result?.ok) {
-        setNotice(result?.error || "XiAV could not complete that AI request. Please try again.");
+        setNotice(result?.error || "XiAV could not answer just now. Please try again.");
         return;
       }
 
-      setReply(result.message || "XiAV completed the request but did not return a written answer.");
-      const toolsUsed = Array.isArray(result.toolsUsed) ? result.toolsUsed.length : 0;
+      const nextReply = result.message || "XiAV finished, but there is no written answer yet.";
+      setReply(nextReply);
       const pendingCount = Array.isArray(result.pendingApprovals) ? result.pendingApprovals.length : 0;
       setNotice(pendingCount
-        ? "XiAV prepared " + pendingCount + " action(s) for your approval. Open Approvals to review them. Nothing has been saved yet."
-        : toolsUsed
-          ? "AI analysis complete using " + toolsUsed + " authorised tool(s). No business records were changed."
-          : "AI response ready. No business records were changed.");
+        ? "XiAV prepared " + pendingCount + " change(s) for your OK. Open Waiting for your OK. Nothing has been saved yet."
+        : "Answer ready. No business records were changed.");
+      if (usedVoice) speakCleanText(nextReply);
     } catch {
       setNotice("XiAV could not reach its AI reasoning service. Please try again.");
     } finally {
@@ -433,13 +448,13 @@ export function CommandCentre({ workspaces, products }: { workspaces: WorkspaceC
     <section className="ai-team-section" aria-labelledby="ai-team-title">
       <div className="ai-team-heading">
         <div>
-          <p className="eyebrow">YOUR AI WORKFORCE</p>
-          <h2 id="ai-team-title">Your AI team</h2>
+          <p className="eyebrow">YOUR HELPERS</p>
+          <h2 id="ai-team-title">Talk to XiAV</h2>
           <p className="muted">
-            Specialist agents for the work that keeps your business moving.
+            Ask in plain words. XiAV answers simply and waits for your OK before changing records.
           </p>
         </div>
-        <span className="agent-count">6 specialist roles</span>
+        <span className="agent-count">6 helpers</span>
       </div>
 
       <div className="agent-grid">
@@ -449,7 +464,7 @@ export function CommandCentre({ workspaces, products }: { workspaces: WorkspaceC
               <span className="agent-symbol" aria-hidden="true">
                 {agent.symbol}
               </span>
-              <span className="agent-status">{agent.name === "Operations agent" ? "Read-only active" : agent.name === "Marketing agent" ? "Drafts with review" : agent.name === "Inventory agent" || agent.name === "Customer care agent" ? "Approval actions" : "In development"}</span>
+              <span className="agent-status">{agent.name === "Daily helper" ? "Can answer now" : agent.name === "Marketing helper" ? "Drafts for you to check" : agent.name === "Stock helper" || agent.name === "Customer helper" ? "Waits for your OK" : "Coming later"}</span>
             </div>
             <h3>{agent.name}</h3>
             <p>{agent.description}</p>
@@ -465,33 +480,32 @@ export function CommandCentre({ workspaces, products }: { workspaces: WorkspaceC
       <div className="agent-readiness-note">
         <span className="readiness-indicator" />
         <div>
-          <strong>XiAV can read live records and prepare approved actions</strong>
+          <strong>XiAV can look at your real records and wait for your OK</strong>
           <p>
-            Check inventory, customers and orders. You can approve product creation,
-            opening stock, customer creation and stock receipts after reviewing the details and workspace.
+            Ask about stock, customers and orders. Adding a product, customer or new stock waits until you say yes.
           </p>
         </div>
       </div>
 
       <section className="voice-panel" aria-labelledby="voice-panel-title">
         <div className="voice-panel-copy">
-          <p className="eyebrow">VOICE-FIRST CONTROL</p>
-          <h2 id="voice-panel-title">Talk to XiAV</h2>
+          <p className="eyebrow">SPEAK OR TYPE</p>
+          <h2 id="voice-panel-title">Ask XiAV</h2>
           <p className="muted">
-            Speak naturally or type a question. You can edit the words before running them. XiAV can read your records and prepare changes, but important actions wait for your approval.
+            Speak or type in everyday words. XiAV can check your shop and prepare changes, but important actions wait for your OK.
           </p>
         </div>
 
         {workspaces.length > 1 && (
           <label className="customer-approval-field" htmlFor="xiav-agent-workspace">
-            <span>Business workspace for this request</span>
+            <span>Which business is this about?</span>
             <select
               id="xiav-agent-workspace"
               value={selectedWorkspaceId}
               onChange={(event) => setSelectedWorkspaceId(event.target.value)}
               disabled={running}
             >
-              <option value="">Choose a business workspace</option>
+              <option value="">Choose your business</option>
               {workspaces.map((workspace) => (
                 <option key={workspace.id} value={workspace.id}>{workspace.name}</option>
               ))}
@@ -499,7 +513,7 @@ export function CommandCentre({ workspaces, products }: { workspaces: WorkspaceC
           </label>
         )}
         {workspaces.length === 1 && (
-          <p className="voice-permission-hint">Using workspace: <strong>{workspaces[0].name}</strong></p>
+          <p className="voice-permission-hint">Using business: <strong>{workspaces[0].name}</strong></p>
         )}
         <form className="voice-command-form" onSubmit={reviewCommand}>
           <label className="sr-only" htmlFor="xiav-command">
@@ -509,7 +523,7 @@ export function CommandCentre({ workspaces, products }: { workspaces: WorkspaceC
             id="xiav-command"
             value={command}
             onChange={(event) => setCommand(event.target.value)}
-            placeholder="e.g. Add 100 bunches of matooke at 36,000 UGX, add customer Jane Doe, or check low stock…"
+            placeholder="e.g. How much did I keep today? Or: add customer Jane, phone 07…"
             maxLength={1000}
             disabled={running}
           />
@@ -526,7 +540,7 @@ export function CommandCentre({ workspaces, products }: { workspaces: WorkspaceC
             </svg>
           </button>
           <button className="button button-primary command-review-button" type="submit" disabled={!command.trim() || running}>
-            {running ? "Working…" : "Run request"}
+            {running ? "Working…" : "Ask XiAV"}
           </button>
         </form>
         <p className="voice-status" aria-live="polite">
@@ -555,7 +569,7 @@ export function CommandCentre({ workspaces, products }: { workspaces: WorkspaceC
               <input value={productDraft.name} maxLength={160} onChange={(event) => setProductDraft({ ...productDraft, name: event.target.value })} />
             </label>
             <label className="customer-approval-field">
-              <span>SKU / product code</span>
+              <span>Product code (optional to change)</span>
               <input value={productDraft.sku} maxLength={80} onChange={(event) => setProductDraft({ ...productDraft, sku: event.target.value })} />
               {productDraft.generatedSku && <small>XiAV suggested this code. You may change it before saving.</small>}
             </label>
@@ -677,12 +691,12 @@ export function CommandCentre({ workspaces, products }: { workspaces: WorkspaceC
         )}
         {reply && (
           <div className="agent-reply-wrap">
-            <pre className="agent-reply" role="status">{reply}</pre>
+            <p className="agent-reply" role="status">{reply}</p>
             <button type="button" className="agent-read-aloud-button" onClick={toggleReplySpeech}>
-              {speaking ? "Stop speaking" : "Read reply aloud"}
+              {speaking ? "Stop speaking" : "Hear the answer"}
             </button>
             {notice.includes("Approvals") && (
-              <a className="button button-secondary" href="/dashboard/approvals">Review approvals</a>
+              <a className="button button-secondary" href="/dashboard/approvals">See what needs your OK</a>
             )}
           </div>
         )}

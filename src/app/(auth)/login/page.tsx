@@ -21,11 +21,10 @@ export default function LoginPage() {
           <Image src="/xiav-primary-logo.webp" alt="XiAV — Intelligence, Innovation, Impact" width={174} height={84} priority unoptimized />
         </Link>
         <div className="auth-aside-copy">
-          <span className="eyebrow">THE BUSINESS OPERATING SYSTEM</span>
-          <h1>Run your business. Leave the busywork to your AI team.</h1>
+          <span className="eyebrow">MADE FOR AFRICAN SHOPS</span>
+          <h1>See your money. Keep your shop moving.</h1>
           <p>
-            One place for your customers, inventory, orders and the intelligent
-            tools that help you move forward.
+            Sign in to record sales, check stock and ask XiAV in plain words.
           </p>
         </div>
         <span className="aside-footnote">INTELLIGENCE • INNOVATION • IMPACT<br />AFRICA | AND BEYOND</span>
@@ -35,17 +34,15 @@ export default function LoginPage() {
         <div className="auth-card">
           <span className="eyebrow">WELCOME BACK</span>
           <h2>Sign in to XiAV</h2>
-          <p className="muted">Your business workspace is waiting.</p>
+          <p className="muted">Your shop records are waiting.</p>
 
           {configured ? (
             <AuthForm mode="login" />
           ) : (
             <div className="setup-notice" role="status">
-              <strong>One setup step remains</strong>
+              <strong>XiAV is not connected yet</strong>
               <p>
-                Add the Supabase project URL and publishable key from
-                <code> .env.local</code>. Follow the setup guide in
-                <code> docs/DEVELOPMENT.md</code>.
+                The person who set up this app still needs to add the business database keys. Please try again later.
               </p>
             </div>
           )}

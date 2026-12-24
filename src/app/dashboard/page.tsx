@@ -7,8 +7,19 @@ import { createWorkspaceAction } from "@/app/dashboard/actions";
 import { CommandCentre } from "@/components/command-centre";
 import { DashboardOverview } from "@/components/dashboard-overview";
 import { DashboardShell } from "@/components/dashboard-shell";
+import { CashBookPanel } from "@/components/cash-book-panel";
+import { DailySummaryCard } from "@/components/daily-summary-card";
+import { FirstRunSetup } from "@/components/first-run-setup";
 import { loadStockQuantities } from "@/lib/inventory/stock-quantities";
 import { summarizeDashboard } from "@/lib/dashboard/metrics";
+import { summarizeCustomerActivity } from "@/lib/crm/customer-activity";
+import { buildDailySpokenSummary } from "@/lib/cash-book/daily-summary";
+import {
+  dateKeyInZone,
+  startOfWeekKey,
+  summarizeCashBook,
+  type CashBookEntry,
+} from "@/lib/cash-book/totals";
 
 type DashboardProps = {
   searchParams: Promise<{ issue?: string; created?: string }>;
@@ -45,10 +56,9 @@ export default async function DashboardPage({ searchParams }: DashboardProps) {
         <div className="setup-card">
           <Image src="/xiav-app-icon.webp" alt="" width={42} height={42} unoptimized />
           <p className="eyebrow">XIAV SETUP</p>
-          <h1>Connect your Supabase project</h1>
+          <h1>XiAV is not connected yet</h1>
           <p>
-            Add the project URL and publishable key to your deployment
-            environment. The exact steps are in <code>docs/DEVELOPMENT.md</code>.
+            The person who set up this app still needs to add the business database keys. Please try again later.
           </p>
           <Link className="button button-primary" href="/">
             Back to home
@@ -109,6 +119,18 @@ export default async function DashboardPage({ searchParams }: DashboardProps) {
   });
   const alerts: Array<{ title: string; detail: string; href: string }> = [];
   const activity: Array<{ title: string; detail: string; when: string }> = [];
+  let loadedOrders: Array<{
+    id: string;
+    order_number: string;
+    customer_id: string | null;
+    status: string;
+    payment_status: string;
+    total_amount: number;
+    currency: string;
+    created_at: string;
+  }> = [];
+  let loadedCustomers: Array<{ id: string; name: string; is_active: boolean; created_at: string }> = [];
+  let loadedProducts: Array<{ name: string; quantity: number; reorder_level: number; unit: string }> = [];
 
   if (activeOrganizationIds.length > 0) {
     const [productResult, customerResult, orderResult, stockSnapshot, approvalResult] = await Promise.all([
@@ -127,7 +149,7 @@ export default async function DashboardPage({ searchParams }: DashboardProps) {
         .limit(500),
       supabase
         .from("orders")
-        .select("id, order_number, status, payment_status, total_amount, currency, created_at")
+        .select("id, order_number, customer_id, status, payment_status, total_amount, currency, created_at")
         .in("organization_id", activeOrganizationIds)
         .order("created_at", { ascending: false })
         .limit(500),
@@ -146,14 +168,22 @@ export default async function DashboardPage({ searchParams }: DashboardProps) {
     loadFailed = Boolean(productResult.error || customerResult.error || orderResult.error);
     stockComplete = stockSnapshot.complete;
     pendingApprovals = approvalResult.error ? 0 : (approvalResult.count ?? 0);
+    loadedOrders = (orderResult.data ?? []) as typeof loadedOrders;
+    loadedCustomers = (customerResult.data ?? []) as typeof loadedCustomers;
 
     const workspaceNameById = new Map(organizations.map((organization) => [
       organization.id,
-      `${organization.name} · ${organization.default_currency} · ${organization.slug}`,
+      organization.name,
     ]));
     const products = (productResult.data ?? []).map((product) => ({
       ...product,
       quantity: stockSnapshot.quantities.get(product.id) ?? 0,
+    }));
+    loadedProducts = products.map((product) => ({
+      name: product.name,
+      quantity: product.quantity,
+      reorder_level: Number(product.reorder_level ?? 0),
+      unit: product.unit,
     }));
     agentProducts = products.map((product) => ({
       id: product.id,
@@ -161,7 +191,7 @@ export default async function DashboardPage({ searchParams }: DashboardProps) {
       name: product.name,
       sku: product.sku,
       unit: product.unit,
-      workspace_name: workspaceNameById.get(product.organization_id) ?? "Business workspace",
+      workspace_name: workspaceNameById.get(product.organization_id) ?? "My business",
     }));
 
     metrics = summarizeDashboard({
@@ -186,22 +216,22 @@ export default async function DashboardPage({ searchParams }: DashboardProps) {
     if (stockComplete) {
       for (const product of products.filter((item) => item.quantity <= Number(item.reorder_level ?? 0)).slice(0, 4)) {
         alerts.push({
-          title: product.name + " is low on stock",
-          detail: product.quantity + " " + product.unit + " on hand",
+          title: product.name + " is running low",
+          detail: "Only " + product.quantity + " " + product.unit + " left. Tap to open My stock.",
           href: "/dashboard/inventory",
         });
       }
     }
     if (metrics.unpaidOrderCount > 0) {
       alerts.push({
-        title: metrics.unpaidOrderCount + " unpaid order" + (metrics.unpaidOrderCount === 1 ? "" : "s"),
-        detail: "Record payment only after money has actually been received.",
+        title: metrics.unpaidOrderCount + " order" + (metrics.unpaidOrderCount === 1 ? "" : "s") + " still waiting for payment",
+        detail: "Mark paid only after the money has actually arrived.",
         href: "/dashboard/orders",
       });
     }
     if (pendingApprovals > 0) {
       alerts.push({
-        title: pendingApprovals + " action" + (pendingApprovals === 1 ? "" : "s") + " waiting for approval",
+        title: pendingApprovals + " change" + (pendingApprovals === 1 ? "" : "s") + " waiting for your OK",
         detail: "XiAV will not change records until you decide.",
         href: "/dashboard/approvals",
       });
@@ -217,7 +247,7 @@ export default async function DashboardPage({ searchParams }: DashboardProps) {
     for (const customer of (customerResult.data ?? []).slice(0, 2)) {
       activity.push({
         title: customer.name,
-        detail: "Customer record",
+        detail: "Customer",
         when: new Date(customer.created_at).toLocaleString("en-UG"),
       });
     }
@@ -231,29 +261,128 @@ export default async function DashboardPage({ searchParams }: DashboardProps) {
     profileResult.data?.display_name ||
     (email.includes("@") ? email.split("@")[0] : email);
 
+  const todayKey = dateKeyInZone(new Date()) ?? new Date().toISOString().slice(0, 10);
+  const weekStart = startOfWeekKey(todayKey);
+  const currency = organizations[0]?.default_currency || "UGX";
+  let cashUnavailable = false;
+  let cashEntries: Array<CashBookEntry & { id: string; description: string; category: string | null }> = [];
+  if (activeOrganizationIds.length > 0) {
+    const cashResult = await supabase
+      .from("cash_book_entries")
+      .select("id,kind,amount,currency,description,category,occurred_on")
+      .in("organization_id", activeOrganizationIds)
+      .gte("occurred_on", weekStart)
+      .order("created_at", { ascending: false })
+      .limit(200);
+    if (cashResult.error) cashUnavailable = true;
+    else cashEntries = (cashResult.data ?? []) as typeof cashEntries;
+  }
+
+  const cashOrders = loadedOrders.map((order) => ({
+    status: order.status,
+    total_amount: Number(order.total_amount ?? 0),
+    currency: order.currency,
+    created_at: order.created_at,
+  }));
+
+  const todayCash = summarizeCashBook({
+    entries: cashEntries,
+    orders: cashOrders,
+    currency,
+    startKey: todayKey,
+    endKey: todayKey,
+  });
+  const weekCash = summarizeCashBook({
+    entries: cashEntries,
+    orders: cashOrders,
+    currency,
+    startKey: weekStart,
+    endKey: todayKey,
+  });
+
+  let itemsSoldToday = 0;
+  if (activeOrganizationIds.length > 0) {
+    const confirmedTodayIds = loadedOrders
+      .filter((order) => ["confirmed", "processing", "fulfilled"].includes(order.status) && dateKeyInZone(order.created_at) === todayKey)
+      .map((order) => order.id);
+    if (confirmedTodayIds.length > 0) {
+      const { data: itemRows } = await supabase
+        .from("order_items")
+        .select("quantity")
+        .in("organization_id", activeOrganizationIds)
+        .in("order_id", confirmedTodayIds);
+      itemsSoldToday = (itemRows ?? []).reduce((sum, item) => sum + Number(item.quantity ?? 0), 0);
+    }
+  }
+
+  const inactiveCustomers = loadedCustomers.filter((customer) =>
+    customer.is_active !== false &&
+    summarizeCustomerActivity(customer.id, loadedOrders).inactiveCustomer,
+  );
+  if (inactiveCustomers.length > 0) {
+    alerts.push({
+      title: inactiveCustomers.length + " customer" + (inactiveCustomers.length === 1 ? " has" : "s have") + " not bought in a while",
+      detail: "Open Customers and send a friendly follow-up when you are ready. XiAV does not message anyone for you.",
+      href: "/dashboard/customers",
+    });
+  }
+
+  const spokenSummary = buildDailySpokenSummary({
+    itemsSold: itemsSoldToday,
+    today: todayCash,
+    lowStockNames: stockComplete
+      ? loadedProducts.filter((product) => product.quantity <= product.reorder_level).map((product) => product.name)
+      : [],
+    inactiveCustomerCount: inactiveCustomers.length,
+  });
+
   return (
     <DashboardShell email={email} displayName={displayName} activeSection="overview">
       <div className="dashboard-content">
           <section className="welcome-row">
             <div className="welcome-copy">
-              <p className="eyebrow">XIAV WORKSPACE</p>
-              <h1>Good to have you here, {displayName}.</h1>
+              <p className="eyebrow">TODAY</p>
+              <h1>Hello, {displayName}.</h1>
               <p className="muted">
-                Your customers, inventory, orders and AI workforce now have dedicated workspaces. Choose a module from the navigation to get to work.
+                See money in, money out and what you kept. Then check stock, customers and orders.
               </p>
             </div>
-            <div className="status-pill"><i /> Account secured</div>
+            <div className="status-pill"><i /> Your records are private</div>
           </section>
 
           {params.created === "1" && (
             <div className="inline-notice success-notice" role="status">
-              Your business workspace has been created successfully.
+              Your business is saved. Next, add what you sell.
             </div>
           )}
           {params.issue === "workspace" && (
             <div className="inline-notice error-notice" role="alert">
-              We could not create that workspace. Try another business name.
+              We could not save that business. Try another name.
             </div>
+          )}
+
+          <FirstRunSetup
+            hasBusiness={organizations.length > 0}
+            hasProduct={loadedProducts.length > 0}
+            workspaceId={organizations[0]?.id ?? ""}
+          />
+
+          {organizations.length > 0 && (
+            <>
+              <DailySummaryCard spokenSummary={spokenSummary} />
+              <CashBookPanel
+                workspaces={organizations.map((organization) => ({
+                  id: organization.id,
+                  name: organization.name,
+                  default_currency: organization.default_currency || "UGX",
+                  role: roleByOrganization.get(organization.id) || "member",
+                }))}
+                today={todayCash}
+                week={weekCash}
+                entries={cashEntries}
+                unavailable={cashUnavailable}
+              />
+            </>
           )}
 
           <DashboardOverview
@@ -268,9 +397,9 @@ export default async function DashboardPage({ searchParams }: DashboardProps) {
 
           <section className="section-heading">
             <div>
-              <p className="eyebrow">BUSINESS WORKSPACES</p>
+              <p className="eyebrow">MY BUSINESS</p>
               <h2>Your businesses</h2>
-              <p className="muted">Each business has its own private workspace.</p>
+              <p className="muted">Each business keeps its own private records.</p>
             </div>
             <span className="workspace-total">
               {organizations.length} {organizations.length === 1 ? "business" : "businesses"}
@@ -291,41 +420,40 @@ export default async function DashboardPage({ searchParams }: DashboardProps) {
                   <p className="workspace-meta">
                     {organization.country_code} · {organization.default_currency}
                   </p>
-                  <p className="workspace-slug">{organization.slug}</p>
+                  <p className="workspace-slug">Money is counted in {organization.default_currency}</p>
                 </article>
               ))}
             </div>
           ) : (
             <div className="empty-state">
               <span className="empty-state-icon">＋</span>
-              <h3>Your first business starts here</h3>
+              <h3>Start with your business name</h3>
               <p>
-                Create a workspace to keep your business records organised and
-                separate from every other business on XiAV.
+                Use the setup box above. Write the name customers know, then add your first product.
               </p>
             </div>
           )}
 
-          <CommandCentre workspaces={organizations.map((organization) => ({ id: organization.id, name: `${organization.name} · ${organization.default_currency} · ${organization.slug}` }))} products={agentProducts} />
+          <CommandCentre workspaces={organizations.map((organization) => ({ id: organization.id, name: organization.name }))} products={agentProducts} />
 
           <details
             className="create-workspace-details"
-            open={organizations.length === 0}
+            open={false}
           >
             <summary>
               <span className="add-business-plus">＋</span>
               <span>
                 <strong>{organizations.length > 0 ? "Add another business" : "Create your first business"}</strong>
-                <small>Set up a separate private workspace</small>
+                <small>Keep this shop’s records separate</small>
               </span>
               <span className="details-chevron" aria-hidden="true">⌄</span>
             </summary>
             <div className="create-workspace-card">
               <div>
                 <p className="eyebrow">NEW BUSINESS</p>
-                <h2>Create a workspace</h2>
+                <h2>Add a business</h2>
                 <p className="muted">
-                  Your account becomes the owner. You can add team members later.
+                  You become the owner. You can add helpers later.
                 </p>
               </div>
               <form action={createWorkspaceAction} className="workspace-form">
@@ -341,7 +469,7 @@ export default async function DashboardPage({ searchParams }: DashboardProps) {
                   />
                 </label>
                 <button className="button button-primary" type="submit">
-                  Create workspace
+                  Save business
                 </button>
               </form>
             </div>
@@ -349,13 +477,12 @@ export default async function DashboardPage({ searchParams }: DashboardProps) {
 
           {membershipResult.error && (
             <p className="muted small-note">
-              Workspace data could not be loaded. Refresh the page or check the
-              Supabase connection.
+              XiAV could not load your business. Refresh the page and try again.
             </p>
           )}
 
           <p className="dashboard-footnote">
-            Your private business workspaces are protected by organisation-level access rules.
+            Your business records stay private to you and the people you add.
           </p>
       </div>
     </DashboardShell>

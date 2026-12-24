@@ -11,6 +11,7 @@ export const maxDuration = 30;
 type AgentRequestBody = {
   message?: unknown;
   workspaceId?: unknown;
+  voiceMode?: unknown;
 };
 
 function jsonError(message: string, status: number) {
@@ -22,7 +23,7 @@ function jsonError(message: string, status: number) {
 
 export async function POST(request: NextRequest) {
   if (!isSupabaseConfigured()) {
-    return jsonError("XiAV is not connected to its business database.", 503);
+    return jsonError("XiAV is not connected yet. Please try again later.", 503);
   }
 
   const authorization = request.headers.get("authorization");
@@ -34,7 +35,7 @@ export async function POST(request: NextRequest) {
   if (!isNativeBearerRequest) {
     const origin = request.headers.get("origin");
     if (!origin || origin !== new URL(request.url).origin) {
-      return jsonError("This request could not be verified. Refresh XiAV and try again.", 403);
+      return jsonError("Please refresh XiAV and try again.", 403);
     }
   }
 
@@ -47,11 +48,11 @@ export async function POST(request: NextRequest) {
   try {
     const rawBody = await request.text();
     if (rawBody.length > 16_384) {
-      return jsonError("This request is too large. Keep it under 2,000 characters.", 413);
+      return jsonError("That request is too long. Please shorten it and try again.", 413);
     }
     body = JSON.parse(rawBody) as AgentRequestBody;
   } catch {
-    return jsonError("Send your request as valid JSON.", 400);
+    return jsonError("XiAV could not read that request. Please try again.", 400);
   }
 
   const message = typeof body.message === "string" ? body.message.trim() : "";
@@ -61,7 +62,7 @@ export async function POST(request: NextRequest) {
     return jsonError("Enter a request between 1 and 2,000 characters.", 400);
   }
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(workspaceId)) {
-    return jsonError("Choose a valid business workspace before asking XiAV.", 400);
+    return jsonError("Choose your business before asking XiAV.", 400);
   }
 
   let supabase: SupabaseClient | null = null;
@@ -107,7 +108,7 @@ export async function POST(request: NextRequest) {
       .maybeSingle();
 
     if (membershipError || !membership) {
-      return jsonError("You do not have access to that business workspace.", 403);
+      return jsonError("You cannot open that business.", 403);
     }
 
     const { data: organization, error: organizationError } = await supabase
@@ -118,7 +119,7 @@ export async function POST(request: NextRequest) {
       .maybeSingle();
 
     if (organizationError || !organization) {
-      return jsonError("That business workspace could not be loaded.", 403);
+      return jsonError("That business could not be opened. Please try again.", 403);
     }
 
     const result = await runXiAVAgent({
@@ -131,6 +132,7 @@ export async function POST(request: NextRequest) {
       },
       prompt: message,
       userId,
+      voiceMode: body.voiceMode === true,
       abortSignal: request.signal,
     });
 
@@ -156,13 +158,14 @@ export async function POST(request: NextRequest) {
     } catch {
       provider = "unsupported";
     }
-    const providerMessage = provider === "unsupported" || errorName === "UnsupportedXiAVAIProvider"
-      ? "XiAV's AI provider setting is not supported. Set XIAV_AI_PROVIDER to groq or gateway, then redeploy."
-      : provider === "groq" && errorName === "GroqApiKeyNotConfigured"
-        ? "XiAV is prepared to use Groq, but its server-side GROQ_API_KEY has not been added in Vercel yet. Add the key under Project Settings → Environment Variables, then redeploy. Never put the key in this chat or in mobile code."
-        : provider === "gateway" && errorName === "GatewayInternalServerError"
-          ? "XiAV's Vercel AI Gateway needs a valid payment method before it can use the free AI Gateway credits. No business records were changed."
-          : "XiAV could not reach its AI reasoning service. Check the selected provider configuration and try again.";
+    if (provider === "unsupported" || errorName === "UnsupportedXiAVAIProvider") {
+      console.error("[XiAV agent request failed]", "UnsupportedXiAVAIProvider");
+    } else if (provider === "groq" && errorName === "GroqApiKeyNotConfigured") {
+      console.error("[XiAV agent request failed]", "GroqApiKeyNotConfigured");
+    } else if (provider === "gateway" && errorName === "GatewayInternalServerError") {
+      console.error("[XiAV agent request failed]", "GatewayInternalServerError");
+    }
+    const providerMessage = "XiAV cannot answer right now. Please try again in a little while.";
 
     return jsonError(providerMessage, 503);
   }

@@ -34,30 +34,30 @@ export default function HomePage() {
 
       <section className="hero">
         <div className="hero-copy">
-          <span className="hero-badge"><i /> THE BUSINESS OPERATING SYSTEM</span>
+          <span className="hero-badge"><i /> MADE FOR AFRICAN SHOPS</span>
           <h1>
-            Your business.
+            Your shop.
             <br />
-            <span>Your AI team.</span>
+            <span>Your money.</span>
             <br />
-            One command centre.
+            One simple app.
           </h1>
           <p>
-            XiAV brings your customers, inventory, orders and business
-            intelligence together—so you can spend less time managing
-            disconnected tools and more time building.
+            XiAV helps you see money in, money out and what you kept.
+            Track stock, customers and sales in plain words, even if you
+            have never kept books.
           </p>
           <div className="hero-actions">
             <Link className="button button-primary" href="/signup">
-              Create your workspace <span aria-hidden="true">→</span>
+              Start free <span aria-hidden="true">→</span>
             </Link>
             <Link className="button button-secondary" href="/login">
               Sign in
             </Link>
           </div>
           <div className="hero-trust">
-            <span><i /> Private business workspaces</span>
-            <span><i /> Human approval for important actions</span>
+            <span><i /> Your records stay private</span>
+            <span><i /> Important changes wait for your OK</span>
           </div>
         </div>
 
@@ -72,17 +72,17 @@ export default function HomePage() {
           </div>
           <div className="floating-card float-card-one">
             <span className="float-icon">▦</span>
-            <div><b>Inventory</b><small>Connected operations</small></div>
+            <div><b>My stock</b><small>See what is left</small></div>
             <span className="float-dot" />
           </div>
           <div className="floating-card float-card-two">
             <span className="float-icon">↗</span>
-            <div><b>Business insights</b><small>Clearer decisions</small></div>
+            <div><b>What you kept</b><small>Simple daily money</small></div>
             <span className="float-dot" />
           </div>
           <div className="floating-card float-card-three">
             <span className="float-icon">◇</span>
-            <div><b>AI team</b><small>Built to take action</small></div>
+            <div><b>Talk to XiAV</b><small>Ask in plain words</small></div>
             <span className="float-dot" />
           </div>
         </div>
@@ -91,7 +91,7 @@ export default function HomePage() {
       <section className="landing-bottom">
         <div>
           <span className="eyebrow">BUILT FOR THE WAY BUSINESS WORKS</span>
-          <p>Smart technology. A stronger Africa. One connected foundation for the people building Africa's next generation of businesses.</p>
+          <p>Simple tools for the people running Africa’s shops and markets.</p>
         </div>
         <span className="landing-version">FOUNDATION RELEASE · 0.1</span>
       </section>
