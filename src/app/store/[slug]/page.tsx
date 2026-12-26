@@ -127,7 +127,7 @@ export default async function PublicStorePage({
     <main className="public-store-page">
       <nav className="public-store-nav">
         <Link href="/" aria-label={messages.common.xiavHome}>
-          <Image src="/xiav-logo.svg" alt="XiAV" width={132} height={47} unoptimized />
+          <Image src="/xiav-primary-logo.webp" alt="XiAV" width={132} height={47} unoptimized />
         </Link>
         <LanguageGlobe />
         <span className="public-store-powered">{messages.store.powered}</span>

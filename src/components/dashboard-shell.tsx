@@ -92,7 +92,7 @@ export async function DashboardShell({
       <aside className="desktop-sidebar" aria-label={messages.common.shopApps}>
         <Link className="desktop-brand" href="/dashboard" aria-label={messages.common.xiavHome}>
           <ShopMark name={shopName} logoUrl={shopLogo} />
-          <img src="/xiav-logo.svg" alt="XiAV" width={148} height={52} />
+          <img src="/xiav-primary-logo.webp" alt="XiAV" width={148} height={52} />
         </Link>
         <nav className="desktop-nav">
           {SIDEBAR_ITEMS.map((item) => (
@@ -149,7 +149,7 @@ export async function DashboardShell({
           <header className="home-topbar">
             <Link className="home-brand" href="/dashboard" aria-label={messages.common.xiavHome}>
               <ShopMark name={shopName} logoUrl={shopLogo} />
-              <img src="/xiav-logo.svg" alt="XiAV" width={132} height={46} />
+              <img src="/xiav-primary-logo.webp" alt="XiAV" width={132} height={46} />
             </Link>
             <div className="home-topbar-actions">
               <LanguageGlobe />
