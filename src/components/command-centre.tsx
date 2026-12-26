@@ -681,6 +681,9 @@ export function CommandCentre({
           <section className="customer-approval-panel" aria-label="Review actions prepared by XiAV">
             <p className="eyebrow">READY FOR YOUR OK</p>
             <h3>Review before XiAV acts</h3>
+            <p className="customer-approval-copy">
+              You can say “approve” or “reject” while XiAV is listening. Payment-link creation asks you to say “confirm payment link” as a second confirmation.
+            </p>
             {pendingActionRequests.map((item) => (
               <article className="approval-request-card" key={item.id}>
                 <h3>{item.title}</h3>
