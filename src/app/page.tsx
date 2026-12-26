@@ -15,6 +15,18 @@ const organizationJsonLd = {
 
 export default async function HomePage() {
   const { messages } = await getRequestMessages();
+  const features = [
+    { number: "01", title: messages.landing.featureOperationsTitle, copy: messages.landing.featureOperationsCopy },
+    { number: "02", title: messages.landing.featureAiTitle, copy: messages.landing.featureAiCopy },
+    { number: "03", title: messages.landing.featureTradeTitle, copy: messages.landing.featureTradeCopy },
+    { number: "04", title: messages.landing.featureGrowthTitle, copy: messages.landing.featureGrowthCopy },
+  ];
+  const steps = [
+    { number: "01", title: messages.landing.stepOneTitle, copy: messages.landing.stepOneCopy },
+    { number: "02", title: messages.landing.stepTwoTitle, copy: messages.landing.stepTwoCopy },
+    { number: "03", title: messages.landing.stepThreeTitle, copy: messages.landing.stepThreeCopy },
+  ];
+
   return (
     <main className="landing">
       <script
@@ -28,6 +40,7 @@ export default async function HomePage() {
           <Image src="/xiav-logo.svg" alt="XiAV — Intelligence, Innovation, Impact" width={174} height={62} priority unoptimized />
         </Link>
         <div className="landing-nav-actions">
+          <Link className="landing-feature-link" href="#features">{messages.landing.explore}</Link>
           <LanguageGlobe />
           <Link className="nav-login" href="/login">{messages.landing.signIn}</Link>
           <Link className="button button-primary button-small" href="/signup">
@@ -88,13 +101,89 @@ export default async function HomePage() {
         </div>
       </section>
 
-      <section className="landing-bottom">
+      <section className="landing-section" id="features" aria-labelledby="landing-features-title">
+        <div className="landing-section-heading">
+          <span className="eyebrow">{messages.landing.featuresEyebrow}</span>
+          <h2 id="landing-features-title">{messages.landing.featuresTitle}</h2>
+          <p>{messages.landing.featuresIntro}</p>
+        </div>
+        <div className="landing-feature-grid">
+          {features.map((feature) => (
+            <article className="landing-feature-card" key={feature.number}>
+              <span className="landing-feature-number">{feature.number}</span>
+              <h3>{feature.title}</h3>
+              <p>{feature.copy}</p>
+            </article>
+          ))}
+        </div>
+      </section>
+
+      <section className="landing-section landing-steps-section" id="how-it-works" aria-labelledby="landing-steps-title">
+        <div className="landing-section-heading">
+          <span className="eyebrow">{messages.landing.howEyebrow}</span>
+          <h2 id="landing-steps-title">{messages.landing.howTitle}</h2>
+          <p>{messages.landing.howIntro}</p>
+        </div>
+        <div className="landing-steps-grid">
+          {steps.map((step) => (
+            <article className="landing-step-card" key={step.number}>
+              <span className="landing-step-number">{step.number}</span>
+              <h3>{step.title}</h3>
+              <p>{step.copy}</p>
+            </article>
+          ))}
+        </div>
+      </section>
+
+      <section className="landing-trust-section" aria-labelledby="landing-trust-title">
+        <div className="landing-trust-mark" aria-hidden="true">◇</div>
+        <div>
+          <span className="eyebrow">{messages.landing.controlEyebrow}</span>
+          <h2 id="landing-trust-title">{messages.landing.controlTitle}</h2>
+          <p>{messages.landing.controlCopy}</p>
+        </div>
+      </section>
+
+      <section className="landing-section landing-limits-section" aria-labelledby="landing-limits-title">
+        <div className="landing-section-heading">
+          <span className="eyebrow">{messages.landing.limitsEyebrow}</span>
+          <h2 id="landing-limits-title">{messages.landing.limitsTitle}</h2>
+          <p>{messages.landing.limitsIntro}</p>
+        </div>
+        <div className="landing-limits-grid">
+          <article>
+            <h3>{messages.landing.limitsPaymentsTitle}</h3>
+            <p>{messages.landing.limitsPaymentsCopy}</p>
+          </article>
+          <article>
+            <h3>{messages.landing.limitsMarketingTitle}</h3>
+            <p>{messages.landing.limitsMarketingCopy}</p>
+          </article>
+          <article>
+            <h3>{messages.landing.limitsTradeTitle}</h3>
+            <p>{messages.landing.limitsTradeCopy}</p>
+          </article>
+        </div>
+      </section>
+
+      <section className="landing-cta-section">
         <div>
           <span className="eyebrow">{messages.landing.builtFor}</span>
-          <p>{messages.landing.simpleTools}</p>
+          <h2>{messages.landing.ctaTitle}</h2>
+          <p>{messages.landing.ctaCopy}</p>
         </div>
-        <span className="landing-version">{messages.landing.version}</span>
+        <Link className="button button-primary" href="/signup">
+          {messages.landing.ctaButton} <span aria-hidden="true">→</span>
+        </Link>
       </section>
+
+      <footer className="landing-footer">
+        <Link href="/" aria-label={messages.common.xiavHome}>
+          <Image src="/xiav-logo.svg" alt="XiAV" width={112} height={40} unoptimized />
+        </Link>
+        <span>{messages.landing.version}</span>
+        <Link href="/login">{messages.landing.signIn}</Link>
+      </footer>
     </main>
   );
 }
