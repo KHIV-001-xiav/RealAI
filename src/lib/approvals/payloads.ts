@@ -85,8 +85,26 @@ export function validateApprovalPayload(
       return { ok: true };
     }
     case "create_order": {
-      if (!Array.isArray(payload.lines) || payload.lines.length < 1) {
-        return { ok: false, message: "An order needs at least one product line." };
+      if (!Array.isArray(payload.lines) || payload.lines.length < 1 || payload.lines.length > 50) {
+        return { ok: false, message: "An order needs between 1 and 50 product lines." };
+      }
+      for (const line of payload.lines) {
+        if (!line || typeof line !== "object" || Array.isArray(line)) {
+          return { ok: false, message: "Each order line needs a valid product and quantity." };
+        }
+        const row = line as Record<string, unknown>;
+        if (!UUID_PATTERN.test(asString(row.productId))) {
+          return { ok: false, message: "Choose a valid product for every order line." };
+        }
+        const quantity = asNumber(row.quantity);
+        if (!Number.isFinite(quantity) || quantity <= 0 || quantity > 1_000_000_000 ||
+            Math.round(quantity * 1000) !== quantity * 1000) {
+          return { ok: false, message: "Each order quantity must be positive and use no more than three decimal places." };
+        }
+      }
+      if (payload.customerId != null && asString(payload.customerId) &&
+          !UUID_PATTERN.test(asString(payload.customerId))) {
+        return { ok: false, message: "Choose a valid customer for this order." };
       }
       return { ok: true };
     }
