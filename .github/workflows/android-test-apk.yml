@@ -66,6 +66,22 @@ jobs:
           }
           NODE
 
+      - name: Prepare Android-compatible app artwork
+        working-directory: apps/mobile
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes imagemagick
+          convert assets/xiav-app-icon.webp assets/xiav-app-icon.png
+          convert assets/xiav-primary-logo.webp assets/xiav-primary-logo.png
+          node <<'NODE'
+          const fs = require("node:fs");
+          const config = JSON.parse(fs.readFileSync("app.json", "utf8"));
+          config.expo.icon = "./assets/xiav-app-icon.png";
+          config.expo.splash.image = "./assets/xiav-primary-logo.png";
+          config.expo.android.adaptiveIcon.foregroundImage = "./assets/xiav-app-icon.png";
+          fs.writeFileSync("app.json", JSON.stringify(config, null, 2) + "\\n");
+          NODE
+
       - name: Generate native Android project
         working-directory: apps/mobile
         env:
