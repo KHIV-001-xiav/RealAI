@@ -99,6 +99,7 @@ export default async function PaymentsPage() {
     organization_id: string;
     order_id: string;
     order_number: string;
+    environment: "sandbox" | "live";
     status: string;
     amount: number;
     currency: string;
@@ -112,7 +113,7 @@ export default async function PaymentsPage() {
       const admin = createPaymentAdminClient();
       const { data: attemptRows, error: attemptError } = await admin
         .from("payment_attempts")
-        .select("id,organization_id,order_id,status,amount,currency,created_at,expires_at,provider_tracking_id")
+        .select("id,organization_id,order_id,environment,status,amount,currency,created_at,expires_at,provider_tracking_id")
         .in("organization_id", ids)
         .order("created_at", { ascending: false })
         .limit(100);
@@ -129,6 +130,7 @@ export default async function PaymentsPage() {
         organization_id: row.organization_id,
         order_id: row.order_id,
         order_number: orderNumberById.get(row.order_id) ?? "Order",
+        environment: row.environment,
         status: row.status,
         amount: Number(row.amount),
         currency: resolveCurrency(row.currency),
