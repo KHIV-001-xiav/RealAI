@@ -18,6 +18,7 @@ import {
 } from "@/lib/payments/pesapal";
 
 import { paymentAmountMatches, paymentCurrencyMatches } from "@/lib/payments/rules";
+import { verifyPesapalPayment } from "@/lib/payments/verification";
 
 type ActionResult = { ok: boolean; message: string; url?: string };
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -407,5 +408,75 @@ export async function startPublicPesapalCheckout(input: {
     return { ok: true, url: checkout.redirectUrl, message: "Opening Pesapal secure checkout." };
   } catch (error) {
     return { ok: false, message: error instanceof Error ? error.message : "XiAV could not start this payment." };
+  }
+}
+
+
+/**
+ * Re-checks a payment with Pesapal for a signed-in workspace member.
+ * It never accepts a client-supplied paid/unpaid value.
+ */
+export async function refreshPaymentAttemptStatus(input: {
+  attemptId: string;
+}): Promise<ActionResult> {
+  try {
+    if (!input || !UUID.test(input.attemptId)) {
+      throw new Error("Choose a valid payment attempt.");
+    }
+
+    const auth = await requireSignedIn();
+    const admin = createPaymentAdminClient();
+    const { data: attempt, error } = await admin
+      .from("payment_attempts")
+      .select("id,organization_id,merchant_reference,provider_tracking_id,status,expires_at")
+      .eq("id", input.attemptId)
+      .maybeSingle();
+
+    if (error || !attempt) throw new Error("That payment attempt could not be found.");
+    await verifyWorkspaceRole(
+      auth.supabase,
+      attempt.organization_id,
+      auth.userId,
+      ["owner", "admin", "manager", "staff"],
+    );
+
+    if (attempt.status === "created") {
+      if (new Date(attempt.expires_at).getTime() <= Date.now()) {
+        const { error: expireError } = await admin
+          .from("payment_attempts")
+          .update({ status: "expired", updated_at: new Date().toISOString() })
+          .eq("id", attempt.id)
+          .eq("status", "created");
+        if (expireError) throw new Error("XiAV could not expire this unused payment link.");
+        return { ok: true, message: "The unused payment link has expired. You can create a new link for the order." };
+      }
+      return { ok: true, message: "The payment link is ready, but the customer has not started Pesapal checkout yet." };
+    }
+
+    if (!attempt.provider_tracking_id) {
+      throw new Error("Pesapal has not returned a tracking reference for this attempt yet.");
+    }
+
+    const result = await verifyPesapalPayment(
+      attempt.merchant_reference,
+      attempt.provider_tracking_id,
+    );
+
+    const messages: Record<typeof result.status, string> = {
+      pending: "Pesapal still reports this payment as pending. Do not create another payment link or ask the customer to pay again.",
+      completed: "Pesapal has verified the payment. XiAV marked the order as paid.",
+      failed: "Pesapal verified that this attempt failed. The order remains unpaid; you can create a new payment link.",
+      reversed: "Pesapal reports a reversed payment. XiAV flagged the order for review.",
+      under_review: "Pesapal reports a transaction that needs manual review. Do not request another payment until it is resolved.",
+    };
+
+    return { ok: true, message: messages[result.status] };
+  } catch (error) {
+    return {
+      ok: false,
+      message: error instanceof Error
+        ? error.message
+        : "XiAV could not refresh this payment status.",
+    };
   }
 }
