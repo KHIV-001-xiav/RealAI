@@ -74,6 +74,10 @@ export async function verifyPesapalPayment(
 
   // A pending mobile-money prompt may return only status_code 0 and the
   // "Pending Payment" error. This can only record pending, never paid.
+  if (statusCode < 0) {
+    throw new Error("Pesapal returned an unknown transaction status. XiAV left the order unchanged.");
+  }
+
   if (isPendingPayment) {
     const { data: pendingResult, error: pendingError } = await admin.rpc(
       "apply_verified_pesapal_payment",
