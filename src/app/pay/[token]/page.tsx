@@ -69,7 +69,6 @@ export default async function PublicPaymentPage({
   const orderAlreadyPaid = order.payment_status === "paid" && attempt.status !== "completed";
   const orderNeedsReview = ["partially_paid", "refunded", "under_review"].includes(order.payment_status);
   const attemptNeedsReview = ["failed", "reversed", "under_review", "completed"].includes(attempt.status);
-  const unavailable = expired || paid || orderAlreadyPaid || orderNeedsReview || attemptNeedsReview;
 
   return (
     <main className="public-store-page">
