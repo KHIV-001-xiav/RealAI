@@ -48,19 +48,23 @@
 
 ## Phase 6 — Secure Merchant Payments (Uganda first)
 - [ ] Confirm Pesapal merchant onboarding, supported payment methods, settlement terms and fees with pilot businesses.
-- [ ] Build a provider adapter with Pesapal as the first hosted-checkout integration; keep the design extensible for future gateways.
-- [ ] Let each eligible business connect and test its own merchant account. Never pool business funds into a XiAV-owned account.
-- [ ] Store merchant credentials encrypted server-side; expose neither credentials nor encryption keys to browsers or mobile clients.
-- [ ] Add tenant-scoped payment attempts, payment-link tokens, provider references and immutable verification records.
-- [ ] Let a business review a customer request, confirm the final amount and stock, then create a time-limited payment link for that order.
-- [ ] Give customers a secure, mobile-first hosted checkout for MTN MoMo, Airtel Money and Visa/Mastercard when enabled for that merchant account.
-- [ ] Verify payment status server-to-server with the gateway. Do not trust browser redirects or webhook/IPN payloads as proof of payment.
-- [ ] Update order payment status only after verifying merchant reference, order reference, exact amount, currency and a completed provider transaction.
-- [ ] Make callbacks and retries idempotent; safely handle pending, failed, reversed, duplicate and late notifications.
-- [ ] Add a payment receipt, business transaction history and audit trail; keep cash-on-delivery/collection as an explicitly manual option.
-- [ ] Test sandbox success, failure, pending, duplicate callback, spoofed callback, amount/currency mismatch, expired link, tenant isolation and order cancellation.
+- [x] Implement the Pesapal API v3 adapter for authentication, IPN registration, hosted checkout and transaction-status lookups.
+- [x] Add a per-business Payments workspace to connect, disable and separate sandbox/live merchant accounts. End-to-end merchant onboarding is still pending.
+- [x] Encrypt merchant credentials server-side; keep encryption and Supabase secret keys out of browsers and mobile clients.
+- [x] Add workspace-scoped payment attempts, hashed high-entropy payment-link tokens, provider references and an immutable event/audit trail.
+- [x] Let authorised staff create a time-limited payment link only for a confirmed, unpaid order with a fixed database amount and currency.
+- [x] Add the mobile-first customer payment page and redirect customers to Pesapal's hosted checkout. Actual payment methods shown depend on the merchant's enabled account.
+- [x] Verify payment status server-to-server; never trust browser redirects or IPN payloads as proof of payment.
+- [x] Update an order to paid only after provider reference, tracking ID, amount and currency checks pass; preserve newer order states when late or duplicate notifications arrive.
+- [x] Make callbacks and retries idempotent; handle pending, failed, reversed, duplicate and late notifications without allowing a second active charge attempt.
+- [x] Add business payment activity, verified status refresh and recovery/re-sharing for unused or in-flight payment links.
+- [ ] Add a customer-facing payment receipt and operational refund workflow. Refunds are not enabled by this implementation.
+- [ ] Run Pesapal sandbox tests for success, failure, pending Mobile Money, duplicate callback, spoofed callback, amount/currency mismatch, expired link, tenant isolation and cancellation.
 - [ ] Pilot with separate merchant accounts and real business owners before enabling production checkout broadly.
 - [ ] Publish live payments only after production credentials, webhook verification, merchant settlement and end-to-end tests are confirmed.
+
+Payment milestone scope and safeguards: `docs/PAYMENTS_MILESTONE.md`.
+Payment environment setup: `docs/PAYMENTS_SETUP.md`.
 
 Payment milestone scope and safeguards: `docs/PAYMENTS_MILESTONE.md`.
 
