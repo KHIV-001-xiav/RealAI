@@ -26,3 +26,12 @@ test("unknown Pesapal status codes cannot be interpreted as completed", () => {
   assert.equal(normalisePesapalStatusCode(9), 0);
   assert.equal(normalisePesapalStatusCode("completed"), 0);
 });
+
+test("only Pesapal's explicit Pending Payment result remains pending", async () => {
+  const { isPesapalPendingPayment } = await import("../src/lib/payments/rules.ts");
+  assert.equal(isPesapalPendingPayment(0, "Pending Payment"), true);
+  assert.equal(isPesapalPendingPayment(0, " pending payment "), true);
+  assert.equal(isPesapalPendingPayment(0, "Invalid order tracking id"), false);
+  assert.equal(isPesapalPendingPayment(1, "Pending Payment"), false);
+  assert.equal(isPesapalPendingPayment(2, "Pending Payment"), false);
+});
