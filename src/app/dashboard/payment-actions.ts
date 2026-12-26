@@ -154,9 +154,12 @@ export async function disablePesapalConnection(input: {
 
 export async function createOrderPaymentLink(input: {
   orderId: string;
+  environment: PesapalEnvironment;
 }): Promise<ActionResult> {
   try {
-    if (!input || !UUID.test(input.orderId)) throw new Error("Choose a valid order.");
+    if (!input || !UUID.test(input.orderId) || !["sandbox", "live"].includes(input.environment)) {
+      throw new Error("Choose a valid order and payment environment.");
+    }
     const auth = await requireSignedIn();
     const { data: order, error: orderError } = await auth.supabase
       .from("orders")
@@ -190,13 +193,13 @@ export async function createOrderPaymentLink(input: {
       .select("environment,status,enabled")
       .eq("organization_id", order.organization_id)
       .eq("provider", "pesapal")
+      .eq("environment", input.environment)
       .eq("status", "active")
       .eq("enabled", true)
-      .order("created_at", { ascending: false })
       .limit(1);
 
     if (connectionError || !connections?.length) {
-      throw new Error("Connect an active Pesapal merchant account for this business before creating a payment link.");
+      throw new Error("Connect an active Pesapal " + input.environment + " merchant account for this business before creating a payment link.");
     }
     const connection = connections[0];
     const { data: existing, error: existingError } = await admin
