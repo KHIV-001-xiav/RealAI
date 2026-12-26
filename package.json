@@ -17,6 +17,7 @@
     "@ai-sdk/groq": "4.0.98",
     "@supabase/ssr": "0.12.7",
     "@supabase/supabase-js": "2.120.0",
+    "@vercel/analytics": "2.0.1",
     "ai": "7.1.16",
     "leaflet": "1.9.4",
     "next": "16.4.6",
