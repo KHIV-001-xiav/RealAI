@@ -2,6 +2,7 @@ import "server-only";
 
 import { createPaymentAdminClient } from "@/lib/payments/admin";
 import { decryptPaymentCredentials } from "@/lib/payments/crypto";
+import { paymentAmountMatches, paymentCurrencyMatches } from "@/lib/payments/rules";
 import {
   authenticatePesapal,
   getPesapalTransactionStatus,
@@ -13,12 +14,6 @@ export type VerifiedPaymentResult = {
   attemptId: string;
   status: "pending" | "completed" | "failed" | "reversed" | "under_review";
 };
-
-function moneyMatches(actual: unknown, expected: number): boolean {
-  const value = Number(actual);
-  return Number.isFinite(value) &&
-    Math.round(value * 100) === Math.round(expected * 100);
-}
 
 /**
  * The IPN/callback is only a signal. The final result always comes from a
@@ -77,8 +72,8 @@ export async function verifyPesapalPayment(
   if (
     providerStatus.order_tracking_id !== trackingId ||
     providerStatus.merchant_reference !== merchantReference ||
-    !moneyMatches(providerStatus.amount, Number(attempt.amount)) ||
-    String(providerStatus.currency ?? "").toUpperCase() !== String(attempt.currency).toUpperCase()
+    !paymentAmountMatches(providerStatus.amount, Number(attempt.amount)) ||
+    !paymentCurrencyMatches(providerStatus.currency, String(attempt.currency))
   ) {
     throw new Error("Pesapal's verified transaction details do not match this XiAV order.");
   }
