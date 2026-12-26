@@ -48,14 +48,10 @@ export async function verifyPesapalPayment(
     .eq("environment", attempt.environment)
     .maybeSingle();
 
-  if (
-    connectionError ||
-    !connection ||
-    connection.enabled !== true ||
-    connection.status !== "active" ||
-    !connection.ipn_id
-  ) {
-    throw new Error("The business payment connection is not active.");
+  // A business may disable new checkouts while an already-started payment is
+  // still pending. Keep checking existing transactions with the saved key.
+  if (connectionError || !connection || !connection.ipn_id) {
+    throw new Error("The merchant payment connection is unavailable for verification.");
   }
 
   const credentials = decryptPaymentCredentials(connection.credentials_encrypted);
