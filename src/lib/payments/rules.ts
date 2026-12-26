@@ -9,11 +9,11 @@ export function paymentCurrencyMatches(actual: unknown, expected: string): boole
     actual.trim().toUpperCase() === expected.trim().toUpperCase();
 }
 
-export function normalisePesapalStatusCode(value: unknown): 0 | 1 | 2 | 3 {
+export function normalisePesapalStatusCode(value: unknown): -1 | 0 | 1 | 2 | 3 {
   const parsed = Number(value);
   return Number.isInteger(parsed) && parsed >= 0 && parsed <= 3
     ? parsed as 0 | 1 | 2 | 3
-    : 0;
+    : -1;
 }
 
 export function isPesapalPendingPayment(statusCode: unknown, errorMessage: unknown): boolean {
