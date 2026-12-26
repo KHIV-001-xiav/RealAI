@@ -37,7 +37,9 @@ export default async function PaymentStatusPage({
   if (!attempt || !order || !business) notFound();
 
   const paid = attempt.status === "completed" && order.payment_status === "paid";
-  const needsHelp = attempt.status === "reversed" || attempt.status === "under_review";
+  const businessMarkedPaid = order.payment_status === "paid" && attempt.status !== "completed";
+  const needsHelp = attempt.status === "reversed" || attempt.status === "under_review" ||
+    ["partially_paid", "refunded", "under_review"].includes(order.payment_status);
   const failed = attempt.status === "failed";
 
   return (
@@ -48,17 +50,19 @@ export default async function PaymentStatusPage({
       </nav>
       <section className="public-store-empty">
         <p className="eyebrow">ORDER {order.order_number}</p>
-        <h1>{paid ? "Payment received" : needsHelp ? "Payment needs review" : failed ? "Payment not completed" : "Payment is processing"}</h1>
+        <h1>{paid ? "Payment received" : businessMarkedPaid ? "Order already marked paid" : needsHelp ? "Payment needs review" : failed ? "Payment not completed" : "Payment is processing"}</h1>
         <p>{business.name}</p>
         <strong>{formatMoney(Number(attempt.amount), attempt.currency)}</strong>
         <p>
           {paid
             ? "Pesapal confirmed this transaction and XiAV recorded the order as paid."
-            : needsHelp
-              ? "The payment provider reported a reversal or a mismatch that needs the business to review. Do not pay again until the business confirms."
-              : failed
-                ? "Pesapal did not complete this transaction. Contact the business before trying again."
-                : "XiAV has not received a completed payment confirmation yet. Do not pay again while this status is pending."}
+            : businessMarkedPaid
+              ? "The business has marked this order as paid. Do not pay again through this link; contact the business if you need confirmation."
+              : needsHelp
+                ? "The order or payment provider reported a reversal, partial payment or mismatch that needs the business to review. Do not pay again until the business confirms."
+                : failed
+                  ? "Pesapal did not complete this transaction. Contact the business before trying again."
+                  : "XiAV has not received a completed payment confirmation yet. Do not pay again while this status is pending."}
         </p>
         <Link href="/">Return to XiAV</Link>
       </section>
