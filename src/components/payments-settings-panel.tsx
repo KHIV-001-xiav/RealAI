@@ -1,9 +1,11 @@
 "use client";
 
 import { useMemo, useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
 import {
   createOrderPaymentLink,
   disablePesapalConnection,
+  renewCreatedPaymentLink,
   refreshPaymentAttemptStatus,
   savePesapalConnection,
 } from "@/app/dashboard/payment-actions";
@@ -66,6 +68,7 @@ export function PaymentsSettingsPanel({
   attempts: PaymentAttempt[];
   serviceAvailable: boolean;
 }) {
+  const router = useRouter();
   const [workspaceId, setWorkspaceId] = useState(workspaces[0]?.id ?? "");
   const [environment, setEnvironment] = useState<"sandbox" | "live">("sandbox");
   const [paymentEnvironment, setPaymentEnvironment] = useState<"sandbox" | "live">("sandbox");
@@ -140,6 +143,21 @@ export function PaymentsSettingsPanel({
       setBusyOrder("");
       showMessage(result.message, !result.ok);
       if (result.ok && result.url) setPaymentLink(result.url);
+    });
+  }
+
+  function renewLink(attemptId: string) {
+    if (isPending) return;
+    setBusyAttempt(attemptId);
+    setPaymentLink("");
+    startTransition(async () => {
+      const result = await renewCreatedPaymentLink({ attemptId });
+      setBusyAttempt("");
+      showMessage(result.message, !result.ok);
+      if (result.ok && result.url) {
+        setPaymentLink(result.url);
+        router.refresh();
+      }
     });
   }
 
@@ -319,7 +337,16 @@ export function PaymentsSettingsPanel({
                         <span className={tone}>{label}</span>
                         <p className="module-helper">{new Date(attempt.created_at).toLocaleString("en-UG")}</p>
                       </div>
-                      {canRefresh && (
+                      {attempt.status === "created" ? (
+                        <button
+                          className="button button-secondary"
+                          type="button"
+                          disabled={!serviceAvailable || isPending || busyAttempt === attempt.id}
+                          onClick={() => renewLink(attempt.id)}
+                        >
+                          {busyAttempt === attempt.id ? "Renewing…" : "Get share link"}
+                        </button>
+                      ) : canRefresh ? (
                         <button
                           className="button button-secondary"
                           type="button"
@@ -328,7 +355,7 @@ export function PaymentsSettingsPanel({
                         >
                           {busyAttempt === attempt.id ? "Checking…" : "Check status"}
                         </button>
-                      )}
+                      ) : null}
                     </article>
                   );
                 })}
