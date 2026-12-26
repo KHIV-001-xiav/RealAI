@@ -79,7 +79,7 @@ jobs:
           config.expo.icon = "./assets/xiav-app-icon.png";
           config.expo.splash.image = "./assets/xiav-primary-logo.png";
           config.expo.android.adaptiveIcon.foregroundImage = "./assets/xiav-app-icon.png";
-          fs.writeFileSync("app.json", JSON.stringify(config, null, 2) + "\\n");
+          fs.writeFileSync("app.json", JSON.stringify(config, null, 2));
           NODE
 
       - name: Generate native Android project
