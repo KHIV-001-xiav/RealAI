@@ -8,11 +8,13 @@ export function PaymentCheckoutForm({
   initialName,
   initialPhone,
   initialEmail,
+  resumeOnly = false,
 }: {
   token: string;
   initialName: string;
   initialPhone: string;
   initialEmail: string;
+  resumeOnly?: boolean;
 }) {
   const [name, setName] = useState(initialName);
   const [phone, setPhone] = useState(initialPhone);
@@ -48,7 +50,7 @@ export function PaymentCheckoutForm({
     <form className="public-store-request-form" onSubmit={pay}>
       <div>
         <p className="eyebrow">CUSTOMER DETAILS</p>
-        <h2>Where can Pesapal reach you?</h2>
+        <h2>{resumeOnly ? "Return to Pesapal secure checkout" : "Where can Pesapal reach you?"}</h2>
         <p className="muted">Use a phone number or email address for this payment.</p>
       </div>
       <label className="field">
@@ -65,7 +67,7 @@ export function PaymentCheckoutForm({
       </label>
       {message && <p className="inline-notice error-notice" role="alert">{message}</p>}
       <button className="button button-primary public-store-submit" type="submit" disabled={busy}>
-        {busy ? "Connecting to Pesapal…" : "Continue to secure payment"}
+        {busy ? "Connecting to Pesapal…" : resumeOnly ? "Return to existing checkout" : "Continue to secure payment"}
       </button>
       <p className="field-help">
         Payment details are entered on Pesapal's secure hosted checkout. XiAV never asks for a card number, CVV or wallet PIN.
