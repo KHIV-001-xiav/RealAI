@@ -636,35 +636,52 @@ export async function runXiAVAgent(input: {
           additionalProperties: false,
         }),
         execute: async ({ customerQuery, notes, lines }) => {
+          if (!Array.isArray(lines) || lines.length < 1 || lines.length > 20) {
+            return { queued: false, error: "An order needs between 1 and 20 product lines." };
+          }
+          for (const line of lines) {
+            if (!Number.isFinite(line.quantity) || line.quantity <= 0 || line.quantity > 1_000_000_000 ||
+                Math.round(line.quantity * 1000) !== line.quantity * 1000) {
+              return { queued: false, error: "Every order quantity must be positive and use no more than three decimal places." };
+            }
+          }
+
           let customerId: string | null = null;
+          let resolvedCustomerName = "";
           if (customerQuery?.trim()) {
-            const { data: customers } = await supabase.from("customers")
+            const { data: customers, error: customerError } = await supabase.from("customers")
               .select("id,name")
               .eq("organization_id", workspace.id).eq("is_active", true)
               .ilike("name", "%" + customerQuery.trim().replace(/[%_]/g, "") + "%")
               .limit(5);
+            if (customerError) return { queued: false, error: "Customer lookup failed. Nothing was prepared." };
             if (!customers?.length) return { queued: false, error: "No active customer matched that name." };
-            if (customers.length > 1) return { queued: false, error: "Several customers matched. Ask for the exact customer name.", matches: customers };
+            if (customers.length > 1) return { queued: false, error: "Several customers matched. Ask for the exact customer name.", matches: customers.map((customer) => ({ name: customer.name })) };
             customerId = customers[0].id;
+            resolvedCustomerName = customers[0].name;
           }
 
           const resolved: Array<{ productId: string; quantity: number; name: string }> = [];
           for (const line of lines) {
-            const { data: products } = await supabase.from("products")
+            const { data: products, error: productError } = await supabase.from("products")
               .select("id,name")
               .eq("organization_id", workspace.id).eq("is_active", true)
               .ilike("name", "%" + line.productQuery.trim().replace(/[%_]/g, "") + "%")
               .limit(5);
+            if (productError) return { queued: false, error: "Product lookup failed. Nothing was prepared." };
             if (!products?.length) return { queued: false, error: "No active product matched " + line.productQuery + "." };
-            if (products.length > 1) return { queued: false, error: "Several products matched " + line.productQuery + ". Ask for the exact product name.", matches: products };
+            if (products.length > 1) return { queued: false, error: "Several products matched " + line.productQuery + ". Ask for the exact product name.", matches: products.map((product) => ({ name: product.name })) };
             resolved.push({ productId: products[0].id, quantity: line.quantity, name: products[0].name });
           }
 
+          const lineSummary = resolved.map((line) => line.quantity + " × " + line.name).join("; ");
+          const orderTitle = "Create order: " + lineSummary.slice(0, 125);
+          const customerSummary = resolvedCustomerName ? " for " + resolvedCustomerName : "";
           return queueApproval({
             supabase, workspace, userId, pending: pendingApprovals,
             actionType: "create_order",
-            title: "Create draft order",
-            explanation: "XiAV prepared a draft order. Confirming it later will update stock. Creating the draft does not collect payment.",
+            title: orderTitle,
+            explanation: "XiAV prepared " + lineSummary + customerSummary + ". Review every product and quantity before approving. This creates a draft order only; it does not collect payment or reduce stock. Stock changes only if the order is separately confirmed later.",
             payload: {
               requestKey: crypto.randomUUID(),
               customerId,
