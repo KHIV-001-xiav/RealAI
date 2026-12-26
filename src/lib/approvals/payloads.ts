@@ -9,6 +9,7 @@ export const APPROVAL_ACTION_TYPES = [
   "cancel_order",
   "fulfill_order",
   "record_payment",
+  "create_payment_link",
   "publish_listing",
   "send_purchase_order",
 ] as const;
@@ -86,6 +87,15 @@ export function validateApprovalPayload(
     case "create_order": {
       if (!Array.isArray(payload.lines) || payload.lines.length < 1) {
         return { ok: false, message: "An order needs at least one product line." };
+      }
+      return { ok: true };
+    }
+    case "create_payment_link": {
+      if (!UUID_PATTERN.test(asString(payload.orderId))) {
+        return { ok: false, message: "Choose a valid order for the payment link." };
+      }
+      if (payload.environment !== "sandbox" && payload.environment !== "live") {
+        return { ok: false, message: "Choose sandbox or live payment mode." };
       }
       return { ok: true };
     }
