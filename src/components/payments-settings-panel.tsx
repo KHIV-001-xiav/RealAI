@@ -337,16 +337,17 @@ export function PaymentsSettingsPanel({
                         <span className={tone}>{label}</span>
                         <p className="module-helper">{new Date(attempt.created_at).toLocaleString("en-UG")}</p>
                       </div>
-                      {attempt.status === "created" ? (
+                      {(attempt.status === "created" || attempt.status === "pending") && (
                         <button
                           className="button button-secondary"
                           type="button"
                           disabled={!serviceAvailable || isPending || busyAttempt === attempt.id}
                           onClick={() => renewLink(attempt.id)}
                         >
-                          {busyAttempt === attempt.id ? "Renewing…" : "Get share link"}
+                          {busyAttempt === attempt.id ? "Preparing…" : "Get share link"}
                         </button>
-                      ) : canRefresh ? (
+                      )}
+                      {canRefresh ? (
                         <button
                           className="button button-secondary"
                           type="button"
