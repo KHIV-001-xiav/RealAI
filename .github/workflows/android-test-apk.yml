@@ -1,0 +1,85 @@
+name: XiAV Android test APK
+
+on:
+  push:
+    branches:
+      - build/android-test-apk
+    paths:
+      - "apps/mobile/**"
+      - ".github/workflows/android-test-apk.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  android-test-apk:
+    name: Build installable Android test APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Check out XiAV
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22.13.0"
+          cache: npm
+          cache-dependency-path: apps/mobile/package-lock.json
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install mobile dependencies
+        working-directory: apps/mobile
+        run: npm ci --no-audit --no-fund
+
+      - name: Check Expo SDK dependency alignment
+        working-directory: apps/mobile
+        run: npx expo install --check
+
+      - name: Load the existing EAS preview environment
+        working-directory: apps/mobile
+        shell: bash
+        run: |
+          node <<'NODE'
+          const fs = require("node:fs");
+          const previewEnv = require("./eas.json").build.preview.env;
+          if (!previewEnv || !previewEnv.EXPO_PUBLIC_SUPABASE_URL ||
+              !previewEnv.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY) {
+            throw new Error("The EAS preview profile is missing required public app configuration.");
+          }
+          for (const [key, value] of Object.entries(previewEnv)) {
+            if (typeof value !== "string" || /[\r\n]/.test(value)) {
+              throw new Error(`Invalid preview environment value for ${key}`);
+            }
+            fs.appendFileSync(process.env.GITHUB_ENV, `${key}=${value}\n`);
+          }
+          NODE
+
+      - name: Generate native Android project
+        working-directory: apps/mobile
+        env:
+          EXPO_NO_TELEMETRY: "1"
+        run: npx expo prebuild --platform android --no-install
+
+      - name: Build installable debug APK
+        working-directory: apps/mobile/android
+        run: |
+          chmod +x gradlew
+          ./gradlew --no-daemon :app:assembleDebug
+
+      - name: Upload Android APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: xiav-android-test-apk
+          path: apps/mobile/android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14
