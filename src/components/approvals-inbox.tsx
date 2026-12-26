@@ -14,7 +14,7 @@ export type ApprovalInboxItem = {
   explanation: string;
   created_at: string;
   decided_at: string | null;
-  result: { message?: string } | null;
+  result: { message?: string; paymentUrl?: string } | null;
   workspace_name: string;
   can_decide: boolean;
 };
@@ -45,6 +45,15 @@ export function ApprovalsInbox({
       setNotice(t("approvals.decideFailed"));
     } finally {
       setBusyId("");
+    }
+  }
+
+  async function copyPaymentUrl(url: string) {
+    try {
+      await navigator.clipboard.writeText(url);
+      setNotice("Payment link copied. You can share it with your customer.");
+    } catch {
+      setNotice("Copy was blocked. Select the payment link and copy it manually.");
     }
   }
 
@@ -102,6 +111,15 @@ export function ApprovalsInbox({
                 <span className={item.status === "executed" ? "module-status module-status-active" : "module-status"}>{item.status}</span>
                 <h3>{item.title}</h3>
                 <p>{item.result?.message || item.explanation}</p>
+                {item.result?.paymentUrl ? (
+                  <div className="public-store-result public-store-result-success" style={{ marginTop: 12 }}>
+                    <strong>Payment link ready</strong>
+                    <input aria-label="Customer payment link" readOnly value={item.result.paymentUrl} onFocus={(event) => event.currentTarget.select()} />
+                    <button className="button button-primary" type="button" onClick={() => void copyPaymentUrl(item.result!.paymentUrl!)}>
+                      Copy payment link
+                    </button>
+                  </div>
+                ) : null}
                 <small>{item.workspace_name}</small>
               </article>
             ))}
