@@ -1,5 +1,7 @@
 import "server-only";
 
+import { isPesapalPendingPayment } from "@/lib/payments/rules";
+
 export type PesapalEnvironment = "sandbox" | "live";
 
 export type PesapalCredentials = {
@@ -46,10 +48,17 @@ async function readJson<T>(response: Response, allowProviderError = false): Prom
   } catch {
     throw new Error("Pesapal returned an unreadable response.");
   }
-  if (!response.ok) {
+  const value = parsed as { status?: string; error?: { message?: string } | null };
+  const pendingMobileMoney = allowProviderError &&
+    value.status === "500" &&
+    isPesapalPendingPayment(0, value.error?.message);
+
+  // Pesapal represents an uncompleted Mobile Money prompt as status_code 0 /
+  // "Pending Payment". Some responses can carry the provider error in a 500
+  // HTTP response; allow only this exact documented pending case through.
+  if (!response.ok && !pendingMobileMoney) {
     throw new Error("Pesapal could not process the request. Check the merchant account and try again.");
   }
-  const value = parsed as { status?: string; error?: { message?: string } | null };
   if (!allowProviderError && (value.status === "500" || value.error)) {
     throw new Error(
       typeof value.error?.message === "string"
@@ -199,7 +208,7 @@ export async function getPesapalTransactionStatus(input: {
     },
   }, true);
 
-  const pending = /pending payment/i.test(result.error?.message ?? "");
+  const pending = isPesapalPendingPayment(result.status_code, result.error?.message);
   if ((result.status === "500" || result.error) && !pending) {
     throw new Error("Pesapal could not verify this transaction reference.");
   }
