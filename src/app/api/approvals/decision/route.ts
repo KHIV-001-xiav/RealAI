@@ -2,6 +2,7 @@ import { createClient as createSupabaseClient } from "@supabase/supabase-js";
 import { NextRequest, NextResponse } from "next/server";
 import { getSupabasePublicConfig, isSupabaseConfigured } from "@/lib/supabase/env";
 import { decideApprovalForActor } from "@/lib/approvals/decision";
+import { withRequestSupabaseClient } from "@/lib/supabase/request-context";
 
 export const runtime = "nodejs";
 
@@ -36,7 +37,11 @@ export async function POST(request: NextRequest) {
   try {
     const raw = await request.text();
     if (raw.length > 4096) return jsonError("That approval request is too large.", 413);
-    body = JSON.parse(raw) as { approvalId?: unknown; decision?: unknown };
+    const parsed: unknown = JSON.parse(raw);
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+      return jsonError("XiAV could not read that approval decision.", 400);
+    }
+    body = parsed as { approvalId?: unknown; decision?: unknown };
   } catch {
     return jsonError("XiAV could not read that approval decision.", 400);
   }
@@ -65,10 +70,20 @@ export async function POST(request: NextRequest) {
       return jsonError("Your XiAV session has expired. Sign in again.", 401);
     }
 
-    const result = await decideApprovalForActor(supabase, data.user.id, {
-      approvalId,
-      decision: decision as "approved" | "rejected" | "cancelled",
-    });
+    // Existing business-action helpers call createClient() and auth.getClaims().
+    // Bind both to this verified bearer token while this request is executing.
+    const authWithClaims = supabase.auth as typeof supabase.auth & {
+      getClaims: (jwt?: string) => ReturnType<typeof supabase.auth.getClaims>;
+    };
+    const getClaimsWithToken = authWithClaims.getClaims.bind(supabase.auth);
+    authWithClaims.getClaims = (jwt?: string) => getClaimsWithToken(jwt ?? token);
+
+    const result = await withRequestSupabaseClient(supabase, () =>
+      decideApprovalForActor(supabase, data.user.id, {
+        approvalId,
+        decision: decision as "approved" | "rejected" | "cancelled",
+      }),
+    );
 
     return NextResponse.json(result, {
       status: result.ok ? 200 : 400,
