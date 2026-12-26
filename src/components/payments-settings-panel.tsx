@@ -32,6 +32,7 @@ type PaymentAttempt = {
   organization_id: string;
   order_id: string;
   order_number: string;
+  environment: "sandbox" | "live";
   status: string;
   amount: number;
   currency: string;
@@ -67,6 +68,7 @@ export function PaymentsSettingsPanel({
 }) {
   const [workspaceId, setWorkspaceId] = useState(workspaces[0]?.id ?? "");
   const [environment, setEnvironment] = useState<"sandbox" | "live">("sandbox");
+  const [paymentEnvironment, setPaymentEnvironment] = useState<"sandbox" | "live">("sandbox");
   const [consumerKey, setConsumerKey] = useState("");
   const [consumerSecret, setConsumerSecret] = useState("");
   const [notice, setNotice] = useState("");
@@ -128,10 +130,13 @@ export function PaymentsSettingsPanel({
 
   function makeLink(orderId: string) {
     if (isPending) return;
+    if (paymentEnvironment === "live" && !window.confirm(
+      "This will create a real customer payment request using this business's live Pesapal account. Continue only when the business is approved for live payments."
+    )) return;
     setBusyOrder(orderId);
     setPaymentLink("");
     startTransition(async () => {
-      const result = await createOrderPaymentLink({ orderId });
+      const result = await createOrderPaymentLink({ orderId, environment: paymentEnvironment });
       setBusyOrder("");
       showMessage(result.message, !result.ok);
       if (result.ok && result.url) setPaymentLink(result.url);
@@ -310,7 +315,7 @@ export function PaymentsSettingsPanel({
                     <article className="payments-order-row" key={attempt.id}>
                       <div>
                         <strong>{attempt.order_number}</strong>
-                        <p>{money(attempt.amount, attempt.currency)}</p>
+                        <p>{money(attempt.amount, attempt.currency)} · {attempt.environment === "sandbox" ? "Sandbox" : "Live"}</p>
                         <span className={tone}>{label}</span>
                         <p className="module-helper">{new Date(attempt.created_at).toLocaleString("en-UG")}</p>
                       </div>
@@ -339,6 +344,17 @@ export function PaymentsSettingsPanel({
             <p className="muted">
               Only confirmed, unpaid orders are eligible. XiAV fixes the amount and currency from the saved order.
             </p>
+            <label className="field">
+              Payment environment
+              <select
+                value={paymentEnvironment}
+                onChange={(event) => setPaymentEnvironment(event.target.value as "sandbox" | "live")}
+                disabled={isPending}
+              >
+                <option value="sandbox">Sandbox · Test payments</option>
+                <option value="live">Live · Real customer payments</option>
+              </select>
+            </label>
             {visibleOrders.length ? (
               <div className="payments-order-list">
                 {visibleOrders.map((order) => (
