@@ -1,8 +1,12 @@
 import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
 import { getSupabasePublicConfig } from "@/lib/supabase/env";
+import { getRequestSupabaseClient } from "@/lib/supabase/request-context";
 
 export async function createClient() {
+  const requestClient = getRequestSupabaseClient();
+  if (requestClient) return requestClient;
+
   const { url, publishableKey } = getSupabasePublicConfig();
   const cookieStore = await cookies();
 

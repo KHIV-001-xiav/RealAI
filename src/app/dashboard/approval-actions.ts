@@ -3,9 +3,8 @@
 import { createClient } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
 import { recordAuditEvent } from "@/lib/audit";
-import { executeApprovedAction } from "@/lib/approvals/execute";
+import { decideApprovalForActor } from "@/lib/approvals/decision";
 import {
-  canDecideApprovals,
   canRequestApprovals,
   isApprovalActionType,
   validateApprovalPayload,
@@ -118,126 +117,5 @@ export async function decideApprovalRequest(input: {
 }): Promise<ApprovalActionResult> {
   const actor = await loadActor();
   if (!actor.ok) return actor;
-  if (!UUID_PATTERN.test(input.approvalId) || !["approved", "rejected", "cancelled"].includes(input.decision)) {
-    return { ok: false, message: "That approval decision is not valid." };
-  }
-
-  const { data: request, error } = await actor.supabase
-    .from("approval_requests")
-    .select("id,organization_id,requested_by,action_type,status,payload,title")
-    .eq("id", input.approvalId)
-    .maybeSingle();
-
-  if (error || !request) {
-    return { ok: false, message: "That approval request could not be found." };
-  }
-  if (request.status !== "pending") {
-    return { ok: false, message: "This request has already been decided." };
-  }
-
-  const { data: membership } = await actor.supabase
-    .from("organization_members")
-    .select("role")
-    .eq("organization_id", request.organization_id)
-    .eq("user_id", actor.userId)
-    .maybeSingle();
-
-  if (!membership) {
-    return { ok: false, message: "You do not have access to that business workspace." };
-  }
-
-  if (input.decision === "cancelled") {
-    if (request.requested_by !== actor.userId && !canDecideApprovals(membership.role)) {
-      return { ok: false, message: "Only the requester or a manager can cancel this request." };
-    }
-  } else if (!canDecideApprovals(membership.role)) {
-    return { ok: false, message: "Only a workspace owner, admin or manager can approve or reject this action." };
-  }
-
-  if (input.decision !== "approved") {
-    const { error: updateError } = await actor.supabase
-      .from("approval_requests")
-      .update({
-        status: input.decision,
-        decided_by: actor.userId,
-        decided_at: new Date().toISOString(),
-      })
-      .eq("id", request.id)
-      .eq("status", "pending");
-
-    if (updateError) {
-      return { ok: false, message: "XiAV could not record that decision." };
-    }
-
-    await recordAuditEvent({
-      supabase: actor.supabase,
-      organizationId: request.organization_id,
-      actorId: actor.userId,
-      eventType: "approval." + input.decision,
-      resourceType: "approval_request",
-      resourceId: request.id,
-      details: { title: request.title },
-    });
-
-    return {
-      ok: true,
-      message: input.decision === "rejected"
-        ? "Request rejected. No business records were changed."
-        : "Request cancelled. No business records were changed.",
-    };
-  }
-
-  if (!isApprovalActionType(request.action_type)) {
-    return { ok: false, message: "That approval action is not supported." };
-  }
-
-  const execution = await executeApprovedAction({
-    supabase: actor.supabase,
-    organizationId: request.organization_id,
-    actionType: request.action_type as ApprovalActionType,
-    payload: (request.payload ?? {}) as Record<string, unknown>,
-  });
-
-  const { error: updateError } = await actor.supabase
-    .from("approval_requests")
-    .update({
-      status: execution.ok ? "executed" : "failed",
-      decided_by: actor.userId,
-      decided_at: new Date().toISOString(),
-      executed_at: execution.ok ? new Date().toISOString() : null,
-      result: { message: execution.message, ...(execution.result ?? {}) },
-    })
-    .eq("id", request.id)
-    .eq("status", "pending");
-
-  if (updateError) {
-    return {
-      ok: execution.ok,
-      message: execution.ok
-        ? execution.message + " The approval history could not be updated."
-        : execution.message,
-    };
-  }
-
-  await recordAuditEvent({
-    supabase: actor.supabase,
-    organizationId: request.organization_id,
-    actorId: actor.userId,
-    eventType: execution.ok ? "approval.executed" : "approval.failed",
-    resourceType: "approval_request",
-    resourceId: request.id,
-    details: { title: request.title, message: execution.message },
-  });
-
-  const paymentUrl = typeof execution.result?.paymentUrl === "string"
-    ? execution.result.paymentUrl
-    : undefined;
-
-  return {
-    ok: execution.ok,
-    message: execution.ok
-      ? execution.message
-      : execution.message + " The request is marked failed and was not treated as complete.",
-    ...(paymentUrl ? { paymentUrl } : {}),
-  };
+  return decideApprovalForActor(actor.supabase, actor.userId, input);
 }

@@ -3,6 +3,7 @@ import { ActivityIndicator, KeyboardAvoidingView, Linking, Modal, Platform, Pres
 import type { Session } from "@supabase/supabase-js";
 import { isSupabaseConfigured, supabase } from "./src/lib/supabase";
 import { VoiceAssistant } from "./src/components/voice-assistant";
+import { MobileApprovalsInbox } from "./src/components/approvals-inbox";
 import { StorefrontManager } from "./src/components/storefront-manager";
 import { TradeNetwork } from "./src/components/trade-network";
 import { CashBookCard } from "./src/components/cash-book";
@@ -387,11 +388,12 @@ export default function App() {
       onOpenApprovals={() => setTab("approvals")}
     />
   </PageScroll>;
-  const approvalsPage=()=> <PageScroll>
-    <Panel><Text style={s.cardTitle}>Waiting for your OK</Text><Text style={s.muted}>XiAV will not change records until you decide. Open XiAV on the web to approve or say no.</Text></Panel>
-    {!approvalsKnown?<Panel><Text style={s.muted}>XiAV could not load items waiting for your OK.</Text></Panel>:pendingApprovals.length?pendingApprovals.map(item=><Panel key={item.id}><Text style={s.strong}>{item.title}</Text></Panel>):<Panel><Text style={s.muted}>Nothing is waiting for your OK.</Text></Panel>}
-    <ActionButton title="Open Needs OK on the web" variant="secondary" onPress={()=>void Linking.openURL("https://xiav.business/dashboard/approvals")}/>
-  </PageScroll>;
+  const approvalsPage=()=> <MobileApprovalsInbox
+    workspace={workspace!}
+    userId={session.user.id}
+    accessToken={session.access_token}
+    onChanged={refreshData}
+  />;
   const plansPage=()=> <PageScroll>
     <Panel><Text style={s.kicker}>PLANS</Text><Text style={s.cardTitle}>{PLAN_CATALOG.free.name}</Text><Text style={s.muted}>{PLAN_CATALOG.free.priceLabel}. {PLAN_CATALOG.free.summary}</Text><Text style={s.muted}>{PLAN_CATALOG.pro.name}: {PLAN_CATALOG.pro.priceLabel}. {PLAN_CATALOG.pro.summary}</Text></Panel>
   </PageScroll>;
