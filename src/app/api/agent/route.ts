@@ -31,7 +31,7 @@ export async function POST(request: NextRequest) {
   }
 
   const authorization = request.headers.get("authorization");
-  const bearerToken = authorization?.match(/^Bearer\s+(.+)$/i)?.[1]?.trim() ?? "";
+  const bearerToken = authorization?.match(/^Bearer\\s+(.+)$/i)?.[1]?.trim() ?? "";
   const isNativeBearerRequest = bearerToken.length > 0;
 
   // Browser requests must be same-origin. Native clients use a verified
@@ -155,8 +155,6 @@ export async function POST(request: NextRequest) {
     );
   } catch (error) {
     const errorName = error instanceof Error ? error.name : "UnknownError";
-    // Do not log prompts, business records, access tokens, or provider headers.
-    console.error("[XiAV agent request failed]", errorName);
 
     let provider = "groq";
     try {
@@ -164,15 +162,38 @@ export async function POST(request: NextRequest) {
     } catch {
       provider = "unsupported";
     }
-    if (provider === "unsupported" || errorName === "UnsupportedXiAVAIProvider") {
-      console.error("[XiAV agent request failed]", "UnsupportedXiAVAIProvider");
-    } else if (provider === "groq" && errorName === "GroqApiKeyNotConfigured") {
-      console.error("[XiAV agent request failed]", "GroqApiKeyNotConfigured");
-    } else if (provider === "gateway" && errorName === "GatewayInternalServerError") {
-      console.error("[XiAV agent request failed]", "GatewayInternalServerError");
-    }
-    const providerMessage = "XiAV cannot answer right now. Please try again in a little while.";
 
+    const model = provider === "groq"
+      ? process.env.XIAV_AI_MODEL?.trim() || "openai/gpt-oss-120b"
+      : process.env.AI_GATEWAY_MODEL?.trim() || "spacexai/grok-4.7";
+
+    // Log only non-sensitive diagnostic fields. Never log prompts, business
+    // records, access tokens, API keys, provider headers, or response bodies.
+    const errorRecord = error && typeof error === "object"
+      ? error as Record<string, unknown>
+      : {};
+    const cause = errorRecord.cause;
+    const causeRecord = cause && typeof cause === "object"
+      ? cause as Record<string, unknown>
+      : {};
+    const rawCauseCode = causeRecord.code ?? errorRecord.code;
+    const causeCode = typeof rawCauseCode === "string" && /^[A-Za-z0-9_.-]{1,80}$/.test(rawCauseCode)
+      ? rawCauseCode
+      : undefined;
+
+    console.error("[XiAV agent request failed]", {
+      name: errorName,
+      provider,
+      model,
+      statusCode: typeof errorRecord.statusCode === "number" ? errorRecord.statusCode : undefined,
+      retryable: typeof errorRecord.isRetryable === "boolean" ? errorRecord.isRetryable : undefined,
+      causeName: cause instanceof Error
+        ? cause.name
+        : typeof causeRecord.name === "string" ? causeRecord.name : undefined,
+      causeCode,
+    });
+
+    const providerMessage = "XiAV cannot answer right now. Please try again in a little while.";
     return jsonError(providerMessage, 503);
   }
 }
