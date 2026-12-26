@@ -379,6 +379,8 @@ export function CommandCentre({
     if (!text || running) return;
     stopXiavSpeech();
     setSpeaking(false);
+    setPendingActionRequests([]);
+    setPaymentUrl("");
 
     if (isProductCreationCommand(text)) {
       const proposedProduct = parseProductDraft(text);
@@ -401,6 +403,7 @@ export function CommandCentre({
       setSelectedWorkspaceId(workspaceId);
       setReply("");
       setNotice("Review the product details and approve. XiAV will save the product and opening stock together.");
+      if (fromVoice) void speakCleanText("I prepared " + proposedProduct.name + ". Review the details below, then confirm to save the product and opening stock.");
       return;
     }
     if (/^(?:please\s+)?(?:receive|record)\s+stock\b/i.test(text)) {
@@ -431,6 +434,7 @@ export function CommandCentre({
       setCustomerDraft(null);
       setReply("");
       setNotice("Review the product and quantity. XiAV will record stock only after you confirm.");
+      if (fromVoice) void speakCleanText("I found " + matches.map((product) => product.name).join(" or ") + " for the stock receipt. Review the quantity and product below, then confirm.");
       return;
     }
 
@@ -448,8 +452,10 @@ export function CommandCentre({
       }
       setCustomerDraft(proposedCustomer);
       setSelectedWorkspaceId(selectedWorkspaceId || (workspaces.length === 1 ? workspaces[0].id : ""));
-      setReply("");
+      const customerReview = "I prepared a customer record for " + proposedCustomer.name + ". Review the details below, then confirm to save it.";
+      setReply(customerReview);
       setNotice("Review the customer details and approve before XiAV saves anything.");
+      if (fromVoice) void speakCleanText(customerReview);
       return;
     }
 
@@ -475,7 +481,7 @@ export function CommandCentre({
         body: JSON.stringify({ message: text, workspaceId, voiceMode: fromVoice, locale }),
       });
       const result = await response.json().catch(() => null) as
-        | { ok?: boolean; message?: string; error?: string; toolsUsed?: string[]; pendingApprovals?: Array<{ id: string; title: string }> }
+        | { ok?: boolean; message?: string; error?: string; toolsUsed?: string[]; pendingApprovals?: Array<{ id: string; title: string; actionType: string; explanation: string }> }
         | null;
 
       if (!response.ok || !result?.ok) {
