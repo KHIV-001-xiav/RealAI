@@ -65,8 +65,11 @@ export default async function PublicPaymentPage({
   const expired = attempt.status !== "pending" && (
     new Date(attempt.expires_at).getTime() <= Date.now() || attempt.status === "expired"
   );
-  const paid = attempt.status === "completed" || order.payment_status === "paid";
-  const unavailable = expired || paid || ["failed", "reversed", "under_review"].includes(attempt.status);
+  const paid = attempt.status === "completed" && order.payment_status === "paid";
+  const orderAlreadyPaid = order.payment_status === "paid" && attempt.status !== "completed";
+  const orderNeedsReview = ["partially_paid", "refunded", "under_review"].includes(order.payment_status);
+  const attemptNeedsReview = ["failed", "reversed", "under_review", "completed"].includes(attempt.status);
+  const unavailable = expired || paid || orderAlreadyPaid || orderNeedsReview || attemptNeedsReview;
 
   return (
     <main className="public-store-page">
@@ -101,27 +104,35 @@ export default async function PublicPaymentPage({
             <strong>Payment received</strong>
             <p>This order is recorded as paid. Keep the order reference for your records.</p>
           </div>
+        ) : orderAlreadyPaid ? (
+          <div className="public-store-result">
+            <strong>This order is already marked as paid</strong>
+            <p>The business has recorded payment for this order. Do not pay again. Contact {business.name} if you need confirmation.</p>
+          </div>
         ) : expired ? (
           <div className="public-store-result public-store-result-error">
             <strong>Payment link expired</strong>
             <p>Contact {business.name} and ask for a new payment link.</p>
           </div>
-        ) : unavailable ? (
+        ) : orderNeedsReview || attemptNeedsReview ? (
           <div className="public-store-result public-store-result-error">
             <strong>Payment needs assistance</strong>
-            <p>This payment attempt is no longer available. Contact {business.name} before paying again.</p>
+            <p>This order or payment attempt needs the business to review it. Do not pay again until {business.name} confirms what to do.</p>
           </div>
         ) : attempt.status === "pending" ? (
-          <div className="public-store-result">
-            <strong>Payment processing</strong>
-            <p>Pesapal is still processing this payment. You can return to the same secure checkout below. Do not start a second payment.</p>
-          </div>
-          <PaymentCheckoutForm
-            token={token}
-            initialName={attempt.customer_name}
-            initialPhone={attempt.customer_phone ?? ""}
-            initialEmail={attempt.customer_email ?? ""}
-          />
+          <>
+            <div className="public-store-result">
+              <strong>Payment processing</strong>
+              <p>Pesapal is still processing this payment. You can return to the same secure checkout below. Do not start a second payment.</p>
+            </div>
+            <PaymentCheckoutForm
+              token={token}
+              initialName={attempt.customer_name}
+              initialPhone={attempt.customer_phone ?? ""}
+              initialEmail={attempt.customer_email ?? ""}
+              resumeOnly
+            />
+          </>
         ) : (
           <>
             <p className="muted">
