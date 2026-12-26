@@ -1,6 +1,6 @@
 # XiAV Payments Milestone
 
-**Status:** planned; no live customer payment collection is enabled yet.  
+**Status:** application and database foundation implemented; merchant onboarding and live activation remain gated. No customer payment has been collected by XiAV yet.  
 **Initial market:** Uganda.  
 **Primary model:** each business is the merchant of record and receives settlement into its own payment-provider merchant account.  
 **First provider to validate:** Pesapal hosted checkout.
@@ -146,4 +146,8 @@ Verify the current endpoint paths, request fields, API versions and provider req
 
 ## 9. Current implementation boundary
 
-The current XiAV storefront accepts an order request; the business can accept it and create a draft order. The current `record_order_payment` operation is a manual payment-status update and does not collect money. No Pesapal merchant connection, hosted checkout, IPN verification or live payment collection is implemented by this milestone document. Production payment activation requires merchant onboarding, credentials, secure server configuration, database changes, provider-side notification registration and successful end-to-end verification.
+The current XiAV storefront accepts an order request; the business can accept it and create a draft order. The current `record_order_payment` operation is a manual payment-status update and does not collect money.
+
+The feature branch now contains the Pesapal API v3 adapter, server-side credential encryption, workspace-scoped merchant connections, public expiring payment links, hosted checkout pages, callback/IPN verification, payment attempt/event storage, and a server-only database function that can mark an order paid only after the provider's verified result matches the saved tracking reference, merchant reference, amount and currency. The additive payment schema has been applied to the active XiAV Supabase project. Its payment tables have RLS enabled and no browser-role policies; only the server service role receives table access and permission to execute the payment verification function.
+
+The Vercel project already has a server-only `XIAV_PAYMENT_ENCRYPTION_KEY`. The remaining platform setup is to add the Supabase secret key (`SUPABASE_SECRET_KEY`, or legacy `SUPABASE_SERVICE_ROLE_KEY`) as a Sensitive server-only Preview and Production environment variable, deploy the code, and connect a business's Pesapal sandbox credentials from `/dashboard/payments`. Do not put either key in a `NEXT_PUBLIC_*` variable or Git. A sandbox transaction is a test against Pesapal's demo merchant; it is not a settlement to a real business. Production activation still requires each business's approved Pesapal merchant account, production credentials, production IPN registration and end-to-end live verification.
