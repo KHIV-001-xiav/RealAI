@@ -169,7 +169,7 @@ export async function submitPesapalOrder(input: {
           phone_number: input.phone || undefined,
           country_code: "UG",
           first_name: input.firstName.slice(0, 50) || "Customer",
-          last_name: input.lastName.slice(0, 50) || " ",
+          last_name: input.lastName.slice(0, 50) || "Customer",
         },
       }),
     },
