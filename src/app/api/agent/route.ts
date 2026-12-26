@@ -31,7 +31,7 @@ export async function POST(request: NextRequest) {
   }
 
   const authorization = request.headers.get("authorization");
-  const bearerToken = authorization?.match(/^Bearer\\s+(.+)$/i)?.[1]?.trim() ?? "";
+  const bearerToken = authorization?.match(/^Bearer\s+(.+)$/i)?.[1]?.trim() ?? "";
   const isNativeBearerRequest = bearerToken.length > 0;
 
   // Browser requests must be same-origin. Native clients use a verified
