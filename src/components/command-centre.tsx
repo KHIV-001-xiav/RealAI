@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { createCustomerWithApproval, createProductWithApproval, recordReceivedStockWithApproval } from "@/app/dashboard/agent-actions";
 import { decideApprovalRequest } from "@/app/dashboard/approval-actions";
 import { canDecideApprovals } from "@/lib/approvals/payloads";
@@ -162,6 +162,13 @@ export function CommandCentre({
   const [pendingActionRequests, setPendingActionRequests] = useState<Array<{ id: string; title: string; actionType: string; explanation: string }>>([]);
   const [decidingApprovalId, setDecidingApprovalId] = useState("");
   const [paymentUrl, setPaymentUrl] = useState("");
+  const activeStopRef = useRef<(() => void) | null>(null);
+  const stopTimerRef = useRef<number | null>(null);
+
+  useEffect(() => () => {
+    activeStopRef.current?.();
+    if (stopTimerRef.current !== null) window.clearTimeout(stopTimerRef.current);
+  }, []);
 
   async function confirmCustomerCreation() {
     if (!customerDraft || !selectedWorkspaceId || creatingCustomer) return;
@@ -271,7 +278,7 @@ export function CommandCentre({
     if (typeof window === "undefined") return;
 
     if (listening) {
-      setListening(false);
+      activeStopRef.current?.();
       return;
     }
 
@@ -285,6 +292,10 @@ export function CommandCentre({
           if (event.data.size > 0) chunks.push(event.data);
         };
         recorder.onstop = () => {
+          if (stopTimerRef.current !== null) window.clearTimeout(stopTimerRef.current);
+          stopTimerRef.current = null;
+          activeStopRef.current = null;
+          setListening(false);
           stream.getTracks().forEach((track) => track.stop());
           const blob = new Blob(chunks, { type: recorder.mimeType || "audio/webm" });
           setNotice(t("talk.transcribing"));
@@ -302,10 +313,12 @@ export function CommandCentre({
         setNotice(t("talk.recording"));
         setListening(true);
         recorder.start();
-        window.setTimeout(() => {
+        activeStopRef.current = () => {
           if (recorder.state === "recording") recorder.stop();
-          setListening(false);
-        }, 8000);
+        };
+        stopTimerRef.current = window.setTimeout(() => {
+          if (recorder.state === "recording") recorder.stop();
+        }, 30_000);
       } catch {
         setListening(false);
         setNotice(t("talk.micBlocked"));
@@ -345,6 +358,7 @@ export function CommandCentre({
       }
     };
     recognition.onerror = (event) => {
+      activeStopRef.current = null;
       setListening(false);
       const message =
         event.error === "not-allowed" || event.error === "service-not-allowed"
@@ -357,6 +371,7 @@ export function CommandCentre({
       setNotice(message);
     };
     recognition.onend = () => {
+      activeStopRef.current = null;
       setListening(false);
       if (finalTranscript) {
         setNotice("I heard you. XiAV is preparing your request…");
@@ -367,9 +382,13 @@ export function CommandCentre({
     setNotice(t("talk.listeningSpeak"));
     setListening(true);
 
+    activeStopRef.current = () => {
+      try { recognition.stop(); } catch { /* Recognition may already have stopped. */ }
+    };
     try {
       recognition.start();
     } catch {
+      activeStopRef.current = null;
       setListening(false);
       setNotice(locale === "lg" ? t("talk.lugandaVoice") : t("talk.micFailed"));
     }
