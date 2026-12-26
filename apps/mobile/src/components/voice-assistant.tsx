@@ -25,6 +25,7 @@ type Props = {
   onPrepareProduct: (draft: SpokenProductDraft) => void;
   onPrepareCustomer: (draft: CustomerDraft) => void;
   onPrepareStock: (product: Product, quantity: number) => void;
+  onOpenApprovals: () => void;
 };
 
 const fmt = (value: number, currency: string) =>
@@ -61,6 +62,7 @@ export function VoiceAssistant({
   onPrepareProduct,
   onPrepareCustomer,
   onPrepareStock,
+  onOpenApprovals,
 }: Props) {
   const [command, setCommand] = useState("");
   const [pendingVoiceCommand, setPendingVoiceCommand] = useState("");
@@ -71,6 +73,7 @@ export function VoiceAssistant({
   const [speaking, setSpeaking] = useState(false);
   const [stockMatches, setStockMatches] = useState<Product[]>([]);
   const [stockQuantity, setStockQuantity] = useState(0);
+  const [pendingApprovalCount, setPendingApprovalCount] = useState(0);
 
   useEffect(() => {
     let startSub: { remove: () => void } | undefined;
@@ -168,7 +171,7 @@ export function VoiceAssistant({
     }
   };
 
-  const runCommand = async (commandOverride?: string) => {
+  const runCommand = async (commandOverride?: string, fromVoice = false) => {
     const text = (commandOverride ?? command).trim();
     if (!text || running) return;
     setCommand(text);
@@ -197,6 +200,7 @@ export function VoiceAssistant({
           setNotice("Review the product details before saving.");
           setReply("I prepared a draft for " + draft.name + ". Unit: " + draft.unit + "." + quantitySummary + priceSummary + skuSummary + " Nothing is saved until you review the form and tap Save product.");
           onPrepareProduct(draft);
+          if (fromVoice) Speech.speak(toSpokenText("I prepared " + draft.name + ". Review the details and confirm to save it."), { language: "en-UG", rate: 0.92 });
         }
         return;
       }
@@ -225,8 +229,10 @@ export function VoiceAssistant({
           return;
         }
         if (matches.length === 1) {
-          setReply("Please review the product and quantity in the confirmation form. XiAV will record the receipt only after you confirm.");
+          const confirmation = "Please review " + quantity + " " + matches[0].unit + " of " + matches[0].name + ". XiAV will record it only after you confirm.";
+          setReply(confirmation);
           onPrepareStock(matches[0], quantity);
+          if (fromVoice) Speech.speak(toSpokenText(confirmation), { language: "en-UG", rate: 0.92 });
         } else {
           setStockQuantity(quantity);
           setStockMatches(matches);
@@ -249,17 +255,21 @@ export function VoiceAssistant({
           setReply("The email address does not look valid. Correct it in the customer form before saving.");
           return;
         }
-        setReply("I have prepared a customer record for " + draft.name + ". Review the details and confirm before XiAV saves anything.");
+        const confirmation = "I prepared a customer record for " + draft.name + ". Review the details and confirm before XiAV saves anything.";
+        setReply(confirmation);
         onPrepareCustomer(draft);
+        if (fromVoice) Speech.speak(toSpokenText(confirmation), { language: "en-UG", rate: 0.92 });
         return;
       }
 
       const needsBroaderReasoning = /\b(compare|trend|trending|forecast|predict|recommend|should|why|explain|analyse|analyze|across|versus|vs\.?|strategy|plan|this month|last month|past \d+|last \d+)\b/i.test(text);
       const asksForBroaderReasoning = needsBroaderReasoning ||
         /\b(how is my business doing|what should i focus on|which products should|help me decide)\b/i.test(text);
+      const asksForAction = /\b(create|make|prepare|request|generate|cancel|confirm|fulfill|update|edit|publish|advertise|send|pay|collect|mark|get)\b/i.test(text) &&
+        /\b(order|payment|checkout|invoice|customer|product|stock|ad|advert|purchase|supplier|listing|link)\b/i.test(text);
 
       const askAI = async () => {
-        const baseUrl = apiBaseUrl?.trim().replace(/\/+$/, "");
+        const baseUrl = (apiBaseUrl?.trim() || "https://xiav.business").replace(/\/+$/, "");
         if (!baseUrl || !accessToken) {
           setReply("The expanded AI reasoning service is not connected to this mobile build yet. Your built-in stock, orders, customer and summary commands are still available.");
           return;
@@ -280,7 +290,7 @@ export function VoiceAssistant({
             body: JSON.stringify({ message: text, workspaceId: workspace.id, voiceMode: true }),
           });
           const result = await response.json().catch(() => null) as
-            | { ok?: boolean; message?: string; error?: string; toolsUsed?: string[] }
+            | { ok?: boolean; message?: string; error?: string; toolsUsed?: string[]; pendingApprovals?: Array<{ id: string; title: string }> }
             | null;
 
           if (!response.ok || !result?.ok) {
@@ -288,23 +298,30 @@ export function VoiceAssistant({
             return;
           }
 
+          const approvals = Array.isArray(result.pendingApprovals) ? result.pendingApprovals : [];
+          setPendingApprovalCount(approvals.length);
           const nextReply = result.message || "XiAV finished, but there is no written answer yet.";
-          setReply(nextReply);
+          const spokenReply = approvals.length
+            ? nextReply + " I have prepared " + approvals.length + " action" + (approvals.length === 1 ? "" : "s") + " for your approval. Tap Review and approve to continue. Nothing has been changed yet."
+            : nextReply;
+          setReply(spokenReply);
           void Speech.stop();
-          const spoken = toSpokenText(nextReply);
+          const spoken = toSpokenText(spokenReply);
           if (spoken) {
             Speech.speak(spoken, { language: "en-UG", rate: 0.92 });
           }
           const used = Array.isArray(result.toolsUsed) ? result.toolsUsed.length : 0;
-          setNotice(used
-            ? "AI analysis complete using " + used + " authorised read-only tool(s). No business records were changed."
-            : "AI response ready. No business records were changed.");
+          setNotice(approvals.length
+            ? "XiAV prepared " + approvals.length + " action(s). Nothing changed. Review them before approving."
+            : used
+              ? "XiAV checked " + used + " authorised business tool(s). No business records were changed."
+              : "AI response ready. No business records were changed.");
         } catch {
           setReply("XiAV could not reach its AI reasoning service from this phone. Check the configured XiAV API address and try again.");
         }
       };
 
-      if (asksForBroaderReasoning) {
+      if (asksForBroaderReasoning || asksForAction) {
         await askAI();
         return;
       }
@@ -371,7 +388,7 @@ export function VoiceAssistant({
 
   useEffect(() => {
     if (!pendingVoiceCommand) return;
-    void runCommand(pendingVoiceCommand);
+    void runCommand(pendingVoiceCommand, true);
     setPendingVoiceCommand("");
   }, [pendingVoiceCommand]);
 
@@ -500,6 +517,14 @@ export function VoiceAssistant({
           </View>
           <Text style={styles.replyText}>{reply}</Text>
         </View>
+      ) : null}
+
+      {pendingApprovalCount > 0 ? (
+        <ActionButton
+          title={"Review and approve " + pendingApprovalCount + " action(s)"}
+          onPress={onOpenApprovals}
+          variant="secondary"
+        />
       ) : null}
 
       <Text style={styles.privacy}>The microphone turns on only after you tap it. XiAV does not save a voice recording. Changes still wait for your OK.</Text>

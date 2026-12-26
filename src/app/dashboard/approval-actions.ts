@@ -18,6 +18,7 @@ export type ApprovalActionResult = {
   ok: boolean;
   message: string;
   approvalId?: string;
+  paymentUrl?: string;
   unavailable?: boolean;
 };
 
@@ -228,10 +229,15 @@ export async function decideApprovalRequest(input: {
     details: { title: request.title, message: execution.message },
   });
 
+  const paymentUrl = typeof execution.result?.paymentUrl === "string"
+    ? execution.result.paymentUrl
+    : undefined;
+
   return {
     ok: execution.ok,
     message: execution.ok
       ? execution.message
       : execution.message + " The request is marked failed and was not treated as complete.",
+    ...(paymentUrl ? { paymentUrl } : {}),
   };
 }

@@ -2,6 +2,8 @@
 
 import { useState, type FormEvent } from "react";
 import { createCustomerWithApproval, createProductWithApproval, recordReceivedStockWithApproval } from "@/app/dashboard/agent-actions";
+import { decideApprovalRequest } from "@/app/dashboard/approval-actions";
+import { canDecideApprovals } from "@/lib/approvals/payloads";
 import { isProductCreationCommand, parseProductDraft, type SpokenProductDraft } from "../../apps/mobile/src/lib/spoken-product-parser";
 import { speechRecognitionLang } from "@/lib/speech/pick-voice";
 import { speakXiavText, stopXiavSpeech, sunbirdSpeechConfigured, transcribeRecordedSpeech } from "@/lib/speech/play-xiav-speech";
@@ -69,7 +71,7 @@ const agents = [
   },
 ];
 
-type WorkspaceChoice = { id: string; name: string };
+type WorkspaceChoice = { id: string; name: string; role: string };
 type CustomerDraft = {
   name: string;
   businessName: string;
@@ -156,6 +158,9 @@ export function CommandCentre({
   const [recordingStock, setRecordingStock] = useState(false);
   const [speaking, setSpeaking] = useState(false);
   const [usedVoice, setUsedVoice] = useState(false);
+  const [pendingActionRequests, setPendingActionRequests] = useState<Array<{ id: string; title: string; actionType: string; explanation: string }>>([]);
+  const [decidingApprovalId, setDecidingApprovalId] = useState("");
+  const [paymentUrl, setPaymentUrl] = useState("");
 
   async function confirmCustomerCreation() {
     if (!customerDraft || !selectedWorkspaceId || creatingCustomer) return;
@@ -286,11 +291,12 @@ export function CommandCentre({
             if (text) {
               setCommand(text);
               setUsedVoice(true);
-              setNotice("");
+              setNotice("I heard you. XiAV is preparing your request…");
+              void processCommand(text, true);
             } else {
               setNotice(locale === "lg" ? t("talk.lugandaVoice") : t("talk.voiceStopped"));
             }
-          });
+          }).catch(() => setNotice(t("talk.voiceStopped")));
         };
         setNotice(t("talk.recording"));
         setListening(true);
@@ -316,11 +322,18 @@ export function CommandCentre({
     }
 
     const recognition = new SpeechRecognitionApi();
+    let finalTranscript = "";
     recognition.lang = speechRecognitionLang(locale);
     recognition.interimResults = true;
     recognition.continuous = false;
     recognition.onresult = (event) => {
-      const spokenText = Array.from(event.results)
+      const results = Array.from(event.results);
+      const spokenText = results
+        .map((result) => result[0]?.transcript ?? "")
+        .join(" ")
+        .trim();
+      finalTranscript = results
+        .filter((result) => result.isFinal)
         .map((result) => result[0]?.transcript ?? "")
         .join(" ")
         .trim();
@@ -342,7 +355,13 @@ export function CommandCentre({
               : t("talk.voiceStopped");
       setNotice(message);
     };
-    recognition.onend = () => setListening(false);
+    recognition.onend = () => {
+      setListening(false);
+      if (finalTranscript) {
+        setNotice("I heard you. XiAV is preparing your request…");
+        void processCommand(finalTranscript, true);
+      }
+    };
 
     setNotice(t("talk.listeningSpeak"));
     setListening(true);
@@ -355,14 +374,16 @@ export function CommandCentre({
     }
   }
 
-  async function reviewCommand(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (!command.trim() || running) return;
+  async function processCommand(commandText: string = command, fromVoice: boolean = usedVoice) {
+    const text = commandText.trim();
+    if (!text || running) return;
     stopXiavSpeech();
     setSpeaking(false);
+    setPendingActionRequests([]);
+    setPaymentUrl("");
 
-    if (isProductCreationCommand(command.trim())) {
-      const proposedProduct = parseProductDraft(command);
+    if (isProductCreationCommand(text)) {
+      const proposedProduct = parseProductDraft(text);
       if (!proposedProduct) {
         setNotice("Try: add product Matooke, unit bunch, price 36000, opening stock 100. You can also say the product code, cost and reorder level.");
         return;
@@ -382,13 +403,14 @@ export function CommandCentre({
       setSelectedWorkspaceId(workspaceId);
       setReply("");
       setNotice("Review the product details and approve. XiAV will save the product and opening stock together.");
+      if (fromVoice) void speakCleanText("I prepared " + proposedProduct.name + ". Review the details below, then confirm to save the product and opening stock.");
       return;
     }
-    if (/^(?:please\s+)?(?:receive|record)\s+stock\b/i.test(command.trim())) {
+    if (/^(?:please\s+)?(?:receive|record)\s+stock\b/i.test(text)) {
       setCustomerDraft(null);
       setProductDraft(null);
       setStockDraft(null);
-      const proposedStock = parseStockDraft(command);
+      const proposedStock = parseStockDraft(text);
       if (!proposedStock) {
         setNotice("Try: receive stock 12 for Maize Flour.");
         return;
@@ -412,11 +434,12 @@ export function CommandCentre({
       setCustomerDraft(null);
       setReply("");
       setNotice("Review the product and quantity. XiAV will record stock only after you confirm.");
+      if (fromVoice) void speakCleanText("I found " + matches.map((product) => product.name).join(" or ") + " for the stock receipt. Review the quantity and product below, then confirm.");
       return;
     }
 
-    const proposedCustomer = parseCustomerDraft(command);
-    if (/^(?:please\s+)?(?:add|create|register)\s+(?:a\s+)?customer\b/i.test(command.trim())) {
+    const proposedCustomer = parseCustomerDraft(text);
+    if (/^(?:please\s+)?(?:add|create|register)\s+(?:a\s+)?customer\b/i.test(text)) {
       setStockDraft(null);
       setProductDraft(null);
       if (!proposedCustomer) {
@@ -429,8 +452,10 @@ export function CommandCentre({
       }
       setCustomerDraft(proposedCustomer);
       setSelectedWorkspaceId(selectedWorkspaceId || (workspaces.length === 1 ? workspaces[0].id : ""));
-      setReply("");
+      const customerReview = "I prepared a customer record for " + proposedCustomer.name + ". Review the details below, then confirm to save it.";
+      setReply(customerReview);
       setNotice("Review the customer details and approve before XiAV saves anything.");
+      if (fromVoice) void speakCleanText(customerReview);
       return;
     }
 
@@ -453,10 +478,10 @@ export function CommandCentre({
         method: "POST",
         credentials: "same-origin",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ message: command.trim(), workspaceId, voiceMode: usedVoice, locale }),
+        body: JSON.stringify({ message: text, workspaceId, voiceMode: fromVoice, locale }),
       });
       const result = await response.json().catch(() => null) as
-        | { ok?: boolean; message?: string; error?: string; toolsUsed?: string[]; pendingApprovals?: Array<{ id: string; title: string }> }
+        | { ok?: boolean; message?: string; error?: string; toolsUsed?: string[]; pendingApprovals?: Array<{ id: string; title: string; actionType: string; explanation: string }> }
         | null;
 
       if (!response.ok || !result?.ok) {
@@ -465,18 +490,66 @@ export function CommandCentre({
       }
 
       const nextReply = result.message || "XiAV finished, but there is no written answer yet.";
-      setReply(nextReply);
-      const pendingCount = Array.isArray(result.pendingApprovals) ? result.pendingApprovals.length : 0;
+      const approvals = Array.isArray(result.pendingApprovals) ? result.pendingApprovals : [];
+      setPendingActionRequests(approvals);
+      const pendingCount = approvals.length;
+      const spokenReply = pendingCount
+        ? nextReply + " I have prepared " + pendingCount + " action" + (pendingCount === 1 ? "" : "s") + " for your approval. Review the details below and approve or reject them here."
+        : nextReply;
+      setReply(spokenReply);
       setNotice(pendingCount
-        ? "XiAV prepared " + pendingCount + " change(s) for your OK. Open Waiting for your OK. Nothing has been saved yet."
+        ? "Review the prepared action below. Nothing has changed yet."
         : "Answer ready. No business records were changed.");
-      if (usedVoice) void speakCleanText(nextReply);
+      if (fromVoice) void speakCleanText(spokenReply);
     } catch {
       setNotice("XiAV could not reach its AI reasoning service. Please try again.");
     } finally {
       setRunning(false);
     }
   }
+
+  function reviewCommand(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    void processCommand(command, usedVoice);
+  }
+
+  async function decidePreparedAction(approvalId: string, decision: "approved" | "rejected") {
+    if (decidingApprovalId) return;
+    setDecidingApprovalId(approvalId);
+    setNotice(decision === "approved" ? "XiAV is carrying out the action you approved…" : "Rejecting the prepared action…");
+    try {
+      const result = await decideApprovalRequest({ approvalId, decision });
+      setReply(result.message);
+      const actionWasClosed = result.ok || result.message.includes("marked failed");
+      if (actionWasClosed) {
+        setPendingActionRequests((current) => current.filter((item) => item.id !== approvalId));
+      }
+      if (result.paymentUrl) {
+        setPaymentUrl(result.paymentUrl);
+        setNotice("Your payment link is ready. XiAV has not sent it to the customer.");
+      } else {
+        setNotice(result.message);
+      }
+      if (usedVoice) void speakCleanText(result.message + (result.paymentUrl ? " Your payment link is ready. It has not been sent to the customer." : ""));
+    } catch {
+      setNotice("XiAV could not confirm the approval result. Refresh the page before trying again.");
+    } finally {
+      setDecidingApprovalId("");
+    }
+  }
+
+  async function copyPaymentUrl() {
+    if (!paymentUrl) return;
+    try {
+      await navigator.clipboard.writeText(paymentUrl);
+      setNotice("Payment link copied. You can now share it with your customer.");
+    } catch {
+      setNotice("Copy was blocked by this browser. Select the payment link and copy it manually.");
+    }
+  }
+
+  const currentWorkspaceRole = workspaces.find((workspace) => workspace.id === selectedWorkspaceId)?.role ?? "";
+  const canApprovePreparedActions = canDecideApprovals(currentWorkspaceRole);
 
   return (
     <section className="ai-team-section" aria-labelledby="ai-team-title">
@@ -552,7 +625,7 @@ export function CommandCentre({
           <input
             id="xiav-command"
             value={command}
-            onChange={(event) => setCommand(event.target.value)}
+            onChange={(event) => { setCommand(event.target.value); setUsedVoice(false); }}
             placeholder={t("talk.placeholder")}
             maxLength={1000}
             disabled={running}
@@ -576,6 +649,51 @@ export function CommandCentre({
         <p className="voice-status" aria-live="polite">
           {notice || (listening ? t("talk.listening") : t("talk.tapMic"))}
         </p>
+        {pendingActionRequests.length > 0 && (
+          <section className="customer-approval-panel" aria-label="Review actions prepared by XiAV">
+            <p className="eyebrow">READY FOR YOUR OK</p>
+            <h3>Review before XiAV acts</h3>
+            {pendingActionRequests.map((item) => (
+              <article className="approval-request-card" key={item.id}>
+                <h3>{item.title}</h3>
+                <p>{item.explanation}</p>
+                <small>{item.actionType.replaceAll("_", " ")}</small>
+                <div className="customer-approval-actions">
+                  {canApprovePreparedActions ? (
+                    <>
+                      <button
+                        type="button"
+                        className="button button-secondary"
+                        disabled={Boolean(decidingApprovalId)}
+                        onClick={() => void decidePreparedAction(item.id, "rejected")}
+                      >
+                        Reject
+                      </button>
+                      <button
+                        type="button"
+                        className="button button-primary"
+                        disabled={Boolean(decidingApprovalId)}
+                        onClick={() => void decidePreparedAction(item.id, "approved")}
+                      >
+                        {decidingApprovalId === item.id ? "Working…" : item.actionType === "create_payment_link" ? "Approve & create link" : "Approve & continue"}
+                      </button>
+                    </>
+                  ) : (
+                    <a className="button button-secondary" href="/dashboard/approvals">Waiting for an owner or manager</a>
+                  )}
+                </div>
+              </article>
+            ))}
+          </section>
+        )}
+        {paymentUrl && (
+          <div className="public-store-result public-store-result-success" style={{ marginTop: 14 }}>
+            <strong>Payment link ready</strong>
+            <input aria-label="Customer payment link" readOnly value={paymentUrl} onFocus={(event) => event.currentTarget.select()} />
+            <button type="button" className="button button-primary" onClick={() => void copyPaymentUrl()}>Copy payment link</button>
+            <p>Share this link with the customer. XiAV has not sent it automatically.</p>
+          </div>
+        )}
         {productDraft && (
           <section className="customer-approval-panel" aria-label="Review new product">
             <p className="eyebrow">INVENTORY AGENT · APPROVAL REQUIRED</p>
