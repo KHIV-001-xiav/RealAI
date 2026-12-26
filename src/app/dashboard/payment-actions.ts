@@ -189,6 +189,7 @@ export async function createOrderPaymentLink(input: {
       .eq("provider", "pesapal")
       .eq("status", "active")
       .eq("enabled", true)
+      .order("created_at", { ascending: false })
       .limit(1);
 
     if (connectionError || !connections?.length) {
@@ -205,18 +206,18 @@ export async function createOrderPaymentLink(input: {
       .maybeSingle();
     if (existingError) throw new Error("XiAV could not check for an existing payment link.");
 
-    if (existing && new Date(existing.expires_at).getTime() > Date.now()) {
-      throw new Error(
-        existing.status === "pending"
-          ? "This order already has a payment in progress. Wait for Pesapal's result before creating another attempt."
-          : "This order already has an active payment link. Use that link or wait for it to expire.",
-      );
+    if (existing?.status === "pending") {
+      throw new Error("This order already has a payment in progress. XiAV must verify its final Pesapal status before another attempt can be created.");
     }
-    if (existing) {
-      await admin.from("payment_attempts")
+    if (existing && new Date(existing.expires_at).getTime() > Date.now()) {
+      throw new Error("This order already has an active payment link. Use that link or wait for it to expire.");
+    }
+    if (existing?.status === "created") {
+      const { error: expireError } = await admin.from("payment_attempts")
         .update({ status: "expired", updated_at: new Date().toISOString() })
         .eq("id", existing.id)
         .eq("status", "created");
+      if (expireError) throw new Error("XiAV could not safely expire the previous payment link.");
     }
 
     let customerName = "Customer";
@@ -337,6 +338,12 @@ export async function startPublicPesapalCheckout(input: {
       throw new Error("The business has not confirmed this order for payment.");
     }
     if (order.payment_status !== "unpaid") throw new Error("This order is not awaiting payment.");
+    if (
+      !paymentAmountMatches(order.total_amount, Number(attempt.amount)) ||
+      !paymentCurrencyMatches(String(order.currency), String(attempt.currency))
+    ) {
+      throw new Error("The confirmed order amount or currency has changed. Contact the business for a corrected payment link.");
+    }
 
     const { data: connection, error: connectionError } = await admin
       .from("payment_connections")
@@ -373,7 +380,7 @@ export async function startPublicPesapalCheckout(input: {
       phone: customerPhone,
       email: customerEmail,
       firstName: names[0] || "Customer",
-      lastName: names.slice(1).join(" ") || " ",
+      lastName: names.slice(1).join(" ") || "Customer",
     });
 
     const { error: updateError } = await admin
