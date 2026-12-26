@@ -94,6 +94,53 @@ export default async function PaymentsPage() {
     created_at: order.created_at,
   }));
 
+  let attempts: Array<{
+    id: string;
+    organization_id: string;
+    order_id: string;
+    order_number: string;
+    status: string;
+    amount: number;
+    currency: string;
+    created_at: string;
+    expires_at: string;
+    provider_tracking_id: string | null;
+  }> = [];
+
+  if (serviceAvailable && ids.length) {
+    try {
+      const admin = createPaymentAdminClient();
+      const { data: attemptRows, error: attemptError } = await admin
+        .from("payment_attempts")
+        .select("id,organization_id,order_id,status,amount,currency,created_at,expires_at,provider_tracking_id")
+        .in("organization_id", ids)
+        .order("created_at", { ascending: false })
+        .limit(100);
+      if (attemptError) throw attemptError;
+
+      const attemptOrderIds = Array.from(new Set((attemptRows ?? []).map((row) => row.order_id)));
+      const { data: attemptOrders } = attemptOrderIds.length
+        ? await supabase.from("orders").select("id,order_number").in("id", attemptOrderIds)
+        : { data: [] };
+      const orderNumberById = new Map((attemptOrders ?? []).map((row) => [row.id, row.order_number]));
+
+      attempts = (attemptRows ?? []).map((row) => ({
+        id: row.id,
+        organization_id: row.organization_id,
+        order_id: row.order_id,
+        order_number: orderNumberById.get(row.order_id) ?? "Order",
+        status: row.status,
+        amount: Number(row.amount),
+        currency: resolveCurrency(row.currency),
+        created_at: row.created_at,
+        expires_at: row.expires_at,
+        provider_tracking_id: row.provider_tracking_id,
+      }));
+    } catch {
+      attempts = [];
+    }
+  }
+
   const displayName = preferredPersonName(profile.data?.display_name, email);
   return (
     <DashboardShell email={email} displayName={displayName} activeSection="payments">
@@ -101,6 +148,7 @@ export default async function PaymentsPage() {
         workspaces={workspaces}
         connections={connections}
         orders={orders}
+        attempts={attempts}
         serviceAvailable={serviceAvailable}
       />
     </DashboardShell>
