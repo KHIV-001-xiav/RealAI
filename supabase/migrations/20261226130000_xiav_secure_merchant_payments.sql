@@ -112,8 +112,10 @@ declare
   v_order public.orders%rowtype;
   v_next_status text;
   v_event_type text;
+  v_previous_status text;
 begin
   if p_attempt_id is null
+     or p_status_code is null
      or p_status_code not in (0, 1, 2, 3)
      or p_merchant_reference is null
      or p_tracking_id is null
@@ -147,19 +149,25 @@ begin
     raise exception 'The order for this payment could not be found.' using errcode = 'P0002';
   end if;
 
-  if v_attempt.status = 'reversed' then
+  v_previous_status := v_attempt.status;
+
+  if v_attempt.status = 'reversed' or p_status_code = 3 then
     v_next_status := 'reversed';
-  elsif v_order.status = 'cancelled' then
+  elsif p_status_code = 1 and (
+    v_order.status = 'cancelled'
+    or round(v_order.total_amount, 2) <> round(v_attempt.amount, 2)
+    or v_order.currency <> v_attempt.currency
+    or (v_order.payment_status = 'paid' and v_attempt.status <> 'completed')
+  ) then
+    -- A successful payment that no longer matches the order needs manual review.
     v_next_status := 'under_review';
   elsif p_status_code = 1 then
     v_next_status := 'completed';
   elsif p_status_code = 2 then
     v_next_status := case when v_attempt.status = 'completed' then 'completed' else 'failed' end;
-  elsif p_status_code = 3 then
-    v_next_status := 'reversed';
   else
     v_next_status := case
-      when v_attempt.status in ('completed', 'failed', 'reversed', 'expired') then v_attempt.status
+      when v_attempt.status in ('completed', 'failed', 'reversed', 'expired', 'under_review') then v_attempt.status
       else 'pending'
     end;
   end if;
@@ -195,23 +203,26 @@ begin
     v_event_type := 'payment.pending';
   end if;
 
-  insert into public.payment_events (
-    payment_attempt_id, organization_id, event_type, status_code, details
-  )
-  values (
-    v_attempt.id,
-    v_attempt.organization_id,
-    v_event_type,
-    p_status_code,
-    jsonb_build_object(
-      'merchant_reference', p_merchant_reference,
-      'payment_method', left(coalesce(p_payment_method, ''), 60),
-      'status_description', left(coalesce(p_status_description, ''), 180),
-      'confirmation_code', left(coalesce(p_confirmation_code, ''), 80)
+  if v_next_status is distinct from v_previous_status then
+    insert into public.payment_events (
+      payment_attempt_id, organization_id, event_type, status_code, details
     )
-  );
+    values (
+      v_attempt.id,
+      v_attempt.organization_id,
+      v_event_type,
+      p_status_code,
+      jsonb_build_object(
+        'merchant_reference', p_merchant_reference,
+        'payment_method', left(coalesce(p_payment_method, ''), 60),
+        'status_description', left(coalesce(p_status_description, ''), 180),
+        'confirmation_code', left(coalesce(p_confirmation_code, ''), 80)
+      )
+    );
+  end if;
 
-  if v_event_type in ('payment.completed', 'payment.requires_review') then
+  if v_next_status is distinct from v_previous_status
+     and v_event_type in ('payment.completed', 'payment.requires_review') then
     insert into public.audit_events (
       organization_id, actor_id, event_type, resource_type, resource_id, details
     )
