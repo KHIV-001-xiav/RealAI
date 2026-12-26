@@ -1,6 +1,6 @@
 import "server-only";
 
-import { isPesapalPendingPayment } from "@/lib/payments/rules";
+import { isPesapalPendingPayment, normalisePesapalStatusCode } from "@/lib/payments/rules";
 
 export type PesapalEnvironment = "sandbox" | "live";
 
@@ -215,7 +215,6 @@ export async function getPesapalTransactionStatus(input: {
   return result;
 }
 
-export function pesapalStatusCode(status: PesapalStatus): number {
-  const parsed = Number(status.status_code);
-  return Number.isInteger(parsed) && parsed >= 0 && parsed <= 3 ? parsed : 0;
+export function pesapalStatusCode(status: PesapalStatus): -1 | 0 | 1 | 2 | 3 {
+  return normalisePesapalStatusCode(status.status_code);
 }
