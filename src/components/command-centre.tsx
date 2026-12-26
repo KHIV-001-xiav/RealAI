@@ -557,6 +557,12 @@ export function CommandCentre({
 
   function reviewCommand(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (!command.trim()) {
+      // Make the primary Ask XiAV action voice-first: tapping it with an
+      // empty request starts listening instead of silently doing nothing.
+      void startListening();
+      return;
+    }
     void processCommand(command, usedVoice);
   }
 
@@ -689,7 +695,7 @@ export function CommandCentre({
               <path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3.5M8.5 21.5h7" />
             </svg>
           </button>
-          <button className="button button-primary command-review-button" type="submit" disabled={!command.trim() || running}>
+          <button className="button button-primary command-review-button" type="submit" disabled={running}>
             {running ? t("common.working") : t("talk.ask")}
           </button>
         </form>
