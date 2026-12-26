@@ -62,6 +62,11 @@ create index if not exists payment_attempts_provider_tracking_idx
   on public.payment_attempts (provider, provider_tracking_id)
   where provider_tracking_id is not null;
 
+-- A single live checkout attempt per order prevents duplicate customer charges.
+create unique index if not exists payment_attempts_one_active_per_order_uidx
+  on public.payment_attempts (order_id)
+  where status in ('created', 'pending');
+
 create table if not exists public.payment_events (
   id uuid primary key default gen_random_uuid(),
   payment_attempt_id uuid not null references public.payment_attempts (id) on delete restrict,
