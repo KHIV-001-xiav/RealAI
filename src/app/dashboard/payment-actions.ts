@@ -6,6 +6,7 @@ import { isSupabaseConfigured } from "@/lib/supabase/env";
 import { createPaymentAdminClient, getPaymentsSiteUrl } from "@/lib/payments/admin";
 import {
   createPublicPaymentToken,
+  decryptPaymentCredentials,
   encryptPaymentCredentials,
   hashPublicPaymentToken,
 } from "@/lib/payments/crypto";
@@ -352,9 +353,7 @@ export async function startPublicPesapalCheckout(input: {
       throw new Error("This business's online payment account is not available. Contact the business.");
     }
 
-    const credentials = (await import("@/lib/payments/crypto")).decryptPaymentCredentials(
-      connection.credentials_encrypted,
-    );
+    const credentials = decryptPaymentCredentials(connection.credentials_encrypted);
     const token = await authenticatePesapal(
       connection.environment as PesapalEnvironment,
       credentials,
