@@ -210,7 +210,7 @@ export default async function DashboardModulePage({
       const roleById = new Map(workspaces.map((workspace) => [workspace.id, workspace.role]));
       const items = ((approvalRows ?? []) as Array<Omit<ApprovalInboxItem, "workspace_name" | "can_decide">>).map((row) => ({
         ...row,
-        result: row.result && typeof row.result === "object" ? row.result as { message?: string } : null,
+        result: row.result && typeof row.result === "object" ? row.result as { message?: string; paymentUrl?: string } : null,
         workspace_name: workspaceById.get(row.organization_id)?.name ?? "Business workspace",
         can_decide: canDecideApprovals(roleById.get(row.organization_id) ?? ""),
       }));
@@ -268,7 +268,7 @@ export default async function DashboardModulePage({
             </div>
           </div>
           <CommandCentre
-            workspaces={workspaces.map((workspace) => ({ id: workspace.id, name: workspace.name }))}
+            workspaces={workspaces.map((workspace) => ({ id: workspace.id, name: workspace.name, role: workspace.role }))}
             products={agentProducts}
             initialCommand={typeof query.say === "string" ? query.say : ""}
           />
