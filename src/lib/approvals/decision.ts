@@ -105,6 +105,25 @@ export async function decideApprovalForActor(
     return { ok: false, message: "That approval action is not supported." };
   }
 
+  // Claim the pending request before running its action. This compare-and-set
+  // prevents two devices from executing the same approval at the same time.
+  const decidedAt = new Date().toISOString();
+  const { data: claimed, error: claimError } = await supabase
+    .from("approval_requests")
+    .update({
+      status: "approved",
+      decided_by: userId,
+      decided_at: decidedAt,
+    })
+    .eq("id", request.id)
+    .eq("status", "pending")
+    .select("id")
+    .maybeSingle();
+
+  if (claimError || !claimed) {
+    return { ok: false, message: "This request is already being handled or was decided elsewhere. Refresh the inbox." };
+  }
+
   const execution = await executeApprovedAction({
     supabase,
     organizationId: request.organization_id,
@@ -116,13 +135,11 @@ export async function decideApprovalForActor(
     .from("approval_requests")
     .update({
       status: execution.ok ? "executed" : "failed",
-      decided_by: userId,
-      decided_at: new Date().toISOString(),
       executed_at: execution.ok ? new Date().toISOString() : null,
       result: { message: execution.message, ...(execution.result ?? {}) },
     })
     .eq("id", request.id)
-    .eq("status", "pending")
+    .eq("status", "approved")
     .select("id")
     .maybeSingle();
 
