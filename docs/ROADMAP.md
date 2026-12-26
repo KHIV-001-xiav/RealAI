@@ -46,6 +46,24 @@
 - [ ] Add transaction, delivery and payment integrations only after trust and approval controls are proven.
 - [ ] Research and validate the first wholesale/agricultural product categories with real Ugandan businesses.
 
+## Phase 6 — Secure Merchant Payments (Uganda first)
+- [ ] Confirm Pesapal merchant onboarding, supported payment methods, settlement terms and fees with pilot businesses.
+- [ ] Build a provider adapter with Pesapal as the first hosted-checkout integration; keep the design extensible for future gateways.
+- [ ] Let each eligible business connect and test its own merchant account. Never pool business funds into a XiAV-owned account.
+- [ ] Store merchant credentials encrypted server-side; expose neither credentials nor encryption keys to browsers or mobile clients.
+- [ ] Add tenant-scoped payment attempts, payment-link tokens, provider references and immutable verification records.
+- [ ] Let a business review a customer request, confirm the final amount and stock, then create a time-limited payment link for that order.
+- [ ] Give customers a secure, mobile-first hosted checkout for MTN MoMo, Airtel Money and Visa/Mastercard when enabled for that merchant account.
+- [ ] Verify payment status server-to-server with the gateway. Do not trust browser redirects or webhook/IPN payloads as proof of payment.
+- [ ] Update order payment status only after verifying merchant reference, order reference, exact amount, currency and a completed provider transaction.
+- [ ] Make callbacks and retries idempotent; safely handle pending, failed, reversed, duplicate and late notifications.
+- [ ] Add a payment receipt, business transaction history and audit trail; keep cash-on-delivery/collection as an explicitly manual option.
+- [ ] Test sandbox success, failure, pending, duplicate callback, spoofed callback, amount/currency mismatch, expired link, tenant isolation and order cancellation.
+- [ ] Pilot with separate merchant accounts and real business owners before enabling production checkout broadly.
+- [ ] Publish live payments only after production credentials, webhook verification, merchant settlement and end-to-end tests are confirmed.
+
+Payment milestone scope and safeguards: `docs/PAYMENTS_MILESTONE.md`.
+
 ## Working rule
 
 Each milestone should be small enough to test. Do not mark a task complete until its implementation and verification evidence exist.
