@@ -4,6 +4,7 @@ import { useMemo, useState, useTransition } from "react";
 import {
   createOrderPaymentLink,
   disablePesapalConnection,
+  refreshPaymentAttemptStatus,
   savePesapalConnection,
 } from "@/app/dashboard/payment-actions";
 
@@ -26,6 +27,18 @@ type Order = {
   customer_name: string;
   created_at: string;
 };
+type PaymentAttempt = {
+  id: string;
+  organization_id: string;
+  order_id: string;
+  order_number: string;
+  status: string;
+  amount: number;
+  currency: string;
+  created_at: string;
+  expires_at: string;
+  provider_tracking_id: string | null;
+};
 
 function money(value: number, currency: string): string {
   try {
@@ -43,11 +56,13 @@ export function PaymentsSettingsPanel({
   workspaces,
   connections,
   orders,
+  attempts,
   serviceAvailable,
 }: {
   workspaces: Workspace[];
   connections: Connection[];
   orders: Order[];
+  attempts: PaymentAttempt[];
   serviceAvailable: boolean;
 }) {
   const [workspaceId, setWorkspaceId] = useState(workspaces[0]?.id ?? "");
@@ -58,6 +73,7 @@ export function PaymentsSettingsPanel({
   const [noticeError, setNoticeError] = useState(false);
   const [paymentLink, setPaymentLink] = useState("");
   const [busyOrder, setBusyOrder] = useState("");
+  const [busyAttempt, setBusyAttempt] = useState("");
   const [isPending, startTransition] = useTransition();
 
   const currentWorkspace = workspaces.find((item) => item.id === workspaceId);
@@ -67,6 +83,7 @@ export function PaymentsSettingsPanel({
     [orders, workspaceId],
   );
   const visibleConnections = connections.filter((item) => item.organization_id === workspaceId);
+  const visibleAttempts = attempts.filter((item) => item.organization_id === workspaceId);
 
   function showMessage(message: string, failed = false) {
     setNotice(message);
@@ -76,6 +93,9 @@ export function PaymentsSettingsPanel({
   function connectAccount(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!workspaceId || !consumerKey.trim() || !consumerSecret.trim() || isPending) return;
+    if (environment === "live" && !window.confirm(
+      "This connects a real Pesapal merchant account. Only continue after this business has completed Pesapal onboarding and received live API credentials. Real customer payments may be collected."
+    )) return;
     setNotice("");
     setPaymentLink("");
     startTransition(async () => {
@@ -115,6 +135,17 @@ export function PaymentsSettingsPanel({
       setBusyOrder("");
       showMessage(result.message, !result.ok);
       if (result.ok && result.url) setPaymentLink(result.url);
+    });
+  }
+
+  function refreshAttempt(attemptId: string) {
+    if (isPending) return;
+    setBusyAttempt(attemptId);
+    startTransition(async () => {
+      const result = await refreshPaymentAttemptStatus({ attemptId });
+      setBusyAttempt("");
+      showMessage(result.message, !result.ok);
+      if (result.ok) window.location.reload();
     });
   }
 
@@ -248,6 +279,56 @@ export function PaymentsSettingsPanel({
               </form>
             ) : (
               <p className="module-helper">Only this business's owner or admin can connect or disable a payment account.</p>
+            )}
+          </div>
+
+          <div className="module-card" style={{ marginTop: 16 }}>
+            <p className="eyebrow">PAYMENT ACTIVITY</p>
+            <h2>Recent customer payments</h2>
+            <p className="muted">
+              XiAV checks pending transactions with Pesapal. Staff cannot manually mark an online transaction as paid.
+            </p>
+            {visibleAttempts.length ? (
+              <div className="payments-order-list">
+                {visibleAttempts.map((attempt) => {
+                  const canRefresh = ["pending", "failed", "reversed", "under_review"].includes(attempt.status);
+                  const expired = attempt.status === "created" && new Date(attempt.expires_at).getTime() <= Date.now();
+                  const label = expired ? "Payment link expired" :
+                    attempt.status === "created" ? "Link created · awaiting customer" :
+                    attempt.status === "pending" ? "Payment pending" :
+                    attempt.status === "completed" ? "Payment verified" :
+                    attempt.status === "failed" ? "Payment failed" :
+                    attempt.status === "reversed" ? "Payment reversed" :
+                    attempt.status === "under_review" ? "Needs review" : attempt.status;
+                  const tone = attempt.status === "completed"
+                    ? "module-status module-status-active"
+                    : ["failed", "reversed", "under_review"].includes(attempt.status)
+                      ? "module-status module-status-warning"
+                      : "module-status";
+                  return (
+                    <article className="payments-order-row" key={attempt.id}>
+                      <div>
+                        <strong>{attempt.order_number}</strong>
+                        <p>{money(attempt.amount, attempt.currency)}</p>
+                        <span className={tone}>{label}</span>
+                        <p className="module-helper">{new Date(attempt.created_at).toLocaleString("en-UG")}</p>
+                      </div>
+                      {canRefresh && (
+                        <button
+                          className="button button-secondary"
+                          type="button"
+                          disabled={!serviceAvailable || isPending || busyAttempt === attempt.id}
+                          onClick={() => refreshAttempt(attempt.id)}
+                        >
+                          {busyAttempt === attempt.id ? "Checking…" : "Check status"}
+                        </button>
+                      )}
+                    </article>
+                  );
+                })}
+              </div>
+            ) : (
+              <p className="module-helper">No payment attempts have been created for this business yet.</p>
             )}
           </div>
 
