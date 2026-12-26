@@ -15,6 +15,7 @@ import {
 } from "@/app/dashboard/record-actions";
 import { validateApprovalPayload, type ApprovalActionType } from "@/lib/approvals/payloads";
 import { executePublishListing, executeSendPurchaseOrder } from "@/app/dashboard/loop-actions";
+import { createOrderPaymentLink } from "@/app/dashboard/payment-actions";
 
 function asString(value: unknown): string {
   return typeof value === "string" ? value : "";
@@ -130,6 +131,17 @@ export async function executeApprovedAction(input: {
         "unpaid" | "partially_paid" | "paid" | "refunded" | "under_review";
       const result = await recordOrderPaymentStatus(asString(input.payload.orderId), status);
       return { ok: result.ok, message: result.message };
+    }
+    case "create_payment_link": {
+      const result = await createOrderPaymentLink({
+        orderId: asString(input.payload.orderId),
+        environment: asString(input.payload.environment) as "sandbox" | "live",
+      });
+      return {
+        ok: result.ok,
+        message: result.message,
+        ...(result.url ? { result: { paymentUrl: result.url } } : {}),
+      };
     }
     case "publish_listing": {
       const result = await executePublishListing({
