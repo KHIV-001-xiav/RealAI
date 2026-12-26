@@ -2,7 +2,11 @@ import "server-only";
 
 import { createPaymentAdminClient } from "@/lib/payments/admin";
 import { decryptPaymentCredentials } from "@/lib/payments/crypto";
-import { paymentAmountMatches, paymentCurrencyMatches } from "@/lib/payments/rules";
+import {
+  isPesapalPendingPayment,
+  paymentAmountMatches,
+  paymentCurrencyMatches,
+} from "@/lib/payments/rules";
 import {
   authenticatePesapal,
   getPesapalTransactionStatus,
@@ -66,8 +70,7 @@ export async function verifyPesapalPayment(
   });
 
   const statusCode = pesapalStatusCode(providerStatus);
-  const isPendingPayment = statusCode === 0 &&
-    /pending payment/i.test(providerStatus.error?.message ?? "");
+  const isPendingPayment = isPesapalPendingPayment(statusCode, providerStatus.error?.message);
 
   // A pending mobile-money prompt may return only status_code 0 and the
   // "Pending Payment" error. This can only record pending, never paid.
