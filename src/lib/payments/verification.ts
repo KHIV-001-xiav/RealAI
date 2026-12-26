@@ -69,7 +69,35 @@ export async function verifyPesapalPayment(
     trackingId,
   });
 
+  const statusCode = pesapalStatusCode(providerStatus);
+  const isPendingPayment = statusCode === 0 &&
+    /pending payment/i.test(providerStatus.error?.message ?? "");
+
+  // A pending mobile-money prompt may return only status_code 0 and the
+  // "Pending Payment" error. This can only record pending, never paid.
+  if (isPendingPayment) {
+    const { data: pendingResult, error: pendingError } = await admin.rpc(
+      "apply_verified_pesapal_payment",
+      {
+        p_attempt_id: attempt.id,
+        p_merchant_reference: merchantReference,
+        p_tracking_id: trackingId,
+        p_status_code: 0,
+        p_amount: Number(attempt.amount),
+        p_currency: String(attempt.currency).toUpperCase(),
+        p_confirmation_code: null,
+        p_payment_method: null,
+        p_status_description: "Pending Payment",
+      },
+    );
+    if (pendingError || !pendingResult || pendingResult.status !== "pending") {
+      throw new Error("XiAV could not safely record the pending payment state.");
+    }
+    return { attemptId: attempt.id, status: "pending" };
+  }
+
   if (
+    statusCode === 0 ||
     providerStatus.order_tracking_id !== trackingId ||
     providerStatus.merchant_reference !== merchantReference ||
     !paymentAmountMatches(providerStatus.amount, Number(attempt.amount)) ||
@@ -78,7 +106,6 @@ export async function verifyPesapalPayment(
     throw new Error("Pesapal's verified transaction details do not match this XiAV order.");
   }
 
-  const statusCode = pesapalStatusCode(providerStatus);
   const { data: result, error: applyError } = await admin.rpc(
     "apply_verified_pesapal_payment",
     {
