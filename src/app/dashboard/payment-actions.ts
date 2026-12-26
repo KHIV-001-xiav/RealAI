@@ -307,7 +307,7 @@ export async function renewCreatedPaymentLink(input: {
     const admin = createPaymentAdminClient();
     const { data: attempt, error } = await admin
       .from("payment_attempts")
-      .select("id,organization_id,order_id,environment,status,amount,currency,provider_tracking_id")
+      .select("id,organization_id,order_id,environment,status,amount,currency,provider_tracking_id,redirect_url")
       .eq("id", input.attemptId)
       .maybeSingle();
 
@@ -319,8 +319,11 @@ export async function renewCreatedPaymentLink(input: {
       ["owner", "admin", "manager", "staff"],
     );
 
-    if (attempt.status !== "created" || attempt.provider_tracking_id) {
-      throw new Error("This payment link has already started checkout or is no longer active. Check its status instead of replacing it.");
+    const isUnusedLink = attempt.status === "created" && !attempt.provider_tracking_id;
+    const isInFlightCheckout = attempt.status === "pending" &&
+      Boolean(attempt.provider_tracking_id) && Boolean(attempt.redirect_url);
+    if (!isUnusedLink && !isInFlightCheckout) {
+      throw new Error("This payment link has already been completed or is no longer active.");
     }
 
     const { data: order, error: orderError } = await auth.supabase
@@ -340,30 +343,37 @@ export async function renewCreatedPaymentLink(input: {
       throw new Error("This order is no longer awaiting this payment. Contact the business before sharing another link.");
     }
 
-    const { data: connection, error: connectionError } = await admin
-      .from("payment_connections")
-      .select("enabled,status")
-      .eq("organization_id", attempt.organization_id)
-      .eq("provider", "pesapal")
-      .eq("environment", attempt.environment)
-      .maybeSingle();
+    if (isUnusedLink) {
+      const { data: connection, error: connectionError } = await admin
+        .from("payment_connections")
+        .select("enabled,status")
+        .eq("organization_id", attempt.organization_id)
+        .eq("provider", "pesapal")
+        .eq("environment", attempt.environment)
+        .maybeSingle();
 
-    if (connectionError || !connection || connection.enabled !== true || connection.status !== "active") {
-      throw new Error("Reconnect this business's Pesapal " + attempt.environment + " account before renewing the link.");
+      if (connectionError || !connection || connection.enabled !== true || connection.status !== "active") {
+        throw new Error("Reconnect this business's Pesapal " + attempt.environment + " account before renewing the link.");
+      }
     }
 
     const token = createPublicPaymentToken();
     const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
-    const { data: renewed, error: updateError } = await admin
+    let update = admin
       .from("payment_attempts")
       .update({
         public_token_hash: hashPublicPaymentToken(token),
-        expires_at: expiresAt,
+        ...(isUnusedLink ? { expires_at: expiresAt } : {}),
         updated_at: new Date().toISOString(),
       })
       .eq("id", attempt.id)
-      .eq("status", "created")
-      .is("provider_tracking_id", null)
+      .eq("status", attempt.status);
+
+    update = attempt.provider_tracking_id
+      ? update.eq("provider_tracking_id", attempt.provider_tracking_id)
+      : update.is("provider_tracking_id", null);
+
+    const { data: renewed, error: updateError } = await update
       .select("id")
       .maybeSingle();
 
@@ -382,7 +392,9 @@ export async function renewCreatedPaymentLink(input: {
 
     return {
       ok: true,
-      message: "A fresh payment link is ready. The previous unused link has been invalidated.",
+      message: isInFlightCheckout
+        ? "A fresh share link is ready for the existing Pesapal checkout. No new payment attempt was created."
+        : "A fresh payment link is ready. The previous unused link has been invalidated.",
       url: getPaymentsSiteUrl() + "/pay/" + token,
     };
   } catch (error) {
@@ -423,15 +435,9 @@ export async function startPublicPesapalCheckout(input: {
       .maybeSingle();
 
     if (attemptError || !attempt || attempt.provider !== "pesapal") throw new Error("This payment link could not be found.");
-    if (new Date(attempt.expires_at).getTime() <= Date.now() || attempt.status === "expired") {
-      throw new Error("This payment link has expired. Contact the business for a new link.");
-    }
     if (attempt.status === "completed") throw new Error("This order has already been paid.");
     if (attempt.status === "reversed" || attempt.status === "under_review" || attempt.status === "failed") {
       throw new Error("This payment attempt is no longer active. Contact the business for assistance.");
-    }
-    if (attempt.status === "pending" && attempt.redirect_url) {
-      return { ok: true, url: attempt.redirect_url, message: "Returning to the existing Pesapal checkout." };
     }
 
     const { data: order, error: orderError } = await admin
@@ -452,6 +458,16 @@ export async function startPublicPesapalCheckout(input: {
       throw new Error("The confirmed order amount or currency has changed. Contact the business for a corrected payment link.");
     }
 
+    if (attempt.status === "pending") {
+      if (attempt.redirect_url && attempt.provider_tracking_id) {
+        return { ok: true, url: attempt.redirect_url, message: "Returning to the existing Pesapal checkout." };
+      }
+      throw new Error("This checkout has already started. Contact the business before attempting another payment.");
+    }
+
+    if (new Date(attempt.expires_at).getTime() <= Date.now() || attempt.status === "expired") {
+      throw new Error("This payment link has expired. Contact the business for a new link.");
+    }
     const { data: connection, error: connectionError } = await admin
       .from("payment_connections")
       .select("credentials_encrypted,environment,ipn_id,enabled,status")
