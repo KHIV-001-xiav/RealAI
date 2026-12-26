@@ -21,7 +21,7 @@ export default async function LoginPage() {
     <main className="auth-layout">
       <section className="auth-aside">
         <Link className="brand-lockup auth-brand-lockup" href="/" aria-label={messages.common.xiavHome}>
-          <Image src="/xiav-logo.svg" alt="XiAV — Intelligence, Innovation, Impact" width={174} height={62} priority unoptimized />
+          <Image src="/xiav-primary-logo.webp" alt="XiAV — Intelligence, Innovation, Impact" width={174} height={62} priority unoptimized />
         </Link>
         <div className="auth-aside-copy">
           <span className="eyebrow">{messages.auth.madeFor}</span>
