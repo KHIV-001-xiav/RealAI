@@ -15,3 +15,9 @@ export function normalisePesapalStatusCode(value: unknown): 0 | 1 | 2 | 3 {
     ? parsed as 0 | 1 | 2 | 3
     : 0;
 }
+
+export function isPesapalPendingPayment(statusCode: unknown, errorMessage: unknown): boolean {
+  return Number(statusCode) === 0 &&
+    typeof errorMessage === "string" &&
+    errorMessage.trim().toLowerCase() === "pending payment";
+}
