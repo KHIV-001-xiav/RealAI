@@ -114,8 +114,14 @@ export default async function PublicPaymentPage({
         ) : attempt.status === "pending" ? (
           <div className="public-store-result">
             <strong>Payment processing</strong>
-            <p>Pesapal is still processing this payment. Do not pay again. The business will be updated after provider verification.</p>
+            <p>Pesapal is still processing this payment. You can return to the same secure checkout below. Do not start a second payment.</p>
           </div>
+          <PaymentCheckoutForm
+            token={token}
+            initialName={attempt.customer_name}
+            initialPhone={attempt.customer_phone ?? ""}
+            initialEmail={attempt.customer_email ?? ""}
+          />
         ) : (
           <>
             <p className="muted">
