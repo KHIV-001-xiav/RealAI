@@ -62,7 +62,9 @@ export default async function PublicPaymentPage({
   }
 
   if (!attempt || !order || !business) notFound();
-  const expired = new Date(attempt.expires_at).getTime() <= Date.now() || attempt.status === "expired";
+  const expired = attempt.status !== "pending" && (
+    new Date(attempt.expires_at).getTime() <= Date.now() || attempt.status === "expired"
+  );
   const paid = attempt.status === "completed" || order.payment_status === "paid";
   const unavailable = expired || paid || ["failed", "reversed", "under_review"].includes(attempt.status);
 
