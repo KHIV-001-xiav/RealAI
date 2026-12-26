@@ -23,8 +23,8 @@ test("unknown Pesapal status codes cannot be interpreted as completed", () => {
   assert.equal(normalisePesapalStatusCode(1), 1);
   assert.equal(normalisePesapalStatusCode("2"), 2);
   assert.equal(normalisePesapalStatusCode(3), 3);
-  assert.equal(normalisePesapalStatusCode(9), 0);
-  assert.equal(normalisePesapalStatusCode("completed"), 0);
+  assert.equal(normalisePesapalStatusCode(9), -1);
+  assert.equal(normalisePesapalStatusCode("completed"), -1);
 });
 
 test("only Pesapal's explicit Pending Payment result remains pending", async () => {
