@@ -182,9 +182,10 @@ export function PaymentsSettingsPanel({
           <h2>XiAV payment backend needs configuration</h2>
           <p>
             Before a business can connect Pesapal, the platform administrator must add
-            <code> SUPABASE_SERVICE_ROLE_KEY </code> and <code> XIAV_PAYMENT_ENCRYPTION_KEY </code>
-            as server-only Vercel environment variables, then apply the new XiAV payment migration.
-            Do not put these values in browser-visible settings.
+            <code> SUPABASE_SECRET_KEY </code> (preferred) or <code> SUPABASE_SERVICE_ROLE_KEY </code>
+            as a Sensitive, server-only Vercel environment variable. XiAV's encryption key is already
+            provisioned and the payment database migrations are applied. Never put the Supabase secret
+            in browser-visible settings or Git.
           </p>
         </div>
       )}
