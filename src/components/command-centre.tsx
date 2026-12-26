@@ -8,6 +8,7 @@ import { isProductCreationCommand, parseProductDraft, type SpokenProductDraft } 
 import { speechRecognitionLang } from "@/lib/speech/pick-voice";
 import { speakXiavText, stopXiavSpeech, sunbirdSpeechConfigured, transcribeRecordedSpeech } from "@/lib/speech/play-xiav-speech";
 import { useI18n } from "@/components/i18n-provider";
+import { resolveVoiceApprovalCommand } from "@/lib/approvals/voice-decision";
 
 type SpeechAlternative = { transcript: string };
 type SpeechResult = { [index: number]: SpeechAlternative; isFinal: boolean };
@@ -379,6 +380,33 @@ export function CommandCentre({
     if (!text || running) return;
     stopXiavSpeech();
     setSpeaking(false);
+
+    // A spoken approval is resolved only against the pending actions currently
+    // displayed in this workspace. Multiple requests are never guessed.
+    const voiceApproval = fromVoice ? resolveVoiceApprovalCommand(text, pendingActionRequests) : null;
+    if (voiceApproval) {
+      setCommand("");
+      if (voiceApproval.kind === "decision") {
+        void decidePreparedAction(voiceApproval.approvalId, voiceApproval.decision);
+        return;
+      }
+      if (voiceApproval.kind === "confirm-required") {
+        const confirmation = "This will create a payment link for " + voiceApproval.title +
+          ". It will not charge the customer or send the link. To proceed, say: confirm payment link. To stop, say: reject.";
+        setReply(confirmation);
+        setNotice("Payment link needs a second, explicit voice confirmation.");
+        void speakCleanText(confirmation);
+        return;
+      }
+      const message = voiceApproval.kind === "ambiguous"
+        ? "You have more than one action waiting. Please review the actions and choose one before approving."
+        : "There is no matching pending action to approve or reject. Ask XiAV to prepare the action first.";
+      setReply(message);
+      setNotice(message);
+      void speakCleanText(message);
+      return;
+    }
+
     setPendingActionRequests([]);
     setPaymentUrl("");
 
