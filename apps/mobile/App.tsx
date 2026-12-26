@@ -384,6 +384,7 @@ export default function App() {
       onPrepareStock={(product, quantity) => {
         setReceiptProduct(product); setReceiptQty(String(quantity)); setReceiptNote(""); setReceiptModal(true);
       }}
+      onOpenApprovals={() => setTab("approvals")}
     />
   </PageScroll>;
   const approvalsPage=()=> <PageScroll>
