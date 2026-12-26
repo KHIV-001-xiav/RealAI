@@ -520,7 +520,10 @@ export function CommandCentre({
     try {
       const result = await decideApprovalRequest({ approvalId, decision });
       setReply(result.message);
-      setPendingActionRequests((current) => current.filter((item) => item.id !== approvalId));
+      const actionWasClosed = result.ok || result.message.includes("marked failed");
+      if (actionWasClosed) {
+        setPendingActionRequests((current) => current.filter((item) => item.id !== approvalId));
+      }
       if (result.paymentUrl) {
         setPaymentUrl(result.paymentUrl);
         setNotice("Your payment link is ready. XiAV has not sent it to the customer.");
@@ -656,23 +659,25 @@ export function CommandCentre({
                 <p>{item.explanation}</p>
                 <small>{item.actionType.replaceAll("_", " ")}</small>
                 <div className="customer-approval-actions">
-                  <button
-                    type="button"
-                    className="button button-secondary"
-                    disabled={Boolean(decidingApprovalId)}
-                    onClick={() => void decidePreparedAction(item.id, "rejected")}
-                  >
-                    Reject
-                  </button>
                   {canApprovePreparedActions ? (
-                    <button
-                      type="button"
-                      className="button button-primary"
-                      disabled={Boolean(decidingApprovalId)}
-                      onClick={() => void decidePreparedAction(item.id, "approved")}
-                    >
-                      {decidingApprovalId === item.id ? "Working…" : item.actionType === "create_payment_link" ? "Approve & create link" : "Approve & continue"}
-                    </button>
+                    <>
+                      <button
+                        type="button"
+                        className="button button-secondary"
+                        disabled={Boolean(decidingApprovalId)}
+                        onClick={() => void decidePreparedAction(item.id, "rejected")}
+                      >
+                        Reject
+                      </button>
+                      <button
+                        type="button"
+                        className="button button-primary"
+                        disabled={Boolean(decidingApprovalId)}
+                        onClick={() => void decidePreparedAction(item.id, "approved")}
+                      >
+                        {decidingApprovalId === item.id ? "Working…" : item.actionType === "create_payment_link" ? "Approve & create link" : "Approve & continue"}
+                      </button>
+                    </>
                   ) : (
                     <a className="button button-secondary" href="/dashboard/approvals">Waiting for an owner or manager</a>
                   )}
