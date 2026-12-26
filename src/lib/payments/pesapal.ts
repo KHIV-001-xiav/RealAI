@@ -38,7 +38,7 @@ function baseUrl(environment: PesapalEnvironment): string {
     : "https://pay.pesapal.com/v3";
 }
 
-async function readJson<T>(response: Response): Promise<T> {
+async function readJson<T>(response: Response, allowProviderError = false): Promise<T> {
   const body = await response.text();
   let parsed: unknown;
   try {
@@ -50,7 +50,7 @@ async function readJson<T>(response: Response): Promise<T> {
     throw new Error("Pesapal could not process the request. Check the merchant account and try again.");
   }
   const value = parsed as { status?: string; error?: { message?: string } | null };
-  if (value.status === "500" || value.error) {
+  if (!allowProviderError && (value.status === "500" || value.error)) {
     throw new Error(
       typeof value.error?.message === "string"
         ? value.error.message.slice(0, 180)
@@ -63,6 +63,7 @@ async function readJson<T>(response: Response): Promise<T> {
 async function request<T>(
   url: string,
   init: RequestInit,
+  allowProviderError = false,
 ): Promise<T> {
   let response: Response;
   try {
@@ -74,7 +75,7 @@ async function request<T>(
   } catch {
     throw new Error("Could not reach Pesapal. Check the connection and retry.");
   }
-  return readJson<T>(response);
+  return readJson<T>(response, allowProviderError);
 }
 
 export async function authenticatePesapal(
@@ -190,13 +191,19 @@ export async function getPesapalTransactionStatus(input: {
 }): Promise<PesapalStatus> {
   const url = new URL(baseUrl(input.environment) + "/api/Transactions/GetTransactionStatus");
   url.searchParams.set("orderTrackingId", input.trackingId);
-  return request<PesapalStatus>(url.toString(), {
+  const result = await request<PesapalStatus>(url.toString(), {
     method: "GET",
     headers: {
       Authorization: "Bearer " + input.token,
       Accept: "application/json",
     },
-  });
+  }, true);
+
+  const pending = /pending payment/i.test(result.error?.message ?? "");
+  if ((result.status === "500" || result.error) && !pending) {
+    throw new Error("Pesapal could not verify this transaction reference.");
+  }
+  return result;
 }
 
 export function pesapalStatusCode(status: PesapalStatus): number {
