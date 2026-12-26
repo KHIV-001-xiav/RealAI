@@ -47,14 +47,28 @@ export function MobileApprovalsInbox({
   const refresh = useCallback(async () => {
     setLoading(true);
     try {
-      const { data, error } = await supabase
-        .from("approval_requests")
-        .select("id,requested_by,action_type,status,title,explanation,created_at,decided_at,result")
-        .eq("organization_id", workspace.id)
-        .order("created_at", { ascending: false })
-        .limit(60);
-      if (error) throw error;
-      setItems((data ?? []) as ApprovalRow[]);
+      const selection = "id,requested_by,action_type,status,title,explanation,created_at,decided_at,result";
+      const [pendingResult, historyResult] = await Promise.all([
+        supabase
+          .from("approval_requests")
+          .select(selection)
+          .eq("organization_id", workspace.id)
+          .eq("status", "pending")
+          .order("created_at", { ascending: false })
+          .limit(100),
+        supabase
+          .from("approval_requests")
+          .select(selection)
+          .eq("organization_id", workspace.id)
+          .neq("status", "pending")
+          .order("created_at", { ascending: false })
+          .limit(20),
+      ]);
+      if (pendingResult.error || historyResult.error) throw pendingResult.error || historyResult.error;
+      setItems([
+        ...((pendingResult.data ?? []) as ApprovalRow[]),
+        ...((historyResult.data ?? []) as ApprovalRow[]),
+      ]);
     } catch {
       setNotice("XiAV could not load this business's approval inbox. Check your connection and try again.");
     } finally {
@@ -172,11 +186,15 @@ export function MobileApprovalsInbox({
           return (
             <Panel key={item.id}>
               <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
-                <Badge tone={statusTone}>{item.status.replaceAll("_", " ")}</Badge>
+                <Badge tone={statusTone}>{item.status === "approved" ? "approved · processing" : item.status.replaceAll("_", " ")}</Badge>
                 <Text style={{ color: palette.subtle, fontSize: 10 }}>{readableDate(item.decided_at || item.created_at)}</Text>
               </View>
               <Text style={{ color: palette.text, fontSize: 13, fontWeight: "800" }}>{item.title}</Text>
-              <Text style={{ color: palette.muted, fontSize: 12, lineHeight: 18 }}>{item.result?.message || item.explanation}</Text>
+              <Text style={{ color: palette.muted, fontSize: 12, lineHeight: 18 }}>
+                {item.status === "approved"
+                  ? "This action was approved and may still be processing. Do not approve it again."
+                  : item.result?.message || item.explanation}
+              </Text>
               {paymentUrl ? (
                 <View style={{ gap: 8, padding: 11, borderRadius: 12, borderWidth: 1, borderColor: palette.line, backgroundColor: palette.background }}>
                   <Text style={{ color: palette.green, fontSize: 11, fontWeight: "800" }}>Payment link ready</Text>
