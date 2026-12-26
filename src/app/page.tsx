@@ -37,7 +37,7 @@ export default async function HomePage() {
       />
       <nav className="landing-nav">
         <Link className="brand-lockup landing-brand" href="/" aria-label={messages.common.xiavHome}>
-          <Image src="/xiav-logo.svg" alt="XiAV — Intelligence, Innovation, Impact" width={174} height={62} priority unoptimized />
+          <Image src="/xiav-primary-logo.webp" alt="XiAV — Intelligence, Innovation, Impact" width={174} height={62} priority unoptimized />
         </Link>
         <div className="landing-nav-actions">
           <Link className="landing-feature-link" href="#features">{messages.landing.explore}</Link>
@@ -179,7 +179,7 @@ export default async function HomePage() {
 
       <footer className="landing-footer">
         <Link href="/" aria-label={messages.common.xiavHome}>
-          <Image src="/xiav-logo.svg" alt="XiAV" width={112} height={40} unoptimized />
+          <Image src="/xiav-primary-logo.webp" alt="XiAV" width={112} height={40} unoptimized />
         </Link>
         <span>{messages.landing.version}</span>
         <Link href="/login">{messages.landing.signIn}</Link>
