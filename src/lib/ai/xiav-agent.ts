@@ -4,6 +4,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { resolveXiAVAIProvider } from "@/lib/ai/provider";
 import { validateApprovalPayload, type ApprovalActionType } from "@/lib/approvals/payloads";
 import { createPaymentAdminClient } from "@/lib/payments/admin";
+import { resolveVoicePaymentEnvironment } from "@/lib/payments/voice-intent";
 
 type XiAVWorkspace = {
   id: string;
@@ -729,14 +730,11 @@ export async function runXiAVAgent(input: {
             return { queued: false, error: "This order does not have a valid amount and currency." };
           }
 
-          const explicitlyRequestsLive =
-            /\\b(?:create|make|prepare|generate|request)\\b/i.test(prompt) &&
-            /\\b(?:live|real|production)\\b/i.test(prompt) &&
-            /\\b(?:payment|checkout|pesapal|link)\\b/i.test(prompt);
-          if (environment === "live" && !explicitlyRequestsLive) {
-            return { queued: false, error: "Live checkout needs an explicit live-payment instruction from the owner. Ask for a sandbox link or clearly say you want a live payment link." };
+          const environmentChoice = resolveVoicePaymentEnvironment(prompt, environment);
+          if (!environmentChoice.ok) {
+            return { queued: false, error: environmentChoice.message };
           }
-          const selectedEnvironment: "sandbox" | "live" = explicitlyRequestsLive ? "live" : "sandbox";
+          const selectedEnvironment = environmentChoice.environment;
 
           try {
             const admin = createPaymentAdminClient();
