@@ -173,14 +173,6 @@ export default async function MarketplacePage({ searchParams }: { searchParams: 
           Discover products from published XiAV businesses. Compare real listings and contact sellers for personal purchases or bulk orders.
         </p>
         <MarketplaceSearchForm initialQuery={query} />
-        {(category || sellerSlug || requestedCurrency) && (
-          <form className="marketplace-search-preserved-filters" action="/marketplace" method="get">
-            <input type="hidden" name="q" value={query} />
-            {category && <input type="hidden" name="category" value={category} />}
-            {sellerSlug && <input type="hidden" name="seller" value={sellerSlug} />}
-            {requestedCurrency && <input type="hidden" name="currency" value={requestedCurrency} />}
-          </form>
-        )}
         <p className="marketplace-access-note">Browse freely. Sign in only when you need an account for a later feature.</p>
       </section>
 
