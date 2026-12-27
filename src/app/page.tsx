@@ -40,6 +40,7 @@ export default async function HomePage() {
           <Image src="/xiav-primary-logo.webp" alt="XiAV — Intelligence, Innovation, Impact" width={174} height={62} priority unoptimized />
         </Link>
         <div className="landing-nav-actions">
+          <Link className="landing-feature-link" href="/marketplace">Marketplace</Link>
           <Link className="landing-feature-link" href="#features">{messages.landing.explore}</Link>
           <LanguageGlobe />
           <Link className="nav-login" href="/login">{messages.landing.signIn}</Link>
