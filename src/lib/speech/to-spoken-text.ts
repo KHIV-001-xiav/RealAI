@@ -32,6 +32,10 @@ function spokenCurrency(amountRaw: string, code: string): string {
 function stripMarkdown(text: string): string {
   let value = text.replace(/\r\n/g, "\n");
 
+  // Undo escaped Markdown characters before stripping formatting. Model output
+  // sometimes escapes asterisks and underscores, which otherwise leak into TTS.
+  value = value.replace(/\\([^\p{L}\p{N}\s])/gu, "$1");
+
   value = value.replace(/```[\s\S]*?```/g, " ");
   value = value.replace(/`([^`]+)`/g, "$1");
   value = value.replace(/!\[([^\]]*)\]\([^)]+\)/g, "$1");
@@ -47,7 +51,7 @@ function stripMarkdown(text: string): string {
   value = value.replace(/[*_~`#]+/g, " ");
 
   const lines = value.split("\n").map((line) => {
-    const bullet = line.match(/^\s*(?:[-*+]|\d+[.)])\s+(.*)$/);
+    const bullet = line.match(/^\s*(?:[-*+•·▪▫◦‣⁃]|\d+[.)])\s+(.*)$/);
     if (!bullet) return line.trim();
     const item = bullet[1].trim().replace(/[.;:]+$/, "");
     return item ? item + "." : "";
@@ -100,8 +104,11 @@ export function toSpokenText(input: string): string {
   text = stripUrlsAndIds(text);
   text = text.replace(EMOJI_PATTERN, " ");
   text = speakCurrencies(text);
-  text = text.replace(/[–—]/g, " ");
-  text = text.replace(/-{2,}/g, " ");
+  // Keep the words and figures, but never ask the voice to announce visual
+  // decoration such as arrows, diamonds, icon glyphs or mathematical signs.
+  text = text.replace(/[\u2022\u00b7\u2190-\u21ff\u2200-\u23ff\u25a0-\u25ff\u2600-\u26ff\u2700-\u27bf]/gu, " ");
+  // Convert visible dash variants and hyphenated compounds into natural pauses.
+  text = text.replace(/[\u2010-\u2015\u2212-]/gu, " ");
   text = text.replace(/\s+/g, " ").trim();
   text = text.replace(/\s+([,.!?])/g, "$1");
   return text;
