@@ -39,16 +39,16 @@ test("speech cleaner turns tables and pipes into plain words", () => {
 
 
 test("speech cleaner removes escaped Markdown, arrows, icon glyphs and spoken dash names", () => {
-  const spoken = toSpokenText(String.raw\`\*\*Luxur\*\* → ↗Coming later
+  const spoken = toSpokenText(String.raw`\*\*Luxur\*\* → ↗Coming later
 - Bottles – 0 in stock
 ◇Drafts for you to check
-⌘Can answer now\`);
+⌘Can answer now`);
   assert.match(spoken, /Luxur/);
   assert.match(spoken, /Coming later/);
   assert.match(spoken, /Bottles 0 in stock/);
   assert.match(spoken, /Drafts for you to check/);
   assert.match(spoken, /Can answer now/);
-  for (const symbol of ["\\\\", "*", "→", "↗", "–", "◇", "⌘", "dash", "arrow"]) {
+  for (const symbol of ["\\", "*", "→", "↗", "–", "◇", "⌘", "dash", "arrow"]) {
     assert.equal(spoken.includes(symbol), false, \`spoken output retained \${symbol}\`);
   }
 });
