@@ -4315,3 +4315,43 @@ body {
   .marketplace-search { gap: 8px; }
   .marketplace-mic-button { min-height: 46px; }
 }
+
+
+/* Seller context and direct contact on public marketplace cards */
+.marketplace-seller-details {
+  display: grid;
+  gap: 5px;
+  min-height: 32px;
+}
+.marketplace-seller-description {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+  margin: 0;
+  color: var(--muted, #9caabd);
+  font-size: 12px;
+  line-height: 1.45;
+}
+.marketplace-whatsapp-link {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 40px;
+  border: 1px solid rgba(72, 194, 133, .42);
+  border-radius: 10px;
+  padding: 8px 11px;
+  color: #b8f0d1;
+  background: rgba(31, 143, 91, .12);
+  font-size: 12px;
+  font-weight: 650;
+  text-decoration: none;
+}
+.marketplace-whatsapp-link:hover,
+.marketplace-whatsapp-link:focus-visible {
+  border-color: rgba(72, 194, 133, .75);
+  background: rgba(31, 143, 91, .2);
+  outline: 2px solid rgba(72, 194, 133, .22);
+  outline-offset: 2px;
+}
