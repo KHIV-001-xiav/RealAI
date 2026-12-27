@@ -23,6 +23,7 @@ export const NAV_ITEMS = [
   { id: "inventory", label: "My stock", shortLabel: "Stock", href: "/dashboard/inventory", color: "#1E6BFF" },
   { id: "orders", label: "Orders", shortLabel: "Orders", href: "/dashboard/orders", color: "#3B82F6" },
   { id: "customers", label: "Customers", shortLabel: "Customers", href: "/dashboard/customers", color: "#2563EB" },
+  { id: "trade-network", label: "Trade Network", shortLabel: "Trade", href: "/dashboard/trade-network", color: "#0EA5A4" },
   { id: "riders", label: "Riders", shortLabel: "Riders", href: "/dashboard/riders", color: "#22D3EE" },
   { id: "suppliers", label: "My suppliers", shortLabel: "Suppliers", href: "/dashboard/suppliers", color: "#7C5CFF" },
   { id: "supplies", label: "Supplies", shortLabel: "Supplies", href: "/dashboard/supplies", color: "#6366F1" },
