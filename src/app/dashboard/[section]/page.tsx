@@ -15,6 +15,7 @@ import { resolveCurrency } from "@/lib/money/currency";
 import { PhotoListingForm } from "@/components/photo-listing-form";
 import { OrdersLoopList } from "@/components/orders-loop-list";
 import { ShopLoopManager } from "@/components/shop-loop-manager";
+import { WholesaleTradeNetwork } from "@/components/wholesale-trade-network";
 import type { OrderLoopInfo } from "@/components/order-loop-panel";
 import { getRequestMessages } from "@/lib/i18n/server";
 import { preferredPersonName } from "@/lib/profile/prefs";
@@ -46,8 +47,34 @@ type OrderItemRow = {
   unit_price: number;
 };
 type StorefrontOrderRequestRow = Omit<StorefrontOrderRequest, "workspace_name">;
+type NetworkProfileRow = {
+  organization_id: string; public_name: string; about: string; country_code: string;
+  district: string; city: string; operating_areas: string[]; is_published: boolean; accepts_demand: boolean;
+};
+type SupplyListingRow = {
+  id: string; organization_id: string; product_id: string; available_quantity: number | string;
+  minimum_order_quantity: number | string; asking_price: number | string; currency: string;
+  lead_time_days: number; is_active: boolean; product_name: string; product_category: string; product_unit: string;
+};
+type NetworkMatchRow = { id: string; demand_id: string; listing_id: string; organization_id: string; match_score: number; match_reasons: string[] };
+type NetworkDemandRow = {
+  id: string; title: string; description: string; category: string; quantity: number | string;
+  unit: string; max_unit_price: number | string | null; currency: string; district: string; city: string;
+  needed_by: string | null; status: string; created_at: string;
+};
+type NetworkOfferRow = {
+  id: string; demand_match_id: string; demand_id: string; listing_id: string; organization_id: string;
+  offered_quantity: number | string; unit_price: number | string; currency: string;
+  lead_time_days: number; notes: string; status: string; created_at: string;
+};
+type NetworkAgreementRow = {
+  id: string; agreement_number: string; demand_id: string; demand_match_id: string; offer_id: string;
+  supplier_organization_id: string; product_name_snapshot: string; quantity: number | string;
+  unit: string; unit_price: number | string; currency: string; lead_time_days: number;
+  status: string; buyer_note: string; supplier_note: string; created_at: string;
+};
 
-const allowedSections = ["customers", "inventory", "orders", "ai-team", "approvals", "storefront", "riders", "suppliers", "supplies"];
+const allowedSections = ["customers", "inventory", "orders", "ai-team", "approvals", "storefront", "riders", "suppliers", "supplies", "trade-network"];
 
 export default async function DashboardModulePage({
   params,
@@ -191,6 +218,96 @@ export default async function DashboardModulePage({
     items: Array.isArray(request.items) ? request.items : [],
     workspace_name: workspaceById.get(request.organization_id)?.name ?? "Business workspace",
   }));
+
+  let networkProfiles: NetworkProfileRow[] = [];
+  let supplyListings: SupplyListingRow[] = [];
+  let networkMatches: NetworkMatchRow[] = [];
+  let matchedDemands: NetworkDemandRow[] = [];
+  let buyerDemands: NetworkDemandRow[] = [];
+  let supplierOffers: NetworkOfferRow[] = [];
+  let tradeAgreements: NetworkAgreementRow[] = [];
+  let tradeNetworkLoadError = false;
+
+  if (section === "trade-network" && activeOrganizationIds.length > 0) {
+    const [
+      profileQuery, listingQuery, matchQuery, buyerDemandQuery,
+      supplierOfferQuery, agreementQuery,
+    ] = await Promise.all([
+      supabase.from("business_network_profiles")
+        .select("organization_id,public_name,about,country_code,district,city,operating_areas,is_published,accepts_demand")
+        .in("organization_id", activeOrganizationIds),
+      supabase.from("business_supply_listings")
+        .select("id,organization_id,product_id,available_quantity,minimum_order_quantity,asking_price,currency,lead_time_days,is_active,product_name,product_category,product_unit")
+        .in("organization_id", activeOrganizationIds)
+        .order("created_at", { ascending: false }).limit(300),
+      supabase.from("demand_matches")
+        .select("id,demand_id,listing_id,organization_id,match_score,match_reasons")
+        .in("organization_id", activeOrganizationIds)
+        .order("created_at", { ascending: false }).limit(200),
+      supabase.rpc("list_my_demand_requests"),
+      supabase.from("supplier_offers")
+        .select("id,demand_match_id,demand_id,listing_id,organization_id,offered_quantity,unit_price,currency,lead_time_days,notes,status,created_at")
+        .in("organization_id", activeOrganizationIds)
+        .order("created_at", { ascending: false }).limit(300),
+      supabase.from("trade_agreements")
+        .select("id,agreement_number,demand_id,demand_match_id,offer_id,supplier_organization_id,product_name_snapshot,quantity,unit,unit_price,currency,lead_time_days,status,buyer_note,supplier_note,created_at")
+        .order("created_at", { ascending: false }).limit(200),
+    ]);
+
+    if (profileQuery.error || listingQuery.error || matchQuery.error ||
+        buyerDemandQuery.error || supplierOfferQuery.error || agreementQuery.error) {
+      tradeNetworkLoadError = true;
+    } else {
+      networkProfiles = (profileQuery.data ?? []) as NetworkProfileRow[];
+      supplyListings = (listingQuery.data ?? []) as SupplyListingRow[];
+      networkMatches = (matchQuery.data ?? []) as NetworkMatchRow[];
+      buyerDemands = (buyerDemandQuery.data ?? []) as NetworkDemandRow[];
+      supplierOffers = (supplierOfferQuery.data ?? []) as NetworkOfferRow[];
+      tradeAgreements = (agreementQuery.data ?? []) as NetworkAgreementRow[];
+
+      const demandIds = Array.from(new Set([
+        ...networkMatches.map((match) => match.demand_id),
+        ...buyerDemands.map((demand) => demand.id),
+      ]));
+      if (demandIds.length > 0) {
+        const demandQuery = await supabase.from("demand_requests")
+          .select("id,title,description,category,quantity,unit,max_unit_price,currency,district,city,needed_by,status,created_at")
+          .in("id", demandIds);
+        if (demandQuery.error) tradeNetworkLoadError = true;
+        else matchedDemands = (demandQuery.data ?? []) as NetworkDemandRow[];
+      }
+
+      const buyerDemandIds = buyerDemands.map((demand) => demand.id);
+      if (buyerDemandIds.length > 0) {
+        const buyerOfferQuery = await supabase.from("supplier_offers")
+          .select("id,demand_match_id,demand_id,listing_id,organization_id,offered_quantity,unit_price,currency,lead_time_days,notes,status,created_at")
+          .in("demand_id", buyerDemandIds)
+          .order("created_at", { ascending: false }).limit(300);
+        if (buyerOfferQuery.error) tradeNetworkLoadError = true;
+        else {
+          const mergedOffers = new Map(supplierOffers.map((offer) => [offer.id, offer]));
+          for (const offer of (buyerOfferQuery.data ?? []) as NetworkOfferRow[]) mergedOffers.set(offer.id, offer);
+          supplierOffers = Array.from(mergedOffers.values());
+        }
+      }
+
+      const externalSupplierIds = Array.from(new Set(
+        supplierOffers.map((offer) => offer.organization_id).filter((id) => !activeOrganizationIds.includes(id)),
+      ));
+      if (externalSupplierIds.length > 0) {
+        const externalProfiles = await supabase.from("business_network_profiles")
+          .select("organization_id,public_name,about,country_code,district,city,operating_areas,is_published,accepts_demand")
+          .in("organization_id", externalSupplierIds)
+          .eq("is_published", true);
+        if (externalProfiles.error) tradeNetworkLoadError = true;
+        else {
+          const mergedProfiles = new Map(networkProfiles.map((profile) => [profile.organization_id, profile]));
+          for (const profile of (externalProfiles.data ?? []) as NetworkProfileRow[]) mergedProfiles.set(profile.organization_id, profile);
+          networkProfiles = Array.from(mergedProfiles.values());
+        }
+      }
+    }
+  }
   const displayName = preferredPersonName(profileResult.data?.display_name, email);
   const { messages } = await getRequestMessages();
 
@@ -291,6 +408,23 @@ export default async function DashboardModulePage({
             error={query.error}
           />
         </>
+      )}
+      {section === "trade-network" && (
+        <WholesaleTradeNetwork
+          workspaces={workspaces}
+          products={products}
+          profiles={networkProfiles}
+          listings={supplyListings}
+          matches={networkMatches}
+          matchedDemands={matchedDemands}
+          supplierOffers={supplierOffers}
+          buyerDemands={buyerDemands}
+          agreements={tradeAgreements}
+          stockLoadFailed={stockLoadFailed}
+          loadError={tradeNetworkLoadError}
+          saved={typeof query.saved === "string" ? query.saved : undefined}
+          error={typeof query.error === "string" ? query.error : undefined}
+        />
       )}
       {(section === "riders" || section === "suppliers" || section === "supplies") && (
         <ShopLoopSection
