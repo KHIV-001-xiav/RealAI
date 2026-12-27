@@ -4355,3 +4355,332 @@ body {
   outline: 2px solid rgba(72, 194, 133, .22);
   outline-offset: 2px;
 }
+
+
+/* Web Trade Network */
+.trade-network-page {
+  display: grid;
+  gap: 18px;
+}
+.trade-network-intro {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  padding: 18px 20px;
+  border: 1px solid rgba(34, 211, 238, .22);
+  border-radius: 18px;
+  background: linear-gradient(115deg, rgba(13, 42, 74, .78), rgba(10, 24, 48, .62));
+}
+.trade-network-intro strong {
+  color: var(--text, #f4f0e8);
+  font-size: 15px;
+}
+.trade-network-intro p {
+  max-width: 780px;
+  margin: 6px 0 0;
+  color: var(--muted, #9caabd);
+  font-size: 13px;
+  line-height: 1.6;
+}
+.trade-network-safety-mark {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  flex: 0 0 48px;
+  border: 1px solid rgba(216,173,89,.35);
+  border-radius: 15px;
+  color: #e7c47c;
+  background: rgba(216,173,89,.09);
+  font-size: 30px;
+}
+.trade-network-workspaces,
+.trade-network-buyer-grid,
+.trade-network-history-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  align-items: start;
+}
+.trade-network-workspace-card,
+.trade-network-match,
+.trade-network-agreement {
+  min-width: 0;
+  padding: 18px;
+  border: 1px solid var(--line, rgba(255,255,255,.13));
+  border-radius: 18px;
+  background: rgba(10, 22, 45, .72);
+}
+.trade-network-workspace-heading,
+.trade-network-section-title,
+.trade-network-listing-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+.trade-network-workspace-heading {
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--line, rgba(255,255,255,.1));
+}
+.trade-network-workspace-heading h2 {
+  margin: 4px 0 0;
+  font-size: 20px;
+}
+.trade-network-state,
+.trade-network-count,
+.trade-network-match-score {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 25px;
+  border: 1px solid var(--line, rgba(255,255,255,.16));
+  border-radius: 999px;
+  padding: 4px 9px;
+  color: var(--muted, #9caabd);
+  background: rgba(255,255,255,.035);
+  font-size: 11px;
+  white-space: nowrap;
+}
+.trade-network-state.is-live {
+  border-color: rgba(80,190,145,.35);
+  color: #8fe0b7;
+  background: rgba(40,140,98,.11);
+}
+.trade-network-count {
+  border-color: rgba(34,211,238,.25);
+  color: #9cdff3;
+}
+.trade-network-section {
+  display: grid;
+  gap: 13px;
+  padding-top: 17px;
+}
+.trade-network-section + .trade-network-section {
+  margin-top: 16px;
+  border-top: 1px solid var(--line, rgba(255,255,255,.1));
+}
+.trade-network-section-title h3 {
+  margin: 0;
+  font-size: 16px;
+}
+.trade-network-section-title p {
+  margin: 4px 0 0;
+  color: var(--muted, #9caabd);
+  font-size: 12px;
+  line-height: 1.45;
+}
+.trade-network-form,
+.trade-network-new-listing,
+.trade-network-offer-form {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+.trade-network-form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.trade-network-form-grid-compact {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.trade-network-form-grid-listing {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.trade-network-form .field,
+.trade-network-listing .field,
+.trade-network-new-listing .field,
+.trade-network-offer-form .field {
+  min-width: 0;
+}
+.trade-network-form-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.trade-network-form-footer .module-helper {
+  flex: 1 1 210px;
+  margin: 0;
+}
+.trade-network-listings,
+.trade-network-matches,
+.trade-network-quotes {
+  display: grid;
+  gap: 10px;
+}
+.trade-network-listing,
+.trade-network-match,
+.trade-network-quote {
+  min-width: 0;
+  padding: 14px;
+  border: 1px solid var(--line, rgba(255,255,255,.1));
+  border-radius: 14px;
+  background: rgba(255,255,255,.025);
+}
+.trade-network-listing-heading strong {
+  display: block;
+  font-size: 14px;
+}
+.trade-network-listing-heading span:not(.trade-network-state):not(.trade-network-match-score) {
+  display: block;
+  margin-top: 4px;
+  color: var(--muted, #9caabd);
+  font-size: 11px;
+  line-height: 1.45;
+}
+.trade-network-new-listing {
+  margin-top: 2px;
+  padding: 15px;
+  border: 1px dashed rgba(216,173,89,.35);
+  border-radius: 14px;
+  background: rgba(216,173,89,.035);
+}
+.trade-network-new-listing h4 {
+  margin: 0;
+  color: #e7c47c;
+  font-size: 14px;
+}
+.trade-network-match-budget {
+  margin: 9px 0;
+  color: var(--text, #f4f0e8);
+  font-size: 12px;
+}
+.trade-network-reasons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 10px 0;
+  padding: 0;
+  list-style: none;
+}
+.trade-network-reasons li {
+  border: 1px solid rgba(34,211,238,.18);
+  border-radius: 999px;
+  padding: 4px 8px;
+  color: var(--muted, #9caabd);
+  font-size: 10px;
+}
+.trade-network-offer-form {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line, rgba(255,255,255,.1));
+}
+.trade-network-offer-form .trade-network-form-footer {
+  grid-column: 1 / -1;
+}
+.trade-network-buyer-section,
+.trade-network-agreements {
+  display: grid;
+  gap: 13px;
+  margin-top: 10px;
+}
+.trade-network-buyer-section .module-page-heading,
+.trade-network-agreements .module-page-heading {
+  margin-bottom: 0;
+}
+.trade-network-buyer-grid .trade-network-workspace-card {
+  display: grid;
+  gap: 12px;
+}
+.trade-network-buyer-grid h3 {
+  margin: 4px 0 0;
+  font-size: 16px;
+}
+.trade-network-buyer-history {
+  display: grid;
+  gap: 12px;
+}
+.trade-network-buyer-history h3 {
+  margin: 0;
+  font-size: 16px;
+}
+.trade-network-quotes {
+  margin-top: 10px;
+}
+.trade-network-quote {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px;
+}
+.trade-network-quote > div:first-child {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+.trade-network-quote strong {
+  font-size: 13px;
+}
+.trade-network-quote span,
+.trade-network-quote small {
+  color: var(--muted, #9caabd);
+  font-size: 11px;
+  line-height: 1.45;
+}
+.trade-network-action-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+.trade-network-receipt-action {
+  display: grid;
+  gap: 9px;
+  margin-top: 10px;
+  padding: 12px;
+  border: 1px solid rgba(216,173,89,.28);
+  border-radius: 12px;
+  background: rgba(216,173,89,.05);
+}
+.trade-network-footer {
+  margin: 2px 0 0;
+  line-height: 1.6;
+}
+@media (max-width: 960px) {
+  .trade-network-workspaces,
+  .trade-network-buyer-grid,
+  .trade-network-history-grid {
+    grid-template-columns: 1fr;
+  }
+}
+@media (max-width: 560px) {
+  .trade-network-workspace-card,
+  .trade-network-match,
+  .trade-network-agreement {
+    padding: 14px;
+  }
+  .trade-network-intro {
+    align-items: flex-start;
+    padding: 15px;
+  }
+  .trade-network-safety-mark {
+    width: 38px;
+    height: 38px;
+    flex-basis: 38px;
+    font-size: 23px;
+  }
+  .trade-network-form-grid,
+  .trade-network-form-grid-compact,
+  .trade-network-form-grid-listing,
+  .trade-network-offer-form {
+    grid-template-columns: 1fr;
+  }
+  .trade-network-offer-form .trade-network-form-footer {
+    grid-column: auto;
+  }
+  .trade-network-form-footer {
+    align-items: stretch;
+  }
+  .trade-network-form-footer .button {
+    width: 100%;
+  }
+  .trade-network-quote {
+    flex-direction: column;
+  }
+}
