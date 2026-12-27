@@ -21,6 +21,7 @@ type StoreRow = {
   store_slug: string;
   store_name: string;
   description: string | null;
+  whatsapp_phone: string | null;
   currency: string;
 };
 
@@ -63,7 +64,7 @@ export default async function MarketplacePage({ searchParams }: { searchParams: 
       const supabase = await createClient();
       const storeResult = await supabase
         .from("storefront_settings")
-        .select("organization_id,store_slug,store_name,description,currency")
+        .select("organization_id,store_slug,store_name,description,whatsapp_phone,currency")
         .eq("is_published", true)
         .order("store_name", { ascending: true })
         .limit(200);
@@ -249,7 +250,10 @@ export default async function MarketplacePage({ searchParams }: { searchParams: 
                     <p>Sold per {product.unit}</p>
                   </div>
                   <strong>{formatMoney(Number(product.selling_price), resolveCurrency(store.currency))}</strong>
-                  <p className="marketplace-seller-name">Sold by {store.store_name}</p>
+                  <div className="marketplace-seller-details">
+                    <p className="marketplace-seller-name">Sold by {store.store_name}</p>
+                    {store.description && <p className="marketplace-seller-description">{store.description}</p>}
+                  </div>
                   <MarketplaceAddToBasket
                     productId={product.id}
                     name={product.name}
@@ -260,6 +264,19 @@ export default async function MarketplacePage({ searchParams }: { searchParams: 
                     storeName={store.store_name}
                     imagePath={product.image_path}
                   />
+                  {store.whatsapp_phone && (
+                    <a
+                      className="marketplace-whatsapp-link"
+                      href={"https://wa.me/" + store.whatsapp_phone + "?text=" + encodeURIComponent(
+                        "Hello " + store.store_name + ", I am interested in " + product.name +
+                        ". Is it available? Please confirm the current price and delivery or collection options."
+                      )}
+                      target="_blank"
+                      rel="noreferrer"
+                    >
+                      Ask seller on WhatsApp <span aria-hidden="true">↗</span>
+                    </a>
+                  )}
                   <Link className="marketplace-view-store-link" href={"/store/" + encodeURIComponent(store.store_slug)}>
                     View seller storefront <span aria-hidden="true">→</span>
                   </Link>
