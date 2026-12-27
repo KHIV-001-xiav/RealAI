@@ -48,7 +48,7 @@ export default async function MarketplacePage({ searchParams }: { searchParams: 
   const category = typeof params.category === "string" ? params.category.trim().slice(0, 60) : "";
   const sellerSlug = typeof params.seller === "string" ? params.seller.trim().slice(0, 80) : "";
   const requestedCurrency = typeof params.currency === "string" ? params.currency.trim().toUpperCase() : "";
-  const requestedSort = typeof params.sort === "string" ? params.sort : "relevance";
+  const requestedSort = params.sort === "price-low" || params.sort === "price-high" ? params.sort : "relevance";
 
   let stores: StoreRow[] = [];
   let products: ProductRow[] = [];
