@@ -106,7 +106,7 @@ export function toSpokenText(input: string): string {
   text = speakCurrencies(text);
   // Keep the words and figures, but never ask the voice to announce visual
   // decoration such as arrows, diamonds, icon glyphs or mathematical signs.
-  text = text.replace(/[\p{S}\u2022\u00b7\u25a0-\u25ff]/gu, " ");
+  text = text.replace(/[\u2022\u00b7\u2190-\u21ff\u2200-\u23ff\u25a0-\u25ff\u2600-\u26ff\u2700-\u27bf]/gu, " ");
   // Convert visible dash variants and hyphenated compounds into natural pauses.
   text = text.replace(/[\u2010-\u2015\u2212-]/gu, " ");
   text = text.replace(/\s+/g, " ").trim();
