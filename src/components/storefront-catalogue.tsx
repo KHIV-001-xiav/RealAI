@@ -33,6 +33,7 @@ export function StorefrontCatalogue({
   const [customerName, setCustomerName] = useState("");
   const [customerPhone, setCustomerPhone] = useState("");
   const [customerNote, setCustomerNote] = useState("");
+  const [buyerType, setBuyerType] = useState<"individual" | "business">("individual");
   const [requestKey, setRequestKey] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [result, setResult] = useState<{ ok: boolean; message: string; requestNumber?: string } | null>(null);
@@ -91,7 +92,7 @@ export function StorefrontCatalogue({
         requestKey: key,
         customerName,
         customerPhone,
-        customerNote,
+        customerNote: [buyerType === "business" ? "Buyer type: business / bulk purchase." : "Buyer type: individual purchase.", customerNote.trim()].filter(Boolean).join("\\n").slice(0, 1000),
         lines: selected.map(({ product, quantity }) => ({
           productId: product.id,
           quantity,
@@ -196,13 +197,21 @@ export function StorefrontCatalogue({
 
           <form className="public-store-request-form" onSubmit={submitRequest}>
             <div>
-              <p className="eyebrow">CUSTOMER DETAILS</p>
-              <h3>Where should the business contact you?</h3>
+              <p className="eyebrow">PURCHASE DETAILS</p>
+              <h3>Tell the business how to reach you.</h3>
               <p className="public-store-form-note">
                 Your name and phone number will be shared with this business to process your request.
               </p>
             </div>
             <div className="public-store-request-fields">
+              <label className="field">
+                Buying as
+                <select value={buyerType} onChange={(event) => setBuyerType(event.target.value === "business" ? "business" : "individual")} disabled={submitting}>
+                  <option value="individual">Individual customer</option>
+                  <option value="business">Business / bulk buyer</option>
+                </select>
+                <span className="field-help">The seller can confirm a suitable quote for larger quantities.</span>
+              </label>
               <label className="field">
                 Your name
                 <input
@@ -238,8 +247,8 @@ export function StorefrontCatalogue({
                 value={customerNote}
                 onChange={(event) => setCustomerNote(event.target.value)}
                 rows={3}
-                maxLength={1000}
-                placeholder="Delivery area, preferred collection time or other details…"
+                maxLength={900}
+                placeholder="Delivery area, preferred collection time, quantity requirements or other details…"
                 disabled={submitting}
               />
             </label>
@@ -257,7 +266,7 @@ export function StorefrontCatalogue({
               {submitting ? "Sending request…" : "Place order request"}
             </button>
             <p className="public-store-form-disclaimer">
-              This is a request, not a confirmed order. No payment is collected here.
+              This is a request, not a confirmed order. The seller confirms availability, any bulk quote and delivery before payment.
             </p>
           </form>
         </section>
