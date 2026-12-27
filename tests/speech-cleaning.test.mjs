@@ -49,7 +49,7 @@ test("speech cleaner removes escaped Markdown, arrows, icon glyphs and spoken da
   assert.match(spoken, /Drafts for you to check/);
   assert.match(spoken, /Can answer now/);
   for (const symbol of ["\\", "*", "→", "↗", "–", "◇", "⌘", "dash", "arrow"]) {
-    assert.equal(spoken.includes(symbol), false, \`spoken output retained \${symbol}\`);
+    assert.equal(spoken.includes(symbol), false, `spoken output retained ${symbol}`);
   }
 });
 
