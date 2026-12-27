@@ -92,7 +92,7 @@ export function StorefrontCatalogue({
         requestKey: key,
         customerName,
         customerPhone,
-        customerNote: [buyerType === "business" ? "Buyer type: business / bulk purchase." : "Buyer type: individual purchase.", customerNote.trim()].filter(Boolean).join("\\n").slice(0, 1000),
+        customerNote: [buyerType === "business" ? "Buyer type: business / bulk purchase." : "Buyer type: individual purchase.", customerNote.trim()].filter(Boolean).join("\n").slice(0, 1000),
         lines: selected.map(({ product, quantity }) => ({
           productId: product.id,
           quantity,
