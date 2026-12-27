@@ -3,6 +3,8 @@ import { createClient } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
 import { ProductPhoto } from "@/components/product-photo";
 import { formatMoney, resolveCurrency } from "@/lib/money/currency";
+import { MarketplaceAddToBasket, MarketplaceBasketLink } from "@/components/marketplace-add-to-basket";
+import { MarketplaceSearchForm } from "@/components/marketplace-search-form";
 
 export const dynamic = "force-dynamic";
 
@@ -159,6 +161,7 @@ export default async function MarketplacePage({ searchParams }: { searchParams: 
           <strong>XiAV</strong>
         </Link>
         <span className="public-store-powered">Open marketplace · Browse without an account</span>
+        <MarketplaceBasketLink />
         <Link className="button button-primary button-small" href="/signup">Sell on XiAV</Link>
       </nav>
 
@@ -169,14 +172,15 @@ export default async function MarketplacePage({ searchParams }: { searchParams: 
         <p className="public-store-description">
           Discover products from published XiAV businesses. Compare real listings and contact sellers for personal purchases or bulk orders.
         </p>
-        <form className="marketplace-search" action="/marketplace" method="get">
-          <label className="sr-only" htmlFor="marketplace-query">Search products or businesses</label>
-          <input id="marketplace-query" name="q" defaultValue={query} placeholder="Product, category or business name…" maxLength={100} />
-          {category && <input type="hidden" name="category" value={category} />}
-          {sellerSlug && <input type="hidden" name="seller" value={sellerSlug} />}
-          {requestedCurrency && <input type="hidden" name="currency" value={requestedCurrency} />}
-          <button className="button button-primary" type="submit">Search</button>
-        </form>
+        <MarketplaceSearchForm initialQuery={query} />
+        {(category || sellerSlug || requestedCurrency) && (
+          <form className="marketplace-search-preserved-filters" action="/marketplace" method="get">
+            <input type="hidden" name="q" value={query} />
+            {category && <input type="hidden" name="category" value={category} />}
+            {sellerSlug && <input type="hidden" name="seller" value={sellerSlug} />}
+            {requestedCurrency && <input type="hidden" name="currency" value={requestedCurrency} />}
+          </form>
+        )}
         <p className="marketplace-access-note">Browse freely. Sign in only when you need an account for a later feature.</p>
       </section>
 
@@ -254,8 +258,18 @@ export default async function MarketplacePage({ searchParams }: { searchParams: 
                   </div>
                   <strong>{formatMoney(Number(product.selling_price), resolveCurrency(store.currency))}</strong>
                   <p className="marketplace-seller-name">Sold by {store.store_name}</p>
-                  <Link className="public-store-add-button marketplace-view-store" href={"/store/" + encodeURIComponent(store.store_slug)}>
-                    View seller and request <span aria-hidden="true">→</span>
+                  <MarketplaceAddToBasket
+                    productId={product.id}
+                    name={product.name}
+                    unit={product.unit}
+                    sellingPrice={Number(product.selling_price)}
+                    currency={resolveCurrency(store.currency)}
+                    storeSlug={store.store_slug}
+                    storeName={store.store_name}
+                    imagePath={product.image_path}
+                  />
+                  <Link className="marketplace-view-store-link" href={"/store/" + encodeURIComponent(store.store_slug)}>
+                    View seller storefront <span aria-hidden="true">→</span>
                   </Link>
                 </article>
               );
