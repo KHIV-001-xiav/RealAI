@@ -193,7 +193,9 @@ export async function POST(request: NextRequest) {
       causeCode,
     });
 
-    const providerMessage = "XiAV cannot answer right now. Please try again in a little while.";
+    const providerMessage = errorName === "GroqApiKeyNotConfigured"
+      ? "XiAV's AI service is not connected yet. The account owner needs to finish the server-side AI setup before requests can be answered. No business records were changed."
+      : "XiAV cannot answer right now. Please try again in a little while.";
     return jsonError(providerMessage, 503);
   }
 }

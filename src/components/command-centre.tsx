@@ -282,6 +282,15 @@ export function CommandCentre({
       return;
     }
 
+    if (workspaces.length === 0) {
+      setNotice("Set up a business first, then XiAV can help you.");
+      return;
+    }
+    if (workspaces.length > 1 && !selectedWorkspaceId) {
+      setNotice("Choose a business above before speaking to XiAV. Your information stays separate for each business.");
+      return;
+    }
+
     const useSunbird = (locale === "lg" || locale === "sw") && await sunbirdSpeechConfigured();
     if (useSunbird && navigator.mediaDevices?.getUserMedia && typeof MediaRecorder !== "undefined") {
       try {
