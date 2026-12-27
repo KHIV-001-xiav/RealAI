@@ -276,18 +276,18 @@ export function CommandCentre({
 
   async function startListening() {
     if (typeof window === "undefined") return;
+
+    if (listening) {
+      activeStopRef.current?.();
+      return;
+    }
+
     if (workspaces.length === 0) {
       setNotice("Set up a business first, then XiAV can help you.");
       return;
     }
     if (workspaces.length > 1 && !selectedWorkspaceId) {
       setNotice("Choose a business above before speaking to XiAV. Your information stays separate for each business.");
-      return;
-    }
-
-
-    if (listening) {
-      activeStopRef.current?.();
       return;
     }
 
