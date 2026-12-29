@@ -54,9 +54,16 @@ jobs:
           node <<'NODE'
           const fs = require("node:fs");
           const previewEnv = require("./eas.json").build.preview.env;
+          const developmentProjectUrl = "https://yqfgqitwsrvvujdykeem.supabase.co";
           if (!previewEnv || !previewEnv.EXPO_PUBLIC_SUPABASE_URL ||
               !previewEnv.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY) {
             throw new Error("The EAS preview profile is missing required public app configuration.");
+          }
+          if (previewEnv.EXPO_PUBLIC_SUPABASE_URL !== developmentProjectUrl) {
+            throw new Error("Internal Android test APKs must use the XiAV development Supabase project, never production.");
+          }
+          if (previewEnv.EXPO_PUBLIC_XIAV_API_URL) {
+            throw new Error("Internal Android test APKs must not call the production XiAV AI API.");
           }
           for (const [key, value] of Object.entries(previewEnv)) {
             if (typeof value !== "string" || /[\r\n]/.test(value)) {
