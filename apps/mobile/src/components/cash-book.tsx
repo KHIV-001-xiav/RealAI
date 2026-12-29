@@ -92,13 +92,13 @@ export function CashBookCard({
   return (
     <Panel style={styles.panel}>
       <Text style={styles.title}>Today’s money</Text>
-      <Text style={styles.muted}>Tap Sale or Expense. Confirmed orders already count as money in.</Text>
+      <Text style={styles.muted}>Tap Sale or Expense. Only fully paid confirmed orders count as money in. Unpaid and partly paid orders are not included.</Text>
       <View style={styles.row}><Text style={styles.muted}>Money in</Text><Text style={styles.strong}>{formatMoney(today.moneyIn, currency)}</Text></View>
       <View style={styles.row}><Text style={styles.muted}>Money out</Text><Text style={styles.strong}>{formatMoney(today.moneyOut, currency)}</Text></View>
       <View style={styles.row}><Text style={styles.muted}>What you kept</Text><Text style={styles.strong}>{formatMoney(today.kept, currency)}</Text></View>
       <View style={styles.row}><Text style={styles.muted}>This week kept</Text><Text style={styles.strong}>{formatMoney(week.kept, currency)}</Text></View>
       {unavailable ? (
-        <Text style={styles.muted}>Extra sales and expenses need a small database update. Confirmed orders still count as money in.</Text>
+        <Text style={styles.muted}>Extra sales and expenses need a small database update. Fully paid confirmed orders still count as money in.</Text>
       ) : canWrite ? (
         <>
           <View style={styles.taps}>
