@@ -515,6 +515,7 @@ export default function App() {
     workspace={workspace!}
     userId={session.user.id}
     accessToken={session.access_token}
+    apiBaseUrl={process.env.EXPO_PUBLIC_XIAV_API_URL}
     onChanged={refreshData}
   />;
   const plansPage=()=> <PageScroll>
