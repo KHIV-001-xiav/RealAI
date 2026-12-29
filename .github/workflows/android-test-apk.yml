@@ -95,16 +95,54 @@ jobs:
           EXPO_NO_TELEMETRY: "1"
         run: npx expo prebuild --platform android --no-install
 
-      - name: Build installable debug APK
+      - name: Confirm internal release build uses the test signing key
+        working-directory: apps/mobile/android
+        run: |
+          node <<'NODE'
+          const fs = require("node:fs");
+          const gradle = fs.readFileSync("app/build.gradle", "utf8");
+          const buildTypesStart = gradle.indexOf("buildTypes");
+          const releaseStart = gradle.indexOf("release {", buildTypesStart);
+          if (buildTypesStart < 0 || releaseStart < 0) {
+            throw new Error("Could not locate Android release build configuration.");
+          }
+          const releaseWindow = gradle.slice(releaseStart, releaseStart + 900);
+          if (!/signingConfig\\s*(?:=\\s*)?signingConfigs\\.debug/.test(releaseWindow)) {
+            throw new Error("Internal release APK must be signed with the debug test key, not a production/upload key.");
+          }
+          console.log("Internal release variant is configured with the Android debug test key.");
+          NODE
+
+      - name: Build self-contained internal test APK
         working-directory: apps/mobile/android
         run: |
           chmod +x gradlew
-          ./gradlew --no-daemon :app:assembleDebug
+          ./gradlew --no-daemon :app:assembleRelease
+
+      - name: Verify APK bundle, backend and test signature
+        working-directory: apps/mobile/android
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK="app/build/outputs/apk/release/app-release.apk"
+          test -s "$APK"
+          unzip -Z1 "$APK" | grep -qx "assets/index.android.bundle"
+          unzip -p "$APK" assets/index.android.bundle | strings > /tmp/xiav-js-strings.txt
+          grep -Fq "https://yqfgqitwsrvvujdykeem.supabase.co" /tmp/xiav-js-strings.txt
+          if grep -Fq "https://adlgvulrhwemvzwvhpbk.supabase.co" /tmp/xiav-js-strings.txt; then
+            echo "Production Supabase URL found in internal test APK; refusing to upload."
+            exit 1
+          fi
+          if grep -Fq "https://realai-khaki.vercel.app" /tmp/xiav-js-strings.txt; then
+            echo "Production XiAV API URL found in internal test APK; refusing to upload."
+            exit 1
+          fi
+          apksigner verify --verbose "$APK"
 
       - name: Upload Android APK
         uses: actions/upload-artifact@v4
         with:
-          name: xiav-android-test-apk
-          path: apps/mobile/android/app/build/outputs/apk/debug/app-debug.apk
+          name: xiav-android-test-apk-release
+          path: apps/mobile/android/app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
           retention-days: 14
