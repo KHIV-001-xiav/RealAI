@@ -3,6 +3,7 @@ import { ToolLoopAgent, isStepCount, jsonSchema, tool } from "ai";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { resolveXiAVAIProvider } from "@/lib/ai/provider";
 import { validateApprovalPayload, type ApprovalActionType } from "@/lib/approvals/payloads";
+import { CONFIRMED_SALE_STATUSES } from "@/lib/cash-book/totals";
 import { createPaymentAdminClient } from "@/lib/payments/admin";
 import { resolveVoicePaymentEnvironment } from "@/lib/payments/voice-intent";
 
@@ -403,13 +404,14 @@ export async function runXiAVAgent(input: {
       }),
 
       getSalesSummary: tool({
-        description: "Read recent order and sales totals for the current workspace. The input must specify 7, 30, or 90 days.",
+        description: "Read recent sales from confirmed, processing and fulfilled orders only. Draft and cancelled orders are excluded. The input must specify 7, 30, or 90 days.",
         inputSchema: salesInput,
         execute: async ({ days }) => {
           const since = new Date(Date.now() - days * 24 * 60 * 60 * 1000).toISOString();
           const { data, error, count } = await supabase.from("orders")
             .select("order_number,status,payment_status,total_amount,currency,created_at", { count: "exact" })
             .eq("organization_id", workspace.id)
+            .in("status", [...CONFIRMED_SALE_STATUSES])
             .gte("created_at", since)
             .order("created_at", { ascending: false }).limit(500);
 
