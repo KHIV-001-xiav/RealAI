@@ -28,27 +28,95 @@ const dateLabel = (s:string) => { const d=new Date(s); return Number.isNaN(d.get
 const canWrite = (role:string) => ["owner","admin","manager","staff"].includes(role);
 const canManage = (role:string) => ["owner","admin","manager"].includes(role);
 
+async function ensureMobileProfile(user: { id: string; user_metadata?: Record<string, unknown> | null }): Promise<void> {
+  const displayName = [
+    user.user_metadata?.display_name,
+    user.user_metadata?.full_name,
+    user.user_metadata?.name,
+  ].find((value): value is string => typeof value === "string" && value.trim().length > 0)?.trim() ?? "";
+
+  const profile: { id: string; display_name?: string } = { id: user.id };
+  // Do not replace an existing profile name with null when older accounts
+  // have no display_name in their Supabase auth metadata.
+  if (displayName) profile.display_name = displayName;
+
+  const { error } = await supabase.from("profiles").upsert(
+    profile,
+    { onConflict: "id" },
+  );
+
+  if (error) throw error;
+}
+
 function AuthScreen() {
-  const [mode,setMode]=useState<"login"|"signup">("login");
+  const [mode,setMode]=useState<"login"|"signup">("signup");
   const [name,setName]=useState(""); const [email,setEmail]=useState(""); const [password,setPassword]=useState("");
-  const [busy,setBusy]=useState(false); const [message,setMessage]=useState("");
+  const [busy,setBusy]=useState(false); const [message,setMessage]=useState(""); const [needsResend,setNeedsResend]=useState(false);
+  const normalizedEmail=()=>email.trim().toLowerCase();
+  const validEmail=()=>/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail());
+  const resendConfirmation=async()=>{
+    if(!validEmail()) { setMessage("Enter the email address you used to create your account."); return; }
+    setBusy(true);
+    try {
+      const {error}=await supabase.auth.resend({type:"signup",email:normalizedEmail(),options:{emailRedirectTo:"xiav://auth/callback"}});
+      if(error) {
+        const code=typeof error.code==="string"?error.code:"";
+        setMessage(code==="over_email_send_rate_limit"
+          ?"Too many confirmation emails were requested. Wait a little, then try again."
+          :"XiAV could not resend the confirmation email. Check the address and try again.");
+      } else {
+        setNeedsResend(false);
+        setMessage("A new confirmation link has been sent. Check your inbox and spam folder.");
+      }
+    } catch {
+      setMessage("XiAV could not resend the confirmation email. Check your connection and try again.");
+    } finally { setBusy(false); }
+  };
   const submit=async()=>{
     setMessage("");
-    if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) return setMessage("Enter a valid email address.");
+    setNeedsResend(false);
+    if(!validEmail()) return setMessage("Enter a valid email address.");
     if(password.length<8) return setMessage("Your password must contain at least 8 characters.");
     if(mode==="signup"&&name.trim().length<2) return setMessage("Enter your name.");
     setBusy(true);
     try {
-      if(mode==="login") { const {error}=await supabase.auth.signInWithPassword({email:email.trim().toLowerCase(),password}); if(error){ console.error("[XiAV sign in]", error.name); setMessage("We could not sign you in. Check your email and password, then try again."); } }
-      else {
-        const {data,error}=await supabase.auth.signUp({email:email.trim().toLowerCase(),password,options:{data:{display_name:name.trim()},emailRedirectTo:"xiav://auth/callback"}});
-        if(error){ console.error("[XiAV sign up]", error.name); setMessage("We could not create your account. Check your details and try again."); } else if(!data.session)setMessage("Account created. Check your email to confirm it, then return to XiAV and sign in.");
+      if(mode==="login") {
+        const {error}=await supabase.auth.signInWithPassword({email:normalizedEmail(),password});
+        if(error) {
+          console.error("[XiAV sign in]", error.name);
+          if(error.code==="email_not_confirmed") {
+            setNeedsResend(true);
+            setMessage("Please confirm your email before signing in. We can send the confirmation link again.");
+          } else {
+            setMessage("We could not sign you in. Check your email and password, then try again.");
+          }
+        }
+      } else {
+        const {data,error}=await supabase.auth.signUp({email:normalizedEmail(),password,options:{data:{display_name:name.trim()},emailRedirectTo:"xiav://auth/callback"}});
+        if(error) {
+          console.error("[XiAV sign up]", error.name);
+          if(error.code==="over_email_send_rate_limit") {
+            setMessage("Too many confirmation emails were requested. Wait a little, then try again.");
+          } else if(error.code==="weak_password") {
+            setMessage("Choose a stronger password and try again.");
+          } else {
+            setMessage("We could not create your account. Check your details and try again.");
+          }
+        } else if(data.user && Array.isArray(data.user.identities) && data.user.identities.length===0) {
+          setMode("login");
+          setMessage("An account may already exist for this email. Try signing in instead.");
+        } else if(!data.session) {
+          setMessage("Account created. Check your inbox and spam folder to confirm your email, then return to XiAV and sign in.");
+        }
       }
-    } catch { setMessage("XiAV could not sign in. Check your connection and try again."); } finally {setBusy(false);}
+    } catch {
+      setMessage("XiAV could not complete that request. Check your connection and try again.");
+    } finally {setBusy(false);}
   };
   const continueWithGoogle=async()=>{
     if(busy)return;
     setMessage("");
+    setNeedsResend(false);
     setBusy(true);
     try{
       const {data,error}=await supabase.auth.signInWithOAuth({
@@ -88,8 +156,9 @@ function AuthScreen() {
         <Field label="EMAIL ADDRESS" value={email} onChangeText={setEmail} placeholder="you@example.com" keyboardType="email-address" autoCapitalize="none"/>
         <Field label="PASSWORD" value={password} onChangeText={setPassword} placeholder="At least 8 characters" secureTextEntry autoCapitalize="none"/>
         {message?<Text style={s.message}>{message}</Text>:null}
+        {needsResend?<ActionButton title="Resend confirmation email" onPress={()=>void resendConfirmation()} loading={busy} variant="secondary"/>:null}
         <ActionButton title={mode==="login"?"Sign in to XiAV":"Create account"} onPress={submit} loading={busy}/>
-        <Pressable onPress={()=>{setMode(mode==="login"?"signup":"login");setMessage("");}} style={s.switchAuth}>
+        <Pressable onPress={()=>{setMode(mode==="login"?"signup":"login");setMessage("");setNeedsResend(false);}} style={s.switchAuth}>
           <Text style={s.muted}>{mode==="login"?"New to XiAV? ":"Already have an account? "}<Text style={{color:palette.cyan,fontWeight:"800"}}>{mode==="login"?"Create an account":"Sign in"}</Text></Text>
         </Pressable>
       </Panel>
@@ -135,12 +204,38 @@ export default function App() {
   const [orderCustomer,setOrderCustomer]=useState<string|null>(null); const [orderNote,setOrderNote]=useState(""); const [orderQty,setOrderQty]=useState<Record<string,string>>({});
 
   useEffect(()=>{
-    const {data:listener}=supabase.auth.onAuthStateChange((_event,next)=>{setSession(next);setReady(true);});
+    const {data:listener}=supabase.auth.onAuthStateChange((event,next)=>{
+      setSession(next);
+      setReady(true);
+      if (event === "SIGNED_IN" && next?.user) {
+        // Defer the profile write until after the auth callback releases its lock.
+        void Promise.resolve()
+          .then(() => ensureMobileProfile(next.user))
+          .catch(() => setNotice("Your account is signed in, but XiAV could not finish setting up your profile. Please reopen the app or contact support."));
+      }
+    });
     supabase.auth.getSession().then(({data})=>{setSession(data.session);setReady(true);}).catch(()=>setReady(true));
     return ()=>listener.subscription.unsubscribe();
   },[]);
   useEffect(()=>{
-    const handle=async(url:string|null|undefined)=>{if(!url)return;try{const code=new URL(url).searchParams.get("code");if(code){const {error}=await supabase.auth.exchangeCodeForSession(code);if(error)setNotice("Sign-in could not be completed. Please open the confirmation link again.");}}catch{/* unrelated app links */}};
+    const handle=async(url:string|null|undefined)=>{
+      if(!url)return;
+      try {
+        const callbackUrl = new URL(url);
+        const code = callbackUrl.searchParams.get("code");
+        if (code) {
+          const { error } = await supabase.auth.exchangeCodeForSession(code);
+          if (error) setNotice("Sign-in could not be completed. Please open the confirmation link again.");
+          return;
+        }
+        const errorDescription = callbackUrl.searchParams.get("error_description");
+        if (errorDescription) {
+          setNotice("Sign-in did not complete. Please return to XiAV and try again.");
+        }
+      } catch {
+        // Ignore unrelated app links.
+      }
+    };
     Linking.getInitialURL().then(handle).catch(()=>undefined);
     const sub=Linking.addEventListener("url",({url})=>{void handle(url);});
     return ()=>sub.remove();
@@ -239,7 +334,7 @@ export default function App() {
       if(!product?.id||!product.name)throw new Error("Product creation was not confirmed");
       const quantity=Number(product.initial_quantity??opening);
       const msg="Product "+product.name+" saved."+(quantity>0?" Opening quantity: "+quantity+" "+(product.unit??unit)+" saved in the same transaction.":"");
-      setProductModal(false);setPName("");setPSku("");setPCategory("");setPUnit("piece");setPPrice("");setPCost("");setPReorder("0");setPOpening("0");
+      setProductModal(false);setPName("");setPSku("");setPCategory("");setPUnit("piece");setPPrice("");setPCost("");setPReorder("0");setPOpening("0");setSetupSell("");
       await refreshData();setNotice(msg);
     }catch(error){
       const code=typeof error==="object"&&error!==null&&"code" in error?String((error as {code?:unknown}).code??""):"";
@@ -310,7 +405,7 @@ export default function App() {
 
   const today=()=> <PageScroll>
     <View style={s.intro}><Text style={s.eyebrow}>TODAY</Text><Text style={s.pageTitle}>Hello.</Text><Text style={s.muted}>Here is {workspace?.name??"your shop"} in plain words.</Text></View>
-    {!products.length&&canManage(workspace?.role??"")?<Panel><Text style={s.cardTitle}>Finish setup</Text><Text style={s.muted}>1. Business saved. 2. Write what you sell. 3. Add your first product.</Text><Field label="WHAT DO YOU SELL?" value={setupSell} onChangeText={setSetupSell} placeholder="e.g. maize flour, soap"/><ActionButton title="Add first product" onPress={()=>{setPCategory(setupSell);setProductModal(true);}}/></Panel>:null}
+    {!products.length&&canManage(workspace?.role??"")?<Panel><Text style={s.cardTitle}>Finish setup</Text><Text style={s.muted}>Your business is saved. Add one product to start tracking its price and stock.</Text><Field label="FIRST PRODUCT NAME" value={setupSell} onChangeText={setSetupSell} placeholder="e.g. Maize flour"/><ActionButton title="Continue with this product" disabled={setupSell.trim().length<2} onPress={()=>{setPName(setupSell.trim());setPCategory("");setProductModal(true);}}/></Panel>:null}
     <Panel><Text style={s.cardTitle}>Daily summary</Text><Text style={s.muted}>{spokenSummary}</Text><ActionButton title="Hear today's summary" onPress={()=>{const spoken=toSpokenText(spokenSummary); if(spoken) Speech.speak(spoken,{language:"en-UG",rate:0.92});}}/></Panel>
     <View style={s.stats}><StatCard label="PRODUCTS" value={products.length} detail="In My stock"/><StatCard label="CUSTOMERS" value={customers.length} detail="People who buy" tone="cyan"/><StatCard label="SALES" value={orders.length} detail="Written down" tone="green"/><StatCard label="RUNNING LOW" value={lowStock.length} detail="Need a refill soon" tone="amber"/></View>
     <SectionTitle title="Needs attention" detail="Things to check today."/>
@@ -382,7 +477,7 @@ export default function App() {
     </Panel>
     <TalkHero onPress={()=>setTab("talk")}/>
     {stories.length?<ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{gap:12,paddingVertical:8}}>{stories.map(story=><Pressable key={story.id} onPress={()=>setTab(story.tab)} style={{alignItems:"center",width:76}}><View style={{width:64,height:64,borderRadius:32,borderWidth:2,borderColor:palette.cyan,alignItems:"center",justifyContent:"center",backgroundColor:palette.surfaceRaised}}><Text style={s.strong}>{story.label.slice(0,1)}</Text></View><Text style={s.small}>{story.label}</Text></Pressable>)}</ScrollView>:null}
-    {!products.length&&canManage(workspace?.role??"")?<Panel><Text style={s.cardTitle}>Finish setup</Text><Text style={s.muted}>1. Business saved. 2. Write what you sell. 3. Add your first product.</Text><Field label="WHAT DO YOU SELL?" value={setupSell} onChangeText={setSetupSell} placeholder="e.g. maize flour, soap"/><ActionButton title="Add first product" onPress={()=>{setPCategory(setupSell);setProductModal(true);}}/></Panel>:null}
+    {!products.length&&canManage(workspace?.role??"")?<Panel><Text style={s.cardTitle}>Finish setup</Text><Text style={s.muted}>Your business is saved. Add one product to start tracking its price and stock.</Text><Field label="FIRST PRODUCT NAME" value={setupSell} onChangeText={setSetupSell} placeholder="e.g. Maize flour"/><ActionButton title="Continue with this product" disabled={setupSell.trim().length<2} onPress={()=>{setPName(setupSell.trim());setPCategory("");setProductModal(true);}}/></Panel>:null}
     <AppLauncher apps={launcherApps} onOpen={openApp}/>
     <Panel>
       <Text style={s.cardTitle}>Needs you</Text>
