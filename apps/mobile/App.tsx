@@ -45,20 +45,67 @@ async function ensureMobileProfile(user: { id: string; user_metadata?: Record<st
 function AuthScreen() {
   const [mode,setMode]=useState<"login"|"signup">("signup");
   const [name,setName]=useState(""); const [email,setEmail]=useState(""); const [password,setPassword]=useState("");
-  const [busy,setBusy]=useState(false); const [message,setMessage]=useState("");
+  const [busy,setBusy]=useState(false); const [message,setMessage]=useState(""); const [needsResend,setNeedsResend]=useState(false);
+  const normalizedEmail=()=>email.trim().toLowerCase();
+  const validEmail=()=>/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail());
+  const resendConfirmation=async()=>{
+    if(!validEmail()) { setMessage("Enter the email address you used to create your account."); return; }
+    setBusy(true);
+    try {
+      const {error}=await supabase.auth.resend({type:"signup",email:normalizedEmail(),options:{emailRedirectTo:"xiav://auth/callback"}});
+      if(error) {
+        const code=typeof error.code==="string"?error.code:"";
+        setMessage(code==="over_email_send_rate_limit"
+          ?"Too many confirmation emails were requested. Wait a little, then try again."
+          :"XiAV could not resend the confirmation email. Check the address and try again.");
+      } else {
+        setNeedsResend(false);
+        setMessage("A new confirmation link has been sent. Check your inbox and spam folder.");
+      }
+    } catch {
+      setMessage("XiAV could not resend the confirmation email. Check your connection and try again.");
+    } finally { setBusy(false); }
+  };
   const submit=async()=>{
     setMessage("");
-    if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) return setMessage("Enter a valid email address.");
+    setNeedsResend(false);
+    if(!validEmail()) return setMessage("Enter a valid email address.");
     if(password.length<8) return setMessage("Your password must contain at least 8 characters.");
     if(mode==="signup"&&name.trim().length<2) return setMessage("Enter your name.");
     setBusy(true);
     try {
-      if(mode==="login") { const {error}=await supabase.auth.signInWithPassword({email:email.trim().toLowerCase(),password}); if(error){ console.error("[XiAV sign in]", error.name); setMessage("We could not sign you in. Check your email and password, then try again."); } }
-      else {
-        const {data,error}=await supabase.auth.signUp({email:email.trim().toLowerCase(),password,options:{data:{display_name:name.trim()},emailRedirectTo:"xiav://auth/callback"}});
-        if(error){ console.error("[XiAV sign up]", error.name); setMessage("We could not create your account. Check your details and try again."); } else if(!data.session)setMessage("Account created. Check your email to confirm it, then return to XiAV and sign in.");
+      if(mode==="login") {
+        const {error}=await supabase.auth.signInWithPassword({email:normalizedEmail(),password});
+        if(error) {
+          console.error("[XiAV sign in]", error.name);
+          if(error.code==="email_not_confirmed") {
+            setNeedsResend(true);
+            setMessage("Please confirm your email before signing in. We can send the confirmation link again.");
+          } else {
+            setMessage("We could not sign you in. Check your email and password, then try again.");
+          }
+        }
+      } else {
+        const {data,error}=await supabase.auth.signUp({email:normalizedEmail(),password,options:{data:{display_name:name.trim()},emailRedirectTo:"xiav://auth/callback"}});
+        if(error) {
+          console.error("[XiAV sign up]", error.name);
+          if(error.code==="over_email_send_rate_limit") {
+            setMessage("Too many confirmation emails were requested. Wait a little, then try again.");
+          } else if(error.code==="weak_password") {
+            setMessage("Choose a stronger password and try again.");
+          } else {
+            setMessage("We could not create your account. Check your details and try again.");
+          }
+        } else if(data.user && Array.isArray(data.user.identities) && data.user.identities.length===0) {
+          setMode("login");
+          setMessage("An account may already exist for this email. Try signing in instead.");
+        } else if(!data.session) {
+          setMessage("Account created. Check your inbox and spam folder to confirm your email, then return to XiAV and sign in.");
+        }
       }
-    } catch { setMessage("XiAV could not sign in. Check your connection and try again."); } finally {setBusy(false);}
+    } catch {
+      setMessage("XiAV could not complete that request. Check your connection and try again.");
+    } finally {setBusy(false);}
   };
   return <SafeAreaView style={s.auth}>
     <StatusBar barStyle="light-content"/>
@@ -74,8 +121,9 @@ function AuthScreen() {
         <Field label="EMAIL ADDRESS" value={email} onChangeText={setEmail} placeholder="you@example.com" keyboardType="email-address" autoCapitalize="none"/>
         <Field label="PASSWORD" value={password} onChangeText={setPassword} placeholder="At least 8 characters" secureTextEntry autoCapitalize="none"/>
         {message?<Text style={s.message}>{message}</Text>:null}
+        {needsResend?<ActionButton title="Resend confirmation email" onPress={()=>void resendConfirmation()} loading={busy} variant="secondary"/>:null}
         <ActionButton title={mode==="login"?"Sign in to XiAV":"Create account"} onPress={submit} loading={busy}/>
-        <Pressable onPress={()=>{setMode(mode==="login"?"signup":"login");setMessage("");}} style={s.switchAuth}>
+        <Pressable onPress={()=>{setMode(mode==="login"?"signup":"login");setMessage("");setNeedsResend(false);}} style={s.switchAuth}>
           <Text style={s.muted}>{mode==="login"?"New to XiAV? ":"Already have an account? "}<Text style={{color:palette.cyan,fontWeight:"800"}}>{mode==="login"?"Create an account":"Sign in"}</Text></Text>
         </Pressable>
       </Panel>
