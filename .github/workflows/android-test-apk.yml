@@ -66,10 +66,10 @@ jobs:
             throw new Error("Internal Android test APKs must not call the production XiAV AI API.");
           }
           for (const [key, value] of Object.entries(previewEnv)) {
-            if (typeof value !== "string" || /[\\r\\n]/.test(value)) {
+            if (typeof value !== "string" || /[\r\n]/.test(value)) {
               throw new Error(`Invalid preview environment value for ${key}`);
             }
-            fs.appendFileSync(process.env.GITHUB_ENV, `${key}=${value}\\n`);
+            fs.appendFileSync(process.env.GITHUB_ENV, `${key}=${value}\n`);
           }
           NODE
 
@@ -110,7 +110,7 @@ jobs:
             throw new Error("Could not locate Android release build configuration.");
           }
           const releaseWindow = gradle.slice(releaseStart, releaseStart + 900);
-          if (!/signingConfig\\s*(?:=\\s*)?signingConfigs\\.debug/.test(releaseWindow)) {
+          if (!/signingConfig\s*(?:=\s*)?signingConfigs\.debug/.test(releaseWindow)) {
             throw new Error("Internal release APK must be signed with the Android debug test key, not a production/upload key.");
           }
           console.log("Internal release variant is configured with the Android debug test key.");
