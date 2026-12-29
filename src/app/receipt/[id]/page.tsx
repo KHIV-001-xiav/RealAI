@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
-import { createClient as createSupabaseClient } from "@supabase/supabase-js";
-import { isSupabaseConfigured, getSupabasePublicConfig } from "@/lib/supabase/env";
+import { isSupabaseConfigured } from "@/lib/supabase/env";
+import { createServiceRoleClient } from "@/lib/supabase/service-role";
 import { isPublicToken, toPublicReceiptView } from "@/lib/tokens/public-access";
 import { PrintReceiptButton } from "@/components/public-loop-forms";
 import { formatMoney } from "@/lib/money/currency";
@@ -30,8 +30,7 @@ function paymentLabel(status: string, messages: Awaited<ReturnType<typeof getPub
 export default async function ReceiptPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   if (!isPublicToken(id) || !isSupabaseConfigured()) notFound();
-  const { url, publishableKey } = getSupabasePublicConfig();
-  const supabase = createSupabaseClient(url, publishableKey, { auth: { persistSession: false, autoRefreshToken: false } });
+  const supabase = createServiceRoleClient();
   const { data } = await supabase.rpc("get_public_receipt", { p_token: id });
   const receipt = toPublicReceiptView(data);
   if (!receipt) notFound();
