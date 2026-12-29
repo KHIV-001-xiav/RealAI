@@ -30,6 +30,7 @@ export function FirstRunSetup({
   const step = !hasBusiness ? 1 : !hasProduct ? 2 : 3;
   const [whatYouSell, setWhatYouSell] = useState("");
   const [productName, setProductName] = useState("");
+  const [unit, setUnit] = useState("piece");
   const [price, setPrice] = useState("");
   const [stock, setStock] = useState("");
   const [saving, setSaving] = useState(false);
@@ -48,7 +49,7 @@ export function FirstRunSetup({
         name: productName,
         sku: makeProductCode(productName),
         category: whatYouSell,
-        unit: "piece",
+        unit: unit.trim() || "piece",
         sellingPrice: Number(price),
         reorderLevel: 2,
         initialQuantity: Number(stock || 0),
@@ -95,12 +96,16 @@ export function FirstRunSetup({
             <input value={productName} onChange={(event) => setProductName(event.target.value)} maxLength={160} placeholder={t("firstRun.firstProductPlaceholder")} required />
           </label>
           <label className="field">
+            <span>{t("firstRun.unit")}</span>
+            <input value={unit} onChange={(event) => setUnit(event.target.value)} maxLength={24} placeholder={t("firstRun.unitPlaceholder")} required />
+          </label>
+          <label className="field">
             <span>{t("firstRun.sellingPrice")}</span>
-            <input inputMode="decimal" value={price} onChange={(event) => setPrice(event.target.value)} placeholder={t("firstRun.pricePlaceholder")} required />
+            <input type="number" inputMode="decimal" min={0} step="any" value={price} onChange={(event) => setPrice(event.target.value)} placeholder={t("firstRun.pricePlaceholder")} required />
           </label>
           <label className="field">
             <span>{t("firstRun.howMany")}</span>
-            <input inputMode="decimal" value={stock} onChange={(event) => setStock(event.target.value)} placeholder={t("firstRun.stockPlaceholder")} />
+            <input type="number" inputMode="decimal" min={0} step="any" value={stock} onChange={(event) => setStock(event.target.value)} placeholder={t("firstRun.stockPlaceholder")} />
           </label>
           {notice && <p className="inline-notice" role="status">{notice}</p>}
           <button className="button button-primary" type="submit" disabled={saving}>{saving ? t("common.saving") : t("firstRun.saveFirstProduct")}</button>
