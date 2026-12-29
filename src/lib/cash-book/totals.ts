@@ -13,6 +13,7 @@ export type CashBookEntry = {
 
 export type CashBookOrder = {
   status: string;
+  payment_status: string;
   total_amount: number;
   currency: string;
   created_at: string;
@@ -94,7 +95,9 @@ export function summarizeCashBook(input: {
   }
 
   for (const order of input.orders) {
-    if (!isConfirmedSale(order.status)) continue;
+    // The cash book is cash received, not order value. Partial payments do not
+    // expose an exact amount-paid field yet, so count only fully paid sales.
+    if (!isConfirmedSale(order.status) || order.payment_status !== "paid") continue;
     if (resolveCurrency(order.currency) !== currency) continue;
     const dayKey = dateKeyInZone(order.created_at, timeZone);
     if (!dayKey || !inDateRange(dayKey, input.startKey, input.endKey)) continue;
