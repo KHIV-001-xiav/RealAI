@@ -8,7 +8,7 @@ import {
 import { buildDailySpokenSummary } from "../src/lib/cash-book/daily-summary.ts";
 import { PLAN_CATALOG, getPlan, isWithinPlanLimit } from "../src/lib/plans/catalog.ts";
 
-test("cash book math uses real sales, expenses and confirmed orders only", () => {
+test("cash book math uses real sales, expenses and fully paid confirmed orders only", () => {
   const today = summarizeCashBook({
     currency: "UGX",
     startKey: "2026-12-24",
@@ -19,16 +19,18 @@ test("cash book math uses real sales, expenses and confirmed orders only", () =>
       { kind: "sale", amount: 5000, currency: "UGX", occurred_on: "2026-12-23" },
     ],
     orders: [
-      { status: "confirmed", total_amount: 12000, currency: "UGX", created_at: "2026-12-24T08:00:00.000Z" },
-      { status: "draft", total_amount: 9000, currency: "UGX", created_at: "2026-12-24T09:00:00.000Z" },
-      { status: "cancelled", total_amount: 4000, currency: "UGX", created_at: "2026-12-24T10:00:00.000Z" },
-      { status: "fulfilled", total_amount: 2000, currency: "UGX", created_at: "2026-12-24T11:00:00.000Z" },
+      { status: "confirmed", payment_status: "unpaid", total_amount: 12000, currency: "UGX", created_at: "2026-12-24T08:00:00.000Z" },
+      { status: "draft", payment_status: "paid", total_amount: 9000, currency: "UGX", created_at: "2026-12-24T09:00:00.000Z" },
+      { status: "cancelled", payment_status: "paid", total_amount: 4000, currency: "UGX", created_at: "2026-12-24T10:00:00.000Z" },
+      { status: "fulfilled", payment_status: "paid", total_amount: 2000, currency: "UGX", created_at: "2026-12-24T11:00:00.000Z" },
+      { status: "processing", payment_status: "partially_paid", total_amount: 7000, currency: "UGX", created_at: "2026-12-24T12:00:00.000Z" },
+      { status: "confirmed", payment_status: "paid", total_amount: 5000, currency: "UGX", created_at: "2026-12-24T13:00:00.000Z" },
     ],
   });
 
-  assert.equal(today.moneyIn, 22000);
+  assert.equal(today.moneyIn, 15000);
   assert.equal(today.moneyOut, 3000);
-  assert.equal(today.kept, 19000);
+  assert.equal(today.kept, 12000);
   assert.equal(today.saleCount, 1);
   assert.equal(today.confirmedOrderCount, 2);
 });
