@@ -1,13 +1,14 @@
 "use client";
 
 import Link from "next/link";
-import { useActionState } from "react";
+import { useActionState, useState } from "react";
 import {
   signInAction,
   signUpAction,
   type AuthActionState,
 } from "@/app/auth/actions";
 import { useI18n } from "@/components/i18n-provider";
+import { createClient as createBrowserSupabaseClient } from "@/lib/supabase/client";
 
 const initialState: AuthActionState = { error: null, message: null };
 
@@ -18,10 +19,56 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
     action,
     initialState,
   );
+  const [googlePending, setGooglePending] = useState(false);
+  const [googleError, setGoogleError] = useState<string | null>(null);
   const isLogin = mode === "login";
+
+  async function handleGoogleSignIn() {
+    setGooglePending(true);
+    setGoogleError(null);
+
+    try {
+      const supabase = createBrowserSupabaseClient();
+      const { error } = await supabase.auth.signInWithOAuth({
+        provider: "google",
+        options: {
+          redirectTo: `${window.location.origin}/auth/callback?next=/dashboard`,
+          queryParams: { prompt: "select_account" },
+        },
+      });
+
+      if (error) {
+        setGoogleError(t("auth.googleSignInFailed"));
+        setGooglePending(false);
+      }
+    } catch {
+      setGoogleError(t("auth.googleSignInFailed"));
+      setGooglePending(false);
+    }
+  }
 
   return (
     <form action={formAction} className="auth-form">
+      <button
+        type="button"
+        className="button button-secondary button-full"
+        onClick={() => void handleGoogleSignIn()}
+        disabled={googlePending || pending}
+      >
+        <span className="google-mark" aria-hidden="true">G</span>
+        {googlePending ? t("common.loading") : t("auth.continueWithGoogle")}
+      </button>
+
+      <div className="auth-provider-divider" aria-hidden="true">
+        <span>{t("auth.orContinueWithEmail")}</span>
+      </div>
+
+      {googleError && (
+        <p className="form-message form-error" role="alert">
+          {googleError}
+        </p>
+      )}
+
       {!isLogin && (
         <label className="field">
           <span>{t("auth.yourName")}</span>
@@ -69,7 +116,7 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
         </p>
       )}
 
-      <button className="button button-primary button-full" disabled={pending}>
+      <button className="button button-primary button-full" disabled={pending || googlePending}>
         {pending
           ? t("common.loading")
           : isLogin
