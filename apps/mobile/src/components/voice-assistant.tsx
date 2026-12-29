@@ -269,9 +269,13 @@ export function VoiceAssistant({
         /\b(order|payment|checkout|invoice|customer|product|stock|ad|advert|purchase|supplier|listing|link)\b/i.test(text);
 
       const askAI = async () => {
-        const baseUrl = (apiBaseUrl?.trim() || "https://xiav.business").replace(/\/+$/, "");
-        if (!baseUrl || !accessToken) {
-          setReply("The expanded AI reasoning service is not connected to this mobile build yet. Your built-in stock, orders, customer and summary commands are still available.");
+        const baseUrl = apiBaseUrl?.trim().replace(/\/+$/, "") ?? "";
+        if (!baseUrl) {
+          setReply("The remote AI reasoning service is not configured for this build. This build will not send development requests to XiAV production. Your built-in stock, orders, customer and summary commands are still available.");
+          return;
+        }
+        if (!accessToken) {
+          setReply("Your sign-in session is missing. Sign in again before using the expanded AI reasoning service.");
           return;
         }
 
