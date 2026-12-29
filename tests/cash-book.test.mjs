@@ -1,7 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
+  CONFIRMED_SALE_STATUSES,
   formatMoney,
+  isConfirmedSale,
   startOfWeekKey,
   summarizeCashBook,
 } from "../src/lib/cash-book/totals.ts";
@@ -31,6 +33,15 @@ test("cash book math uses real sales, expenses and confirmed orders only", () =>
   assert.equal(today.kept, 19000);
   assert.equal(today.saleCount, 1);
   assert.equal(today.confirmedOrderCount, 2);
+});
+
+test("AI sales reporting shares the same confirmed-sale statuses as the Money dashboard", () => {
+  assert.deepEqual([...CONFIRMED_SALE_STATUSES], ["confirmed", "processing", "fulfilled"]);
+  assert.equal(isConfirmedSale("draft"), false);
+  assert.equal(isConfirmedSale("cancelled"), false);
+  assert.equal(isConfirmedSale("confirmed"), true);
+  assert.equal(isConfirmedSale("processing"), true);
+  assert.equal(isConfirmedSale("fulfilled"), true);
 });
 
 test("empty cash books stay at zero and never invent figures", () => {
