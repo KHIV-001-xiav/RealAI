@@ -32,11 +32,13 @@ export function MobileApprovalsInbox({
   workspace,
   userId,
   accessToken,
+  apiBaseUrl,
   onChanged,
 }: {
   workspace: Workspace;
   userId: string;
   accessToken: string;
+  apiBaseUrl?: string;
   onChanged?: () => void | Promise<void>;
 }) {
   const [items, setItems] = useState<ApprovalRow[]>([]);
@@ -83,13 +85,18 @@ export function MobileApprovalsInbox({
   const pending = useMemo(() => items.filter((item) => item.status === "pending"), [items]);
   const history = useMemo(() => items.filter((item) => item.status !== "pending").slice(0, 20), [items]);
   const manager = canDecide(workspace.role);
+  const decisionApiBase = apiBaseUrl?.trim().replace(/\/+$/, "") ?? "";
 
   const decide = async (approvalId: string, decision: Decision) => {
     if (busyId) return;
+    if (!decisionApiBase) {
+      setNotice("Approval decisions are not connected to this build's API. Development approvals will not be sent to production. No change was made.");
+      return;
+    }
     setBusyId(approvalId);
     setNotice(decision === "approved" ? "XiAV is applying the approved action…" : "Saving your decision…");
     try {
-      const response = await fetch("https://xiav.business/api/approvals/decision", {
+      const response = await fetch(decisionApiBase + "/api/approvals/decision", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -136,6 +143,13 @@ export function MobileApprovalsInbox({
           <Text accessibilityRole="alert" style={{ color: palette.muted, fontSize: 12, lineHeight: 18 }}>{notice}</Text>
         </Panel>
       ) : null}
+      {!decisionApiBase ? (
+        <Panel>
+          <Text style={{ color: palette.amber, fontSize: 12, lineHeight: 18 }}>
+            This build can display approval requests, but approval, rejection and cancellation are unavailable until a matching development API is configured. No development request will be sent to production.
+          </Text>
+        </Panel>
+      ) : null}
 
       <View style={{ gap: 10 }}>
         <SectionTitle title="Waiting for approval" detail={loading ? "Checking the latest requests…" : pending.length + " request(s) waiting"} />
@@ -156,13 +170,13 @@ export function MobileApprovalsInbox({
               <Text style={{ color: palette.subtle, fontSize: 10, textTransform: "capitalize" }}>{item.action_type.replaceAll("_", " ")}</Text>
               {manager ? (
                 <>
-                  <ActionButton title={busyId === item.id ? "Working…" : "Approve and do it"} onPress={() => void decide(item.id, "approved")} disabled={Boolean(busyId)} loading={busyId === item.id}/>
+                  <ActionButton title={busyId === item.id ? "Working…" : "Approve and do it"} onPress={() => void decide(item.id, "approved")} disabled={Boolean(busyId) || !decisionApiBase} loading={busyId === item.id}/>
                   <View style={{ flexDirection: "row", gap: 8 }}>
                     <View style={{ flex: 1 }}>
-                      <ActionButton title="Reject" variant="danger" compact onPress={() => void decide(item.id, "rejected")} disabled={Boolean(busyId)}/>
+                      <ActionButton title="Reject" variant="danger" compact onPress={() => void decide(item.id, "rejected")} disabled={Boolean(busyId) || !decisionApiBase}/>
                     </View>
                     {canCancel ? <View style={{ flex: 1 }}>
-                      <ActionButton title="Cancel request" variant="quiet" compact onPress={() => void decide(item.id, "cancelled")} disabled={Boolean(busyId)}/>
+                      <ActionButton title="Cancel request" variant="quiet" compact onPress={() => void decide(item.id, "cancelled")} disabled={Boolean(busyId) || !decisionApiBase}/>
                     </View> : null}
                   </View>
                 </>
