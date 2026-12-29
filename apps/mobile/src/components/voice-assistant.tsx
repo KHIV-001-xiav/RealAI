@@ -7,6 +7,7 @@ import { isProductCreationCommand, parseProductDraft, type SpokenProductDraft } 
 import { pickNaturalVoice, speechPlaybackOptions } from "../../../../src/lib/speech/pick-voice";
 import { toSpokenText } from "../../../../src/lib/speech/to-spoken-text";
 import { formatMoney, resolveCurrency } from "../../../../src/lib/cash-book/totals";
+import { resolveVoiceApprovalCommand } from "../../../../src/lib/approvals/voice-decision";
 
 type Workspace = { id: string; name: string; default_currency: string; role: string };
 type Product = { id: string; name: string; sku: string; category: string | null; unit: string; selling_price: number; reorder_level: number };
@@ -26,6 +27,7 @@ type Props = {
   onPrepareCustomer: (draft: CustomerDraft) => void;
   onPrepareStock: (product: Product, quantity: number) => void;
   onOpenApprovals: () => void;
+  onChanged?: () => void | Promise<void>;
 };
 
 const fmt = (value: number, currency: string) =>
@@ -63,6 +65,7 @@ export function VoiceAssistant({
   onPrepareCustomer,
   onPrepareStock,
   onOpenApprovals,
+  onChanged,
 }: Props) {
   const [command, setCommand] = useState("");
   const [pendingVoiceCommand, setPendingVoiceCommand] = useState("");
@@ -74,6 +77,10 @@ export function VoiceAssistant({
   const [stockMatches, setStockMatches] = useState<Product[]>([]);
   const [stockQuantity, setStockQuantity] = useState(0);
   const [pendingApprovalCount, setPendingApprovalCount] = useState(0);
+  const [pendingActionRequests, setPendingActionRequests] = useState<Array<{ id: string; title: string; actionType: string }>>([]);
+  const [decidingApprovalId, setDecidingApprovalId] = useState("");
+  const [approvalHistoryAvailable, setApprovalHistoryAvailable] = useState(false);
+  const [paymentUrl, setPaymentUrl] = useState("");
 
   useEffect(() => {
     let startSub: { remove: () => void } | undefined;
@@ -171,6 +178,103 @@ export function VoiceAssistant({
     }
   };
 
+
+  const speakApprovalMessage = (message: string) => {
+    const spoken = toSpokenText(message);
+    if (spoken) Speech.speak(spoken, { language: "en-UG", rate: 0.92 });
+  };
+
+  const decidePreparedAction = async (
+    approvalId: string,
+    decision: "approved" | "rejected",
+    fromVoice: boolean,
+  ) => {
+    if (decidingApprovalId) return;
+    if (!canManage(workspace.role)) {
+      const message = "Only a business owner, administrator or manager can approve or reject this action.";
+      setReply(message);
+      setNotice(message);
+      if (fromVoice) speakApprovalMessage(message);
+      return;
+    }
+
+    const baseUrl = apiBaseUrl?.trim().replace(/\/+$/, "") ?? "";
+    if (!baseUrl) {
+      const message = "Approval decisions are not connected to this test build. Nothing has been changed, and XiAV will not send this request to production.";
+      setReply(message);
+      setNotice(message);
+      if (fromVoice) speakApprovalMessage(message);
+      return;
+    }
+    if (!accessToken) {
+      const message = "Your sign-in session is missing. Sign in again before approving this action.";
+      setReply(message);
+      setNotice(message);
+      if (fromVoice) speakApprovalMessage(message);
+      return;
+    }
+
+    setDecidingApprovalId(approvalId);
+    setNotice(decision === "approved" ? "XiAV is carrying out the action you approved…" : "Saving your rejection…");
+    try {
+      const endpoint = new URL(baseUrl);
+      if (endpoint.protocol !== "https:" && endpoint.protocol !== "http:") {
+        throw new Error("Unsupported XiAV API URL");
+      }
+      const response = await fetch(endpoint.origin + "/api/approvals/decision", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: "Bearer " + accessToken,
+        },
+        body: JSON.stringify({ approvalId, decision }),
+      });
+      const result = await response.json().catch(() => null) as
+        | { ok?: boolean; message?: string; paymentUrl?: string }
+        | null;
+      const message = result?.message || "XiAV could not complete that decision. Refresh approval history before trying again.";
+
+      if (!response.ok || !result?.ok) {
+        setReply(message);
+        setNotice(message);
+        if (message.includes("marked failed")) {
+          setPendingActionRequests((current) => current.filter((item) => item.id !== approvalId));
+          setPendingApprovalCount((count) => Math.max(0, count - 1));
+          setApprovalHistoryAvailable(true);
+        }
+        if (fromVoice) speakApprovalMessage(message);
+        return;
+      }
+
+      setPendingActionRequests((current) => current.filter((item) => item.id !== approvalId));
+      setPendingApprovalCount((count) => Math.max(0, count - 1));
+      setApprovalHistoryAvailable(true);
+      if (result.paymentUrl) {
+        setPaymentUrl(result.paymentUrl);
+      }
+      const completionMessage = result.paymentUrl
+        ? message + " The payment link is ready, but XiAV has not sent it. Open approval history to share it with the customer."
+        : message;
+      setReply(completionMessage);
+      setNotice(result.paymentUrl
+        ? "Payment link ready. It has not been sent; open approval history to share it."
+        : message);
+      try {
+        await onChanged?.();
+      } catch {
+        // The approval result remains authoritative even if the home screen refresh fails.
+      }
+      if (fromVoice) speakApprovalMessage(completionMessage);
+    } catch {
+      const message = "XiAV could not confirm the result. Refresh approval history before trying again. Do not repeat the approval yet.";
+      setReply(message);
+      setNotice(message);
+      if (fromVoice) speakApprovalMessage(message);
+    } finally {
+      setDecidingApprovalId("");
+    }
+  };
+
   const runCommand = async (commandOverride?: string, fromVoice = false) => {
     const text = (commandOverride ?? command).trim();
     if (!text || running) return;
@@ -182,6 +286,38 @@ export function VoiceAssistant({
     setSpeaking(false);
 
     try {
+
+      const voiceApproval = fromVoice
+        ? resolveVoiceApprovalCommand(text, pendingActionRequests)
+        : null;
+      if (voiceApproval) {
+        setCommand("");
+        if (voiceApproval.kind === "decision") {
+          await decidePreparedAction(voiceApproval.approvalId, voiceApproval.decision, true);
+          return;
+        }
+        if (voiceApproval.kind === "confirm-required") {
+          const confirmation = "This will create a payment link for " + voiceApproval.title +
+            ". It will not charge the customer or send the link. To proceed, say: confirm payment link. To stop, say: reject.";
+          setReply(confirmation);
+          setNotice("Payment link needs a second, explicit voice confirmation.");
+          speakApprovalMessage(confirmation);
+          return;
+        }
+        const message = voiceApproval.kind === "ambiguous"
+          ? "You have more than one action waiting. Please review the actions and choose one before approving."
+          : "There is no matching pending action to approve or reject. Ask XiAV to prepare the action first.";
+        setReply(message);
+        setNotice(message);
+        speakApprovalMessage(message);
+        return;
+      }
+
+      setPendingActionRequests([]);
+      setPendingApprovalCount(0);
+      setApprovalHistoryAvailable(false);
+      setPaymentUrl("");
+
       if (isProductCreationCommand(text)) {
         if (!canManage(workspace.role)) {
           setReply("Your workspace role cannot add products. Ask an owner, administrator or manager to add this item.");
@@ -294,7 +430,7 @@ export function VoiceAssistant({
             body: JSON.stringify({ message: text, workspaceId: workspace.id, voiceMode: true }),
           });
           const result = await response.json().catch(() => null) as
-            | { ok?: boolean; message?: string; error?: string; toolsUsed?: string[]; pendingApprovals?: Array<{ id: string; title: string }> }
+            | { ok?: boolean; message?: string; error?: string; toolsUsed?: string[]; pendingApprovals?: Array<{ id: string; title: string; actionType: string; explanation?: string }> }
             | null;
 
           if (!response.ok || !result?.ok) {
@@ -303,6 +439,7 @@ export function VoiceAssistant({
           }
 
           const approvals = Array.isArray(result.pendingApprovals) ? result.pendingApprovals : [];
+          setPendingActionRequests(approvals.map((item) => ({ id: item.id, title: item.title, actionType: item.actionType })));
           setPendingApprovalCount(approvals.length);
           const nextReply = result.message || "XiAV finished, but there is no written answer yet.";
           const spokenReply = approvals.length
@@ -523,11 +660,14 @@ export function VoiceAssistant({
         </View>
       ) : null}
 
-      {pendingApprovalCount > 0 ? (
+      {pendingApprovalCount > 0 || approvalHistoryAvailable ? (
         <ActionButton
-          title={"Review and approve " + pendingApprovalCount + " action(s)"}
+          title={pendingApprovalCount > 0
+            ? "Review and approve " + pendingApprovalCount + " action(s)"
+            : paymentUrl ? "Open payment link to share" : "View approval result"}
           onPress={onOpenApprovals}
           variant="secondary"
+          disabled={Boolean(decidingApprovalId)}
         />
       ) : null}
 

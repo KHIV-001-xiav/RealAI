@@ -509,6 +509,7 @@ export default function App() {
         setReceiptProduct(product); setReceiptQty(String(quantity)); setReceiptNote(""); setReceiptModal(true);
       }}
       onOpenApprovals={() => setTab("approvals")}
+      onChanged={refreshData}
     />
   </PageScroll>;
   const approvalsPage=()=> <MobileApprovalsInbox
