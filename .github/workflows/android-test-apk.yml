@@ -66,14 +66,14 @@ jobs:
             throw new Error("Internal Android test APKs must not call the production XiAV AI API.");
           }
           for (const [key, value] of Object.entries(previewEnv)) {
-            if (typeof value !== "string" || /[\r\n]/.test(value)) {
+            if (typeof value !== "string" || /[\\r\\n]/.test(value)) {
               throw new Error(`Invalid preview environment value for ${key}`);
             }
-            fs.appendFileSync(process.env.GITHUB_ENV, `${key}=${value}\n`);
+            fs.appendFileSync(process.env.GITHUB_ENV, `${key}=${value}\\n`);
           }
           NODE
 
-      - name: Prepare Android-compatible app artwork
+      - name: Prepare Android test app identity and artwork
         working-directory: apps/mobile
         run: |
           sudo apt-get update
@@ -83,6 +83,9 @@ jobs:
           node <<'NODE'
           const fs = require("node:fs");
           const config = JSON.parse(fs.readFileSync("app.json", "utf8"));
+          // A distinct application ID prevents conflicts with an installed production XiAV app.
+          config.expo.name = "XiAV Test";
+          config.expo.android.package = "com.xiav.test";
           config.expo.icon = "./assets/xiav-app-icon.png";
           config.expo.splash.image = "./assets/xiav-primary-logo.png";
           config.expo.android.adaptiveIcon.foregroundImage = "./assets/xiav-app-icon.png";
@@ -107,8 +110,8 @@ jobs:
             throw new Error("Could not locate Android release build configuration.");
           }
           const releaseWindow = gradle.slice(releaseStart, releaseStart + 900);
-          if (!/signingConfig\s*(?:=\s*)?signingConfigs\.debug/.test(releaseWindow)) {
-            throw new Error("Internal release APK must be signed with the debug test key, not a production/upload key.");
+          if (!/signingConfig\\s*(?:=\\s*)?signingConfigs\\.debug/.test(releaseWindow)) {
+            throw new Error("Internal release APK must be signed with the Android debug test key, not a production/upload key.");
           }
           console.log("Internal release variant is configured with the Android debug test key.");
           NODE
@@ -119,7 +122,7 @@ jobs:
           chmod +x gradlew
           ./gradlew --no-daemon :app:assembleRelease
 
-      - name: Verify APK bundle, backend and test signature
+      - name: Verify APK bundle, package, backend and test signature
         working-directory: apps/mobile/android
         shell: bash
         run: |
@@ -137,6 +140,9 @@ jobs:
             echo "Production XiAV API URL found in internal test APK; refusing to upload."
             exit 1
           fi
+          APK_ANALYZER="$ANDROID_HOME/cmdline-tools/16.0/bin/apkanalyzer"
+          test "$("$APK_ANALYZER" manifest application-id "$APK")" = "com.xiav.test"
+          "$APK_ANALYZER" manifest min-sdk "$APK"
           "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose "$APK"
 
       - name: Upload Android APK
