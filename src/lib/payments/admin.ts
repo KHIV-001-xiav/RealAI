@@ -1,34 +1,8 @@
-import "server-only";
+import { createServiceRoleClient } from "@/lib/supabase/service-role";
 
-import { createClient as createSupabaseClient } from "@supabase/supabase-js";
-import { getSupabasePublicConfig } from "@/lib/supabase/env";
-
-/**
- * The service key is used only by server payment routes for public IPN/status
- * handling. It must never be returned to a client or used in a NEXT_PUBLIC_ var.
- */
+/** Server-only service client with a payments-specific request header. */
 export function createPaymentAdminClient() {
-  const { url } = getSupabasePublicConfig();
-  const secret =
-    process.env.SUPABASE_SERVICE_ROLE_KEY?.trim() ||
-    process.env.SUPABASE_SECRET_KEY?.trim();
-
-  if (!secret) {
-    throw new Error(
-      "XiAV payment backend is not configured. Add SUPABASE_SERVICE_ROLE_KEY as a server-only Vercel environment variable.",
-    );
-  }
-
-  return createSupabaseClient(url, secret, {
-    auth: {
-      persistSession: false,
-      autoRefreshToken: false,
-      detectSessionInUrl: false,
-    },
-    global: {
-      headers: { "X-XiAV-Service": "payments" },
-    },
-  });
+  return createServiceRoleClient({ "X-XiAV-Service": "payments" });
 }
 
 export function getPaymentsSiteUrl(): string {
