@@ -251,7 +251,7 @@ export default function App() {
       if(!product?.id||!product.name)throw new Error("Product creation was not confirmed");
       const quantity=Number(product.initial_quantity??opening);
       const msg="Product "+product.name+" saved."+(quantity>0?" Opening quantity: "+quantity+" "+(product.unit??unit)+" saved in the same transaction.":"");
-      setProductModal(false);setPName("");setPSku("");setPCategory("");setPUnit("piece");setPPrice("");setPCost("");setPReorder("0");setPOpening("0");
+      setProductModal(false);setPName("");setPSku("");setPCategory("");setPUnit("piece");setPPrice("");setPCost("");setPReorder("0");setPOpening("0");setSetupSell("");
       await refreshData();setNotice(msg);
     }catch(error){
       const code=typeof error==="object"&&error!==null&&"code" in error?String((error as {code?:unknown}).code??""):"";
@@ -322,7 +322,7 @@ export default function App() {
 
   const today=()=> <PageScroll>
     <View style={s.intro}><Text style={s.eyebrow}>TODAY</Text><Text style={s.pageTitle}>Hello.</Text><Text style={s.muted}>Here is {workspace?.name??"your shop"} in plain words.</Text></View>
-    {!products.length&&canManage(workspace?.role??"")?<Panel><Text style={s.cardTitle}>Finish setup</Text><Text style={s.muted}>1. Business saved. 2. Write what you sell. 3. Add your first product.</Text><Field label="WHAT DO YOU SELL?" value={setupSell} onChangeText={setSetupSell} placeholder="e.g. maize flour, soap"/><ActionButton title="Add first product" onPress={()=>{setPCategory(setupSell);setProductModal(true);}}/></Panel>:null}
+    {!products.length&&canManage(workspace?.role??"")?<Panel><Text style={s.cardTitle}>Finish setup</Text><Text style={s.muted}>Your business is saved. Add one product to start tracking its price and stock.</Text><Field label="FIRST PRODUCT NAME" value={setupSell} onChangeText={setSetupSell} placeholder="e.g. Maize flour"/><ActionButton title="Continue with this product" disabled={setupSell.trim().length<2} onPress={()=>{setPName(setupSell.trim());setPCategory("");setProductModal(true);}}/></Panel>:null}
     <Panel><Text style={s.cardTitle}>Daily summary</Text><Text style={s.muted}>{spokenSummary}</Text><ActionButton title="Hear today's summary" onPress={()=>{const spoken=toSpokenText(spokenSummary); if(spoken) Speech.speak(spoken,{language:"en-UG",rate:0.92});}}/></Panel>
     <View style={s.stats}><StatCard label="PRODUCTS" value={products.length} detail="In My stock"/><StatCard label="CUSTOMERS" value={customers.length} detail="People who buy" tone="cyan"/><StatCard label="SALES" value={orders.length} detail="Written down" tone="green"/><StatCard label="RUNNING LOW" value={lowStock.length} detail="Need a refill soon" tone="amber"/></View>
     <SectionTitle title="Needs attention" detail="Things to check today."/>
@@ -394,7 +394,7 @@ export default function App() {
     </Panel>
     <TalkHero onPress={()=>setTab("talk")}/>
     {stories.length?<ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{gap:12,paddingVertical:8}}>{stories.map(story=><Pressable key={story.id} onPress={()=>setTab(story.tab)} style={{alignItems:"center",width:76}}><View style={{width:64,height:64,borderRadius:32,borderWidth:2,borderColor:palette.cyan,alignItems:"center",justifyContent:"center",backgroundColor:palette.surfaceRaised}}><Text style={s.strong}>{story.label.slice(0,1)}</Text></View><Text style={s.small}>{story.label}</Text></Pressable>)}</ScrollView>:null}
-    {!products.length&&canManage(workspace?.role??"")?<Panel><Text style={s.cardTitle}>Finish setup</Text><Text style={s.muted}>1. Business saved. 2. Write what you sell. 3. Add your first product.</Text><Field label="WHAT DO YOU SELL?" value={setupSell} onChangeText={setSetupSell} placeholder="e.g. maize flour, soap"/><ActionButton title="Add first product" onPress={()=>{setPCategory(setupSell);setProductModal(true);}}/></Panel>:null}
+    {!products.length&&canManage(workspace?.role??"")?<Panel><Text style={s.cardTitle}>Finish setup</Text><Text style={s.muted}>Your business is saved. Add one product to start tracking its price and stock.</Text><Field label="FIRST PRODUCT NAME" value={setupSell} onChangeText={setSetupSell} placeholder="e.g. Maize flour"/><ActionButton title="Continue with this product" disabled={setupSell.trim().length<2} onPress={()=>{setPName(setupSell.trim());setPCategory("");setProductModal(true);}}/></Panel>:null}
     <AppLauncher apps={launcherApps} onOpen={openApp}/>
     <Panel>
       <Text style={s.cardTitle}>Needs you</Text>
