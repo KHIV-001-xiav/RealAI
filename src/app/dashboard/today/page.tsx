@@ -286,6 +286,7 @@ export default async function TodayPage({ searchParams }: DashboardProps) {
 
   const cashOrders = loadedOrders.map((order) => ({
     status: order.status,
+    payment_status: order.payment_status,
     total_amount: Number(order.total_amount ?? 0),
     currency: order.currency,
     created_at: order.created_at,
