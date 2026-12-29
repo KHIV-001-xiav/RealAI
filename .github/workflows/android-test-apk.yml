@@ -137,7 +137,7 @@ jobs:
             echo "Production XiAV API URL found in internal test APK; refusing to upload."
             exit 1
           fi
-          apksigner verify --verbose "$APK"
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose "$APK"
 
       - name: Upload Android APK
         uses: actions/upload-artifact@v4
