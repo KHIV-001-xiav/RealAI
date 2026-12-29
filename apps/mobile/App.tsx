@@ -29,10 +29,11 @@ const canWrite = (role:string) => ["owner","admin","manager","staff"].includes(r
 const canManage = (role:string) => ["owner","admin","manager"].includes(role);
 
 async function ensureMobileProfile(user: { id: string; user_metadata?: Record<string, unknown> | null }): Promise<void> {
-  const displayName =
-    typeof user.user_metadata?.display_name === "string"
-      ? user.user_metadata.display_name.trim()
-      : "";
+  const displayName = [
+    user.user_metadata?.display_name,
+    user.user_metadata?.full_name,
+    user.user_metadata?.name,
+  ].find((value): value is string => typeof value === "string" && value.trim().length > 0)?.trim() ?? "";
 
   const profile: { id: string; display_name?: string } = { id: user.id };
   // Do not replace an existing profile name with null when older accounts
@@ -112,6 +113,30 @@ function AuthScreen() {
       setMessage("XiAV could not complete that request. Check your connection and try again.");
     } finally {setBusy(false);}
   };
+  const continueWithGoogle=async()=>{
+    if(busy)return;
+    setMessage("");
+    setNeedsResend(false);
+    setBusy(true);
+    try{
+      const {data,error}=await supabase.auth.signInWithOAuth({
+        provider:"google",
+        options:{
+          redirectTo:"xiav://auth/callback",
+          skipBrowserRedirect:true,
+          queryParams:{prompt:"select_account"}
+        }
+      });
+      if(error)throw error;
+      if(!data.url)throw new Error("Google sign-in URL was not returned.");
+      await Linking.openURL(data.url);
+    }catch(error){
+      console.error("[XiAV Google sign-in]",error instanceof Error?error.name:"UnknownError");
+      setMessage("Google sign-in could not start. Check your connection and try again.");
+    }finally{
+      setBusy(false);
+    }
+  };
   return <SafeAreaView style={s.auth}>
     <StatusBar barStyle="light-content"/>
     <ScrollView contentContainerStyle={s.authScroll} keyboardShouldPersistTaps="handled">
@@ -122,6 +147,11 @@ function AuthScreen() {
       <Panel style={s.authPanel}>
         <Text style={s.authTitle}>{mode==="login"?"Welcome back":"Create your XiAV account"}</Text>
         <Text style={s.muted}>{mode==="login"?"Sign in to continue to your shop.":"Start with one account. Then write your business name."}</Text>
+        <Pressable disabled={busy} onPress={continueWithGoogle} style={({pressed})=>[s.googleButton,pressed&&!busy&&s.googleButtonPressed,busy&&s.googleButtonDisabled]}>
+          <Text style={s.googleMark}>G</Text>
+          <Text style={s.googleButtonText}>{busy?"Connecting to Google…":"Continue with Google"}</Text>
+        </Pressable>
+        <Text style={s.authDivider}>OR CONTINUE WITH EMAIL</Text>
         {mode==="signup"?<Field label="YOUR NAME" value={name} onChangeText={setName} placeholder="Your name"/>:null}
         <Field label="EMAIL ADDRESS" value={email} onChangeText={setEmail} placeholder="you@example.com" keyboardType="email-address" autoCapitalize="none"/>
         <Field label="PASSWORD" value={password} onChangeText={setPassword} placeholder="At least 8 characters" secureTextEntry autoCapitalize="none"/>
@@ -195,12 +225,12 @@ export default function App() {
         const code = callbackUrl.searchParams.get("code");
         if (code) {
           const { error } = await supabase.auth.exchangeCodeForSession(code);
-          if (error) setNotice("Email confirmation could not be completed. Please open the confirmation link again.");
+          if (error) setNotice("Sign-in could not be completed. Please open the confirmation link again.");
           return;
         }
         const errorDescription = callbackUrl.searchParams.get("error_description");
         if (errorDescription) {
-          setNotice("Email confirmation did not complete. Please request a new confirmation email and try again.");
+          setNotice("Sign-in did not complete. Please return to XiAV and try again.");
         }
       } catch {
         // Ignore unrelated app links.
@@ -560,7 +590,10 @@ const s=StyleSheet.create({
   authScroll:{flexGrow:1,justifyContent:"center",paddingHorizontal:22,paddingVertical:28,gap:22},
   authHero:{alignItems:"center",gap:14},authHeadline:{color:palette.text,fontSize:29,lineHeight:36,fontWeight:"800",textAlign:"center",letterSpacing:-0.7},
   authIntro:{color:palette.muted,fontSize:13,lineHeight:21,textAlign:"center",maxWidth:330},
-  authPanel:{padding:19,gap:14},authTitle:{color:palette.text,fontSize:21,fontWeight:"800"},switchAuth:{alignItems:"center",paddingVertical:5},
+  authPanel:{padding:19,gap:14},authTitle:{color:palette.text,fontSize:21,fontWeight:"800"},
+  googleButton:{minHeight:48,borderRadius:12,borderWidth:1,borderColor:"#D8E1EB",backgroundColor:"#F8FAFC",flexDirection:"row",alignItems:"center",justifyContent:"center",gap:10,paddingHorizontal:14},
+  googleButtonPressed:{opacity:0.86},googleButtonDisabled:{opacity:0.65},googleMark:{color:"#4285F4",fontSize:18,fontWeight:"900"},googleButtonText:{color:"#10233B",fontSize:13,fontWeight:"800"},authDivider:{color:palette.subtle,fontSize:9,fontWeight:"900",letterSpacing:1,textAlign:"center",marginTop:1},
+  switchAuth:{alignItems:"center",paddingVertical:5},
   footer:{color:palette.subtle,fontSize:8,fontWeight:"800",letterSpacing:0.8,textAlign:"center"},
   muted:{color:palette.muted,fontSize:12,lineHeight:18},message:{color:palette.amber,fontSize:12,lineHeight:18},
   setup:{flex:1,justifyContent:"center",alignItems:"center",padding:28,gap:18},loading:{flex:1,justifyContent:"center",alignItems:"center",gap:12,backgroundColor:palette.background},
