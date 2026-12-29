@@ -13,9 +13,8 @@
         "buildType": "apk"
       },
       "env": {
-        "EXPO_PUBLIC_SUPABASE_URL": "https://adlgvulrhwemvzwvhpbk.supabase.co",
-        "EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY": "sb_publishable_XWL4q6nJYqX7-oA9wWmw_g_G1u4NV7g",
-        "EXPO_PUBLIC_XIAV_API_URL": "https://realai-khaki.vercel.app"
+        "EXPO_PUBLIC_SUPABASE_URL": "https://yqfgqitwsrvvujdykeem.supabase.co",
+        "EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY": "sb_publishable_p40bGBAsmdcx52-27fTlyA_s4LwvMuk"
       }
     },
     "production": {

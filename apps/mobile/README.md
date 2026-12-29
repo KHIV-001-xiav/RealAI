@@ -31,12 +31,12 @@ The app does not collect payments, reserve stock, confirm delivery, send externa
 2. Set `EXPO_PUBLIC_SUPABASE_URL` to the XiAV development project URL.
 3. Replace the placeholder `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY` with the project's publishable key from Supabase Dashboard → Project Settings → API Keys.
 4. Never use a Supabase secret key or legacy service-role key in this file. Anything prefixed with `EXPO_PUBLIC_` is bundled into the mobile app.
-5. In Supabase Dashboard → Authentication → URL Configuration → Additional Redirect URLs, allow `xiav://auth/callback` for email confirmation.
+5. In Supabase Dashboard → Authentication → URL Configuration → Additional Redirect URLs, allow `xiav://auth/callback` for native Google sign-in and email confirmation. Also allow `https://xiav.business/auth/callback` for website Google sign-in.
 6. Confirm email confirmation is enabled and the email template's confirmation link preserves the redirect URL.
 
 ## AI reasoning service
 
-The mobile voice assistant has built-in quick business commands and can also send broader questions to XiAV's server-side reasoning endpoint. EAS `preview` and `production` builds are configured in `eas.json` to use the production Supabase project and the public XiAV API origin `https://realai-khaki.vercel.app`. The local `development` profile continues to use the development Supabase values in `.env`; set `EXPO_PUBLIC_XIAV_API_URL` only when you have a development API origin that is reachable from the phone without interactive browser SSO. The phone sends its current Supabase access token over HTTPS; the server validates it and checks membership in the selected workspace. Never put an AI Gateway key in the mobile app.
+The mobile voice assistant has built-in quick business commands and can also send broader questions to XiAV's server-side reasoning endpoint. EAS `preview` builds and the CI Android test APK use the `xiav-development` Supabase project and intentionally omit `EXPO_PUBLIC_XIAV_API_URL`, keeping onboarding tests away from production business data and the production AI API. EAS `production` builds use the production Supabase project and the public XiAV API origin `https://realai-khaki.vercel.app`. The local `development` profile continues to use the development Supabase values in `.env`; set `EXPO_PUBLIC_XIAV_API_URL` only when you have a development API origin that is reachable from the phone without interactive browser SSO. The phone sends its current Supabase access token over HTTPS; the server validates it and checks membership in the selected workspace. Never put an AI Gateway key in the mobile app.
 
 All `EXPO_PUBLIC_*` values are bundled into the app. The Supabase publishable key is intended for public clients; never use a Supabase secret/service-role key or an AI Gateway key in the phone app.
 
@@ -89,7 +89,7 @@ The iOS bundle identifier and Android package name are currently `com.xiav.app`.
 - Exercise workspace isolation with two separate accounts and verify that one business cannot read or modify another business's records.
 - Check app icons and splash screens at final device resolutions.
 - Provision the Apple and Google developer accounts and their signing credentials.
-- Social sign-in providers are not enabled in this first build. If Google or another third-party sign-in is added later, review the current Apple review rules and add the required Apple sign-in option where applicable.
+- Google sign-in is available on Android and the web using Supabase OAuth and the `xiav://auth/callback` app link. Add both `xiav://auth/callback` and `https://xiav.business/auth/callback` to the Production Supabase Auth redirect allowlist. For iOS distribution, review Apple's current sign-in rules and add Sign in with Apple where required.
 
 ## Current boundary
 
