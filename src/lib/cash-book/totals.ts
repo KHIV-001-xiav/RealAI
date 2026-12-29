@@ -28,10 +28,12 @@ export type CashBookTotals = {
   confirmedOrderCount: number;
 };
 
-const CONFIRMED_SALE_STATUSES = new Set(["confirmed", "processing", "fulfilled"]);
+export const CONFIRMED_SALE_STATUSES = ["confirmed", "processing", "fulfilled"] as const;
+
+const confirmedSaleStatuses = new Set<string>(CONFIRMED_SALE_STATUSES);
 
 export function isConfirmedSale(status: string): boolean {
-  return CONFIRMED_SALE_STATUSES.has(status);
+  return confirmedSaleStatuses.has(status);
 }
 
 export function dateKeyInZone(value: string | Date, timeZone = "Africa/Kampala"): string | null {
