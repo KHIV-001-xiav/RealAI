@@ -34,8 +34,13 @@ async function ensureMobileProfile(user: { id: string; user_metadata?: Record<st
       ? user.user_metadata.display_name.trim()
       : "";
 
+  const profile: { id: string; display_name?: string } = { id: user.id };
+  // Do not replace an existing profile name with null when older accounts
+  // have no display_name in their Supabase auth metadata.
+  if (displayName) profile.display_name = displayName;
+
   const { error } = await supabase.from("profiles").upsert(
-    { id: user.id, display_name: displayName || null },
+    profile,
     { onConflict: "id" },
   );
 
