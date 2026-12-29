@@ -88,7 +88,6 @@ jobs:
           config.expo.android.adaptiveIcon.foregroundImage = "./assets/xiav-app-icon.png";
           // Give internal test builds their own identity so they can coexist with production XiAV.
           config.expo.name = "XiAV Test";
-          config.expo.scheme = "xiav-dev";
           config.expo.android.package = "com.xiav.app.dev";
           fs.writeFileSync("app.json", JSON.stringify(config, null, 2));
           NODE
