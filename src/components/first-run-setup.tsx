@@ -28,7 +28,7 @@ export function FirstRunSetup({
   const router = useRouter();
   const { t } = useI18n();
   const step = !hasBusiness ? 1 : !hasProduct ? 2 : 3;
-  const [whatYouSell, setWhatYouSell] = useState("");
+  const [productCategory, setProductCategory] = useState("");
   const [productName, setProductName] = useState("");
   const [unit, setUnit] = useState("piece");
   const [price, setPrice] = useState("");
@@ -48,7 +48,7 @@ export function FirstRunSetup({
         organizationId: workspaceId,
         name: productName,
         sku: makeProductCode(productName),
-        category: whatYouSell,
+        category: productCategory,
         unit: unit.trim() || "piece",
         sellingPrice: Number(price),
         reorderLevel: 2,
@@ -89,7 +89,7 @@ export function FirstRunSetup({
           <p className="muted">{t("firstRun.sellHelp")}</p>
           <label className="field">
             <span>{t("firstRun.whatSell")}</span>
-            <input value={whatYouSell} onChange={(event) => setWhatYouSell(event.target.value)} maxLength={100} placeholder={t("firstRun.whatSellPlaceholder")} required />
+            <input value={productCategory} onChange={(event) => setProductCategory(event.target.value)} maxLength={100} placeholder={t("firstRun.whatSellPlaceholder")} required />
           </label>
           <label className="field">
             <span>{t("firstRun.firstProduct")}</span>
