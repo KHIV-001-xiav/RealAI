@@ -236,6 +236,36 @@ button, a { -webkit-tap-highlight-color: transparent; }
 .auth-card h2 { margin: 13px 0 8px; font-size: 2rem; letter-spacing: -.04em; }
 .auth-card > .muted { margin: 0 0 31px; font-size: .9rem; }
 .auth-form { display: grid; gap: 18px; }
+.auth-provider-divider {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: #71839f;
+  font-size: .66rem;
+  font-weight: 800;
+  letter-spacing: .1em;
+  text-align: center;
+}
+.auth-provider-divider::before,
+.auth-provider-divider::after {
+  content: "";
+  height: 1px;
+  flex: 1;
+  background: var(--line);
+}
+.google-mark {
+  display: inline-grid;
+  width: 21px;
+  height: 21px;
+  place-items: center;
+  border-radius: 50%;
+  color: #4285f4;
+  background: #fff;
+  font-family: Arial, sans-serif;
+  font-size: .95rem;
+  font-weight: 900;
+  line-height: 1;
+}
 .field { display: grid; gap: 8px; color: #c7d4e8; font-size: .8rem; font-weight: 700; }
 .field input {
   width: 100%; min-height: 49px; padding: 0 14px; outline: none;
