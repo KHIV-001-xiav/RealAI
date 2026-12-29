@@ -123,7 +123,7 @@ export async function loadHomeDashboardData(): Promise<HomeDashboardData> {
         .limit(200),
       supabase
         .from("orders")
-        .select("id,status,total_amount,currency,created_at")
+        .select("id,status,payment_status,total_amount,currency,created_at")
         .in("organization_id", activeIds)
         .order("created_at", { ascending: false })
         .limit(200),
@@ -178,6 +178,7 @@ export async function loadHomeDashboardData(): Promise<HomeDashboardData> {
     const cashEntries = (cashResult.data ?? []) as CashBookEntry[];
     const orders = (orderResult.data ?? []).map((order) => ({
       status: order.status,
+      payment_status: order.payment_status,
       total_amount: Number(order.total_amount ?? 0),
       currency: order.currency,
       created_at: order.created_at,
