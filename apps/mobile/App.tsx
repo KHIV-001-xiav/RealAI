@@ -28,8 +28,22 @@ const dateLabel = (s:string) => { const d=new Date(s); return Number.isNaN(d.get
 const canWrite = (role:string) => ["owner","admin","manager","staff"].includes(role);
 const canManage = (role:string) => ["owner","admin","manager"].includes(role);
 
+async function ensureMobileProfile(user: { id: string; user_metadata?: Record<string, unknown> | null }): Promise<void> {
+  const displayName =
+    typeof user.user_metadata?.display_name === "string"
+      ? user.user_metadata.display_name.trim()
+      : "";
+
+  const { error } = await supabase.from("profiles").upsert(
+    { id: user.id, display_name: displayName || null },
+    { onConflict: "id" },
+  );
+
+  if (error) throw error;
+}
+
 function AuthScreen() {
-  const [mode,setMode]=useState<"login"|"signup">("login");
+  const [mode,setMode]=useState<"login"|"signup">("signup");
   const [name,setName]=useState(""); const [email,setEmail]=useState(""); const [password,setPassword]=useState("");
   const [busy,setBusy]=useState(false); const [message,setMessage]=useState("");
   const submit=async()=>{
@@ -107,12 +121,38 @@ export default function App() {
   const [orderCustomer,setOrderCustomer]=useState<string|null>(null); const [orderNote,setOrderNote]=useState(""); const [orderQty,setOrderQty]=useState<Record<string,string>>({});
 
   useEffect(()=>{
-    const {data:listener}=supabase.auth.onAuthStateChange((_event,next)=>{setSession(next);setReady(true);});
+    const {data:listener}=supabase.auth.onAuthStateChange((event,next)=>{
+      setSession(next);
+      setReady(true);
+      if (event === "SIGNED_IN" && next?.user) {
+        // Defer the profile write until after the auth callback releases its lock.
+        void Promise.resolve()
+          .then(() => ensureMobileProfile(next.user))
+          .catch(() => setNotice("Your account is signed in, but XiAV could not finish setting up your profile. Please reopen the app or contact support."));
+      }
+    });
     supabase.auth.getSession().then(({data})=>{setSession(data.session);setReady(true);}).catch(()=>setReady(true));
     return ()=>listener.subscription.unsubscribe();
   },[]);
   useEffect(()=>{
-    const handle=async(url:string|null|undefined)=>{if(!url)return;try{const code=new URL(url).searchParams.get("code");if(code){const {error}=await supabase.auth.exchangeCodeForSession(code);if(error)setNotice("Email confirmation could not be completed. Please open the confirmation link again.");}}catch{/* unrelated app links */}};
+    const handle=async(url:string|null|undefined)=>{
+      if(!url)return;
+      try {
+        const callbackUrl = new URL(url);
+        const code = callbackUrl.searchParams.get("code");
+        if (code) {
+          const { error } = await supabase.auth.exchangeCodeForSession(code);
+          if (error) setNotice("Email confirmation could not be completed. Please open the confirmation link again.");
+          return;
+        }
+        const errorDescription = callbackUrl.searchParams.get("error_description");
+        if (errorDescription) {
+          setNotice("Email confirmation did not complete. Please request a new confirmation email and try again.");
+        }
+      } catch {
+        // Ignore unrelated app links.
+      }
+    };
     Linking.getInitialURL().then(handle).catch(()=>undefined);
     const sub=Linking.addEventListener("url",({url})=>{void handle(url);});
     return ()=>sub.remove();
