@@ -198,7 +198,7 @@ export function VoiceAssistant({
       return;
     }
 
-    const baseUrl = apiBaseUrl?.trim().replace(/\\/+$/, "") ?? "";
+    const baseUrl = apiBaseUrl?.trim().replace(/\/+$/, "") ?? "";
     if (!baseUrl) {
       const message = "Approval decisions are not connected to this test build. Nothing has been changed, and XiAV will not send this request to production.";
       setReply(message);
