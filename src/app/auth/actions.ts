@@ -18,6 +18,40 @@ function readText(formData: FormData, key: string): string {
   return typeof value === "string" ? value.trim() : "";
 }
 
+async function ensureProfileExists(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  user: { id: string; user_metadata?: Record<string, unknown> | null },
+): Promise<void> {
+  const { data: existingProfile, error: lookupError } = await supabase
+    .from("profiles")
+    .select("id")
+    .eq("id", user.id)
+    .maybeSingle();
+
+  if (lookupError) {
+    console.error("[XiAV auth] profile lookup failed:", lookupError.code ?? "unknown");
+    return;
+  }
+
+  // Do not overwrite an existing profile or erase a name/preferences during login.
+  if (existingProfile) return;
+
+  const metadata = user.user_metadata ?? {};
+  const nameValue = [metadata.display_name, metadata.full_name, metadata.name].find(
+    (value) => typeof value === "string" && value.trim().length > 0,
+  );
+  const displayName = typeof nameValue === "string" ? nameValue.trim().slice(0, 80) : null;
+
+  const { error: insertError } = await supabase
+    .from("profiles")
+    .insert({ id: user.id, display_name: displayName });
+
+  // A concurrent sign-in may have created the same profile after our lookup.
+  if (insertError && insertError.code !== "23505") {
+    console.error("[XiAV auth] profile creation failed:", insertError.code ?? "unknown");
+  }
+}
+
 export async function signInAction(
   _previousState: AuthActionState,
   formData: FormData,
@@ -38,13 +72,17 @@ export async function signInAction(
   }
 
   const supabase = await createClient();
-  const { error } = await supabase.auth.signInWithPassword({ email, password });
+  const { data, error } = await supabase.auth.signInWithPassword({ email, password });
 
   if (error) {
     return {
       ...emptyState,
       error: messages.auth.signInFailed,
     };
+  }
+
+  if (data.user) {
+    await ensureProfileExists(supabase, data.user);
   }
 
   redirect("/dashboard");
@@ -101,10 +139,7 @@ export async function signUpAction(
 
   if (data.session) {
     if (data.user) {
-      await supabase.from("profiles").upsert(
-        { id: data.user.id, display_name: displayName || null },
-        { onConflict: "id" },
-      );
+      await ensureProfileExists(supabase, data.user);
     }
     redirect("/dashboard");
   }
