@@ -2,6 +2,8 @@
 
 import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
+import { PaymentReconciliationPanel } from "@/components/payment-reconciliation-panel";
+import type { ReconciliationProvider } from "@/lib/payments/reconciliation";
 import {
   createOrderPaymentLink,
   disablePesapalConnection,
@@ -24,11 +26,29 @@ type Order = {
   organization_id: string;
   order_number: string;
   status: string;
+  payment_status: string;
   total_amount: number;
   currency: string;
   customer_name: string;
   created_at: string;
 };
+
+type PaymentReport = {
+  id: string;
+  organization_id: string;
+  provider: ReconciliationProvider;
+  provider_reference: string | null;
+  amount: number;
+  currency: string;
+  transaction_at: string;
+  payer_label: string | null;
+  note: string | null;
+  source: "manual" | "csv";
+  match_status: "reported" | "matched";
+  matched_order_id: string | null;
+  created_at: string;
+};
+
 type PaymentAttempt = {
   id: string;
   organization_id: string;
@@ -60,12 +80,16 @@ export function PaymentsSettingsPanel({
   connections,
   orders,
   attempts,
+  reports,
+  reportsAvailable,
   serviceAvailable,
 }: {
   workspaces: Workspace[];
   connections: Connection[];
   orders: Order[];
   attempts: PaymentAttempt[];
+  reports: PaymentReport[];
+  reportsAvailable: boolean;
   serviceAvailable: boolean;
 }) {
   const router = useRouter();
@@ -89,6 +113,7 @@ export function PaymentsSettingsPanel({
   );
   const visibleConnections = connections.filter((item) => item.organization_id === workspaceId);
   const visibleAttempts = attempts.filter((item) => item.organization_id === workspaceId);
+  const visibleReports = reports.filter((item) => item.organization_id === workspaceId);
 
   function showMessage(message: string, failed = false) {
     setNotice(message);
@@ -365,6 +390,14 @@ export function PaymentsSettingsPanel({
               <p className="module-helper">No payment attempts have been created for this business yet.</p>
             )}
           </div>
+
+          <PaymentReconciliationPanel
+            workspace={currentWorkspace}
+            orders={visibleOrders}
+            reports={visibleReports}
+            serviceAvailable={serviceAvailable}
+            reportsAvailable={reportsAvailable}
+          />
 
           <div className="module-card" style={{ marginTop: 16 }}>
             <p className="eyebrow">PAYMENT LINKS</p>
