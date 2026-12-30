@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, useTransition } from "react";
+import { useEffect, useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import {
   addReportedPayment,
@@ -110,6 +110,10 @@ export function PaymentReconciliationPanel({
   const [noticeError, setNoticeError] = useState(false);
   const [busyReport, setBusyReport] = useState("");
   const [isPending, startTransition] = useTransition();
+
+  useEffect(() => {
+    if (workspace?.currency) setCurrency(workspace.currency);
+  }, [workspace?.id, workspace?.currency]);
 
   const canWrite = ["owner", "admin", "manager", "staff"].includes(workspace?.role ?? "");
   const orderById = useMemo(() => new Map(orders.map((order) => [order.id, order])), [orders]);
