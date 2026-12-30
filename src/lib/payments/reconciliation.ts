@@ -111,7 +111,7 @@ export function parsePaymentStatementCsv(source: string, defaultCurrency: string
 
   let records: string[][];
   try {
-    records = parseCsvRecords(source);
+    records = parseCsvRecords(source.replace(/^\uFEFF/, ""));
   } catch (error) {
     return { rows: [], errors: [error instanceof Error ? error.message : "The CSV could not be read."] };
   }
@@ -123,7 +123,7 @@ export function parsePaymentStatementCsv(source: string, defaultCurrency: string
   const headers = records[0];
   const dateIndex = findColumn(headers, ["date", "transactiondate", "transactiondatetime", "datetime", "timestamp", "valuedate"]);
   const referenceIndex = findColumn(headers, ["reference", "transactionid", "transactionreference", "receiptnumber", "receipt", "financialtransactionid", "txnid", "txnreference", "externalreference"]);
-  const amountIndex = findColumn(headers, ["amount", "amountreceived", "transactionamount", "paidin", "credit", "deposit", "creditedamount"]);
+  const amountIndex = findColumn(headers, ["paidin", "credit", "creditamount", "deposit", "creditedamount", "amountreceived", "transactionamount", "amount"]);
   const currencyIndex = findColumn(headers, ["currency", "ccy"]);
   const payerIndex = findColumn(headers, ["payer", "sender", "from", "customer", "counterparty", "party"]);
   const noteIndex = findColumn(headers, ["note", "description", "details", "remarks"]);
@@ -151,7 +151,7 @@ export function parsePaymentStatementCsv(source: string, defaultCurrency: string
     const cells = records[index];
     const valueAt = (column: number) => (column >= 0 ? (cells[column] ?? "").trim() : "");
     const line = index + 1;
-    const providerReference = valueAt(referenceIndex).slice(0, 120);
+    const providerReference = valueAt(referenceIndex).slice(0, 120).toUpperCase();
     const amount = parseAmount(valueAt(amountIndex));
     const transactionAt = parseTransactionDate(valueAt(dateIndex));
     const currency = (valueAt(currencyIndex) || currencyFallback).toUpperCase();
