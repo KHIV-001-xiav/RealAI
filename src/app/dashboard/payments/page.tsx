@@ -40,6 +40,7 @@ export default async function PaymentsPage() {
   let serviceAvailable = true;
   let connections: Array<{
     organization_id: string;
+    provider: "pesapal" | "flutterwave";
     environment: "sandbox" | "live";
     status: "active" | "disabled";
     enabled: boolean;
@@ -52,9 +53,8 @@ export default async function PaymentsPage() {
       const admin = createPaymentAdminClient();
       const { data, error } = await admin
         .from("payment_connections")
-        .select("organization_id,environment,status,enabled,consumer_key_hint,created_at")
+        .select("organization_id,provider,environment,status,enabled,consumer_key_hint,created_at")
         .in("organization_id", ids)
-        .eq("provider", "pesapal")
         .order("created_at", { ascending: false });
       if (error) throw error;
       connections = (data ?? []) as typeof connections;
@@ -101,6 +101,7 @@ export default async function PaymentsPage() {
     organization_id: string;
     order_id: string;
     order_number: string;
+    provider: "pesapal" | "flutterwave";
     environment: "sandbox" | "live";
     status: string;
     amount: number;
@@ -115,7 +116,7 @@ export default async function PaymentsPage() {
       const admin = createPaymentAdminClient();
       const { data: attemptRows, error: attemptError } = await admin
         .from("payment_attempts")
-        .select("id,organization_id,order_id,environment,status,amount,currency,created_at,expires_at,provider_tracking_id")
+        .select("id,organization_id,order_id,provider,environment,status,amount,currency,created_at,expires_at,provider_tracking_id")
         .in("organization_id", ids)
         .order("created_at", { ascending: false })
         .limit(100);
@@ -132,6 +133,7 @@ export default async function PaymentsPage() {
         organization_id: row.organization_id,
         order_id: row.order_id,
         order_number: orderNumberById.get(row.order_id) ?? "Order",
+        provider: row.provider as "pesapal" | "flutterwave",
         environment: row.environment,
         status: row.status,
         amount: Number(row.amount),
