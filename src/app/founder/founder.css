@@ -107,3 +107,8 @@
   .founder-chart-column small { font-size: .45rem; }
   .founder-feedback-stats { grid-template-columns: repeat(2,minmax(0,1fr)); }
 }
+
+.founder-content .feedback-reply-box { display: grid; gap: 10px; margin-top: 14px; padding: 12px; border: 1px solid rgba(149,177,215,.14); border-radius: 11px; background: rgba(255,255,255,.025); }
+.founder-content .feedback-reply-box summary { color: #a9cfff; cursor: pointer; font-size: .74rem; font-weight: 800; }
+.founder-content .feedback-reply-box textarea { width: 100%; margin-top: 10px; padding: 10px 11px; border: 1px solid rgba(149,177,215,.22); border-radius: 9px; color: #eff5ff; background: rgba(3,10,22,.58); font: inherit; font-size: .77rem; line-height: 1.5; resize: vertical; }
+.founder-content .feedback-reply-box .button { justify-self: start; min-height: 36px; }
