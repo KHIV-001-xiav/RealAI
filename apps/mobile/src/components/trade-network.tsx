@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
-import { Alert, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { Alert, Linking, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { supabase } from "../lib/supabase";
 import { ActionButton, Badge, EmptyState, Field, PageScroll, Panel, SectionTitle, palette } from "./ui";
 import { formatMoney, resolveCurrency } from "../../../../src/lib/cash-book/totals";
@@ -74,6 +74,7 @@ export function TradeNetwork({ workspace, products, stock, userId }: Props) {
   const [offerLeadTime, setOfferLeadTime] = useState("0");
   const [offerNote, setOfferNote] = useState("");
   const [workingId, setWorkingId] = useState<string | null>(null);
+  const [payingAgreementId, setPayingAgreementId] = useState<string | null>(null);
 
   const productById = useMemo(() => new Map(products.map(p => [p.id, p])), [products]);
   const listingById = useMemo(() => new Map(publicListings.map(l => [l.id, l])), [publicListings]);
@@ -327,6 +328,67 @@ export function TradeNetwork({ workspace, products, stock, userId }: Props) {
     ]);
   };
 
+
+  const payTradeAgreement = async (agreement: Agreement) => {
+    if (payingAgreementId) return;
+    setPayingAgreementId(agreement.id);
+    setNotice("");
+    try {
+      const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+      const accessToken = sessionData.session?.access_token;
+      if (sessionError || !accessToken) {
+        throw new Error("Your XiAV session has expired. Sign in again.");
+      }
+
+      const siteUrl = process.env.EXPO_PUBLIC_XIAV_WEB_URL?.trim() || "https://xiav.business";
+      const site = new URL(siteUrl);
+      if (site.protocol !== "https:") {
+        throw new Error("XiAV secure checkout is unavailable. Open the official XiAV website and try again.");
+      }
+      const endpoint = new URL("/api/payments/trade-agreement", site);
+      const response = await fetch(endpoint.toString(), {
+        method: "POST",
+        headers: {
+          Authorization: "Bearer " + accessToken,
+          "Content-Type": "application/json",
+          Accept: "application/json",
+        },
+        body: JSON.stringify({ agreementId: agreement.id }),
+      });
+      const payload = await response.json() as { ok?: boolean; message?: string; url?: string };
+      if (!response.ok || payload.ok !== true || typeof payload.url !== "string") {
+        throw new Error(payload.message || "XiAV could not prepare the supplier's checkout.");
+      }
+
+      const checkout = new URL(payload.url);
+      if (
+        checkout.protocol !== "https:" ||
+        !["xiav.business", "www.xiav.business"].includes(checkout.hostname)
+      ) {
+        throw new Error("XiAV returned an unexpected checkout address. No payment was started.");
+      }
+      await Linking.openURL(checkout.toString());
+      setNotice("Secure supplier checkout opened. Complete payment with your chosen provider; XiAV records payment only after the provider verifies it.");
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : "XiAV could not open secure checkout. No payment was taken.");
+    } finally {
+      setPayingAgreementId(null);
+    }
+  };
+
+  const confirmMarketplacePayment = (agreement: Agreement) => {
+    const total = Number(agreement.quantity) * Number(agreement.unit_price);
+    Alert.alert(
+      "Continue to secure payment?",
+      "Agreed total: " + money(total, agreement.currency) +
+        ". Payment goes directly to the supplier's connected merchant account. XiAV never holds the money, and you will confirm the payment with the provider.",
+      [
+        { text: "Not now", style: "cancel" },
+        { text: "Continue", onPress: () => void payTradeAgreement(agreement) },
+      ],
+    );
+  };
+
   return (
     <PageScroll>
       <View style={styles.heading}>
@@ -424,16 +486,26 @@ export function TradeNetwork({ workspace, products, stock, userId }: Props) {
           <View style={styles.row}><Text style={styles.panelTitle}>{agreement.agreement_number}</Text><Badge tone={agreement.status === "completed" ? "green" : agreement.status.includes("declined") ? "red" : "amber"}>{agreement.status.replace(/_/g, " ")}</Badge></View>
           <Text style={styles.productName}>{agreement.product_name_snapshot}</Text>
           <Text style={styles.body}>{Number(agreement.quantity).toLocaleString("en-UG")} {agreement.unit} · {money(agreement.unit_price, agreement.currency)} per unit</Text>
+          <Text style={styles.body}>Agreed total: {money(Number(agreement.quantity) * Number(agreement.unit_price), agreement.currency)}</Text>
           <Text style={styles.helper}>{agreement.lead_time_days} day lead time · {agreement.order_number ? "Supplier order "+agreement.order_number : "No supplier order yet"}</Text>
-          {side === "supplier" && agreement.status === "awaiting_supplier" ? <View style={styles.actionRow}><View style={{ flex: 1 }}><ActionButton title="Accept" onPress={() => confirmAction(agreement, "accept")} compact disabled={workingId !== null} /></View><View style={{ flex: 1 }}><ActionButton title="Decline" onPress={() => confirmAction(agreement, "decline")} variant="danger" compact disabled={workingId !== null}/></View></View> : null}
-          {side === "buyer" && agreement.status === "awaiting_buyer" ? <ActionButton title="Confirm agreement" onPress={() => confirmAction(agreement, "confirm")} compact disabled={workingId !== null}/> : null}
-          {side === "supplier" && agreement.status === "confirmed" ? <ActionButton title="Mark dispatched" onPress={() => confirmAction(agreement, "dispatch")} compact disabled={workingId !== null}/> : null}
-          {side === "buyer" && agreement.status === "dispatched" ? <ActionButton title="Confirm goods received" onPress={() => confirmAction(agreement, "received")} compact disabled={workingId !== null}/> : null}
+          {side === "supplier" && agreement.status === "awaiting_supplier" ? <View style={styles.actionRow}><View style={{ flex: 1 }}><ActionButton title="Accept" onPress={() => confirmAction(agreement, "accept")} compact disabled={workingId !== null || payingAgreementId !== null} /></View><View style={{ flex: 1 }}><ActionButton title="Decline" onPress={() => confirmAction(agreement, "decline")} variant="danger" compact disabled={workingId !== null || payingAgreementId !== null}/></View></View> : null}
+          {side === "buyer" && agreement.status === "awaiting_buyer" ? <ActionButton title="Confirm agreement" onPress={() => confirmAction(agreement, "confirm")} compact disabled={workingId !== null || payingAgreementId !== null}/> : null}
+          {side === "supplier" && agreement.status === "confirmed" ? <ActionButton title="Mark dispatched" onPress={() => confirmAction(agreement, "dispatch")} compact disabled={workingId !== null || payingAgreementId !== null}/> : null}
+          {side === "buyer" && agreement.status === "dispatched" ? <ActionButton title="Confirm goods received" onPress={() => confirmAction(agreement, "received")} compact disabled={workingId !== null || payingAgreementId !== null}/> : null}
+          {side === "buyer" && ["confirmed", "dispatched"].includes(agreement.status) ? <>
+            <ActionButton
+              title={payingAgreementId === agreement.id ? "Preparing secure checkout..." : "Pay supplier"}
+              onPress={() => confirmMarketplacePayment(agreement)}
+              compact
+              disabled={workingId !== null || payingAgreementId !== null}
+            />
+            <Text style={styles.helper}>Pay through the supplier's active live provider. Funds go directly to the supplier; XiAV never holds them. Payment is recorded only after provider verification.</Text>
+          </> : null}
           {side === "supplier" && agreement.status === "awaiting_buyer" ? <Text style={styles.helper}>Waiting for the buyer to confirm the agreement. No payment has been collected.</Text> : null}
-          {side === "buyer" && agreement.status === "confirmed" ? <Text style={styles.helper}>Supplier has an unpaid confirmed order. Await dispatch; XiAV has not collected payment.</Text> : null}
+          {side === "buyer" && agreement.status === "confirmed" ? <Text style={styles.helper}>Your supplier order is confirmed. You can pay the supplier now; dispatch and goods receipt remain separate confirmations.</Text> : null}
         </Panel>
       ))}
-      <ActionButton title="Refresh Trade Network" onPress={() => void refresh()} variant="secondary" disabled={loading || saving || workingId !== null}/>
+      <ActionButton title="Refresh Trade Network" onPress={() => void refresh()} variant="secondary" disabled={loading || saving || workingId !== null || payingAgreementId !== null}/>
       <Text style={styles.footer}>Trade matching is based on the information businesses publish. Verify quality, delivery, identity and terms directly. XiAV does not hold funds or guarantee a supplier.</Text>
     </PageScroll>
   );
