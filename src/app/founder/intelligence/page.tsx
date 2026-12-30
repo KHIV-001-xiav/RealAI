@@ -394,7 +394,7 @@ export default async function FounderIntelligencePage() {
 
       {metricsUnavailable ? (
         <div className="founder-warning" role="status">
-          Platform analytics could not be read. Check that the platform intelligence migration is applied and the server-only Supabase key is configured.
+          Platform analytics could not be read. Check the server-side database read permissions and confirm the platform intelligence tables are available.
         </div>
       ) : null}
 
