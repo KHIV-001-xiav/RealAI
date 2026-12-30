@@ -28,6 +28,19 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
     setGoogleError(null);
 
     try {
+      if (!isLogin) {
+        try {
+          await fetch("/api/platform-events", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ eventName: "signup_started", route: "/signup" }),
+            credentials: "same-origin",
+            keepalive: true,
+          });
+        } catch {
+          // Signup tracking is best-effort and must not block Google sign-in.
+        }
+      }
       const supabase = createBrowserSupabaseClient();
       const { error } = await supabase.auth.signInWithOAuth({
         provider: "google",
