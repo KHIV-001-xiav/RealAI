@@ -168,7 +168,7 @@ export function VoiceAssistant({
         continuous: false,
         maxAlternatives: 1,
         addsPunctuation: true,
-        contextualStrings: ["XiAV", "inventory", "stock", "UGX", "customer", "orders", "SKU"],
+        contextualStrings: ["XiAV", "inventory", "stock", "UGX", "customer", "orders", "supplier", "reorder", "purchase order", "SKU"],
         androidAudioFocus: true,
         iosTaskHint: "dictation",
       });
@@ -401,7 +401,7 @@ export function VoiceAssistant({
       const needsBroaderReasoning = /\b(compare|trend|trending|forecast|predict|recommend|should|why|explain|analyse|analyze|across|versus|vs\.?|strategy|plan|this month|last month|past \d+|last \d+)\b/i.test(text);
       const asksForBroaderReasoning = needsBroaderReasoning ||
         /\b(how is my business doing|what should i focus on|which products should|help me decide)\b/i.test(text);
-      const asksForAction = /\b(create|make|prepare|request|generate|cancel|confirm|fulfill|update|edit|publish|advertise|send|pay|collect|mark|get)\b/i.test(text) &&
+      const asksForAction = /\b(create|make|prepare|request|generate|cancel|confirm|fulfill|update|edit|publish|advertise|send|pay|collect|mark|get|reorder|restock|buy)\b/i.test(text) &&
         /\b(order|payment|checkout|invoice|customer|product|stock|ad|advert|purchase|supplier|listing|link)\b/i.test(text);
 
       const askAI = async () => {
