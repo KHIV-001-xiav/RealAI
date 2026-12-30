@@ -78,7 +78,7 @@ export function flutterwavePaymentOptions(currency: string): string {
  */
 export async function validateFlutterwaveSecretKey(secretKey: string): Promise<void> {
   const today = new Date().toISOString().slice(0, 10);
-  const from = "2020-01-01";
+  const from = today;
   const url = new URL(API_BASE + "/transactions");
   url.searchParams.set("from", from);
   url.searchParams.set("to", today);
