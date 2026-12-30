@@ -115,6 +115,9 @@ export function validateApprovalPayload(
       if (payload.environment !== "sandbox" && payload.environment !== "live") {
         return { ok: false, message: "Choose sandbox or live payment mode." };
       }
+      if (payload.provider != null && payload.provider !== "pesapal" && payload.provider !== "flutterwave") {
+        return { ok: false, message: "Choose Pesapal or Flutterwave for this payment link." };
+      }
       return { ok: true };
     }
     case "confirm_order":
