@@ -703,7 +703,9 @@ export async function refreshPaymentAttemptStatus(input: {
     }
 
     if (!attempt.provider_tracking_id) {
-      throw new Error("Pesapal has not returned a tracking reference for this attempt yet.");
+      throw new Error(attempt.provider === "flutterwave"
+        ? "Flutterwave has not yet sent a transaction reference. Keep this checkout open; XiAV will update it when the provider confirms the result."
+        : "Pesapal has not returned a tracking reference for this attempt yet.");
     }
 
     const result = attempt.provider === "flutterwave"
