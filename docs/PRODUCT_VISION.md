@@ -59,7 +59,7 @@ XiAV should not ask a shop owner to move every customer into a new chat app or s
 
 - A full accounting or banking system.
 - Autonomous payments or lending decisions.
-- A marketplace for every African industry.
+- A broad marketplace for every African industry before the first buyer and supplier workflows are validated.
 - A collection of disconnected AI chatbots.
 - Complex integrations before the core workflow is useful.
 
