@@ -154,6 +154,12 @@ $function$;
 
 revoke all on function private.refresh_network_listing_product_image() from public, anon, authenticated;
 
+update public.business_supply_listings l
+  set product_image_path = coalesce(p.image_path, '')
+from public.products p
+where p.id = l.product_id
+  and p.organization_id = l.organization_id;
+
 drop trigger if exists products_refresh_network_listing_image on public.products;
 create trigger products_refresh_network_listing_image
 after update of image_path on public.products
@@ -242,11 +248,19 @@ language plpgsql
 security definer
 set search_path = ''
 as $function$
+declare
+  v_organization_id uuid;
 begin
+  if tg_table_name = 'trade_agreements' then
+    v_organization_id := new.supplier_organization_id;
+  else
+    v_organization_id := new.organization_id;
+  end if;
+
   if not exists (
     select 1
     from public.business_network_profiles bp
-    where bp.organization_id = new.organization_id
+    where bp.organization_id = v_organization_id
       and bp.verification_status = 'verified'
   ) then
     raise exception 'marketplace-seller-verification-required'
