@@ -140,8 +140,8 @@ export const lg: Messages = {
   },
   talkHero: {
     tap: "Koona ogambe XiAV ky’oyagala",
-    listening: "Mpuliriza. Gamba XiAV ky’oyagala",
-    listeningNotice: "Mpuliriza… Gamba XiAV ky’oyagala.",
+    listening: "Mpuliriza. Yogera bulungi; koona mikrofoni nate bw’omala.",
+    listeningNotice: "Mpuliriza… yogera bulungi; koona mikrofoni nate bw’omala.",
     micBlocked: "Mikrofoni egaanye. Osobola okuwandiika ku lupapula lwa Yogera.",
   },
   firstRun: {
@@ -697,7 +697,7 @@ export const lg: Messages = {
     placeholder: "okugeza Leero nasigazza ssente mmeka? Oba: yongera omuguzi Jane, ssimu 07…",
     listeningVoice: "Mpuliriza eddoboozi lyo",
     startVoice: "Tandika okwogera",
-    listening: "Mpuliriza…",
+    listening: "Mpuliriza… koona mikrofoni nate bw’omala.",
     tapMic: "Koona mikrofoni oyogere.",
     hear: "Wulira eky’okuddamu",
     seeOk: "Laba ebikwetaaga okukkiriza",
@@ -708,7 +708,7 @@ export const lg: Messages = {
     micBlocked: "Mikrofoni egaanye. Kkiriza mikrofoni mu nteekateeka za browser.",
     noHear: "Siwulidde kintu. Koona mikrofoni ogezeeko nate.",
     voiceStopped: "Okuwulira kuyimiridde. Osobola okuwandiika.",
-    listeningSpeak: "Mpuliriza… Yogera bulungi.",
+    listeningSpeak: "Mpuliriza… yogera bulungi; koona mikrofoni nate bw’omala.",
     micFailed: "Mikrofoni teyasobodde kutandika. Gezaako nate.",
     lugandaVoice: "XiAV teyasobodde kwogera oba kuwulira Luganda kati. Osobola okusoma eky’okuddamu mu Luganda, oba okuwandiika.",
     swahiliVoiceMissing: "XiAV teyasobodde kukozesa ddoboozi lya Kiswahili kati. Eky’okuddamu kikyali ku lutimbe, era essimu eyinza okwogera mu English.",
