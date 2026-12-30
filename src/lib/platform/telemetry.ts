@@ -1,7 +1,27 @@
 import "server-only";
 
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
+import { cookies } from "next/headers";
 import { createPlatformAdminClient } from "@/lib/supabase/platform-admin";
+
+const VISITOR_COOKIE = "xiav_visitor_id";
+const VISITOR_COOKIE_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+export async function ensurePlatformVisitorId(): Promise<string> {
+  const store = await cookies();
+  const existing = store.get(VISITOR_COOKIE)?.value;
+  if (existing && VISITOR_COOKIE_PATTERN.test(existing)) return existing;
+
+  const visitorId = randomUUID();
+  store.set(VISITOR_COOKIE, visitorId, {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === "production",
+    sameSite: "lax",
+    path: "/",
+    maxAge: 60 * 60 * 24 * 90,
+  });
+  return visitorId;
+}
 
 export type PlatformEventName =
   | "page_view"
