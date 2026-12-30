@@ -89,7 +89,10 @@ export function hasLocaleVoice(voices: SpeechVoiceLike[], locale: Locale): boole
 }
 
 export function speechPlaybackOptions(locale: Locale = "en") {
-  return { language: speechLocaleTag(locale), rate: SPEECH_RATE };
+  // en-UG is not installed on many Android TTS engines. Use a widely available
+  // English voice by default, then prefer the actual installed voice language.
+  const language = locale === "en" ? "en-US" : speechLocaleTag(locale);
+  return { language, rate: SPEECH_RATE };
 }
 
 export function speechRecognitionLang(locale: Locale): string {
