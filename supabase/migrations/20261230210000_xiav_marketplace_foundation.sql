@@ -436,37 +436,21 @@ create trigger trade_agreements_require_verified_marketplace_seller
 before insert on public.trade_agreements
 for each row execute function private.require_verified_marketplace_supplier();
 
--- Retail storefronts and their order requests are also marketplace transactions.
+-- Preserve existing public storefronts during marketplace rollout.
+-- Marketplace verification gates placement in the new directory and B2B trading;
+-- it does not switch off the two established direct-to-customer store URLs.
 drop policy if exists storefront_public_read_published on public.storefront_settings;
 create policy storefront_public_read_published
 on public.storefront_settings
 for select to anon, authenticated
-using (
-  is_published is true
-  and exists (
-    select 1
-    from public.business_network_profiles bp
-    where bp.organization_id = storefront_settings.organization_id
-      and bp.is_published is true
-      and bp.verification_status = 'verified'
-  )
-);
+using (is_published is true);
 
 drop policy if exists storefront_members_read on public.storefront_settings;
 create policy storefront_members_read
 on public.storefront_settings
 for select to authenticated
 using (
-  (
-    is_published is true
-    and exists (
-      select 1
-      from public.business_network_profiles bp
-      where bp.organization_id = storefront_settings.organization_id
-        and bp.is_published is true
-        and bp.verification_status = 'verified'
-    )
-  )
+  is_published is true
   or exists (
     select 1
     from public.organization_members om
@@ -474,45 +458,6 @@ using (
       and om.user_id = (select auth.uid())
   )
 );
-
-create or replace function private.require_verified_storefront_seller()
-returns trigger
-language plpgsql
-security definer
-set search_path = ''
-as $function$
-begin
-  if tg_op = 'UPDATE' and new.status <> 'converted' then
-    return new;
-  end if;
-
-  if not exists (
-    select 1
-    from public.business_network_profiles bp
-    join public.storefront_settings sf
-      on sf.organization_id = bp.organization_id
-    where bp.organization_id = new.organization_id
-      and bp.is_published is true
-      and bp.verification_status = 'verified'
-      and sf.is_published is true
-  ) then
-    raise exception 'marketplace-seller-verification-required'
-      using errcode = '42501';
-  end if;
-
-  return new;
-end;
-$function$;
-
-revoke all on function private.require_verified_storefront_seller() from public, anon, authenticated;
-
-create trigger storefront_order_requests_verified_seller_insert
-before insert on public.storefront_order_requests
-for each row execute function private.require_verified_storefront_seller();
-
-create trigger storefront_order_requests_verified_seller_conversion
-before update of status on public.storefront_order_requests
-for each row execute function private.require_verified_storefront_seller();
 
 -- Review is a privileged, atomic operation invoked only by the server using its secret key.
 create or replace function public.review_marketplace_seller_verification(
