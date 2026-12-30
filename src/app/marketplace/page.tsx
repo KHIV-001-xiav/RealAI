@@ -13,6 +13,7 @@ type Listing = {
   product_category: string;
   product_unit: string;
   product_image_path: string;
+  product_image_url?: string;
   available_quantity: number | string;
   minimum_order_quantity: number | string;
   asking_price: number | string;
@@ -111,7 +112,14 @@ export default async function MarketplacePage({
       }
 
       const approvedIds = new Set(sellers.map((seller) => seller.organization_id));
-      listings = rows.filter((row) => approvedIds.has(row.organization_id));
+      listings = rows
+        .filter((row) => approvedIds.has(row.organization_id))
+        .map((row) => ({
+          ...row,
+          product_image_url: row.product_image_path
+            ? supabase.storage.from("product-images").getPublicUrl(row.product_image_path).data.publicUrl
+            : "",
+        }));
     } catch {
       unavailable = true;
     }
@@ -262,11 +270,7 @@ export default async function MarketplacePage({
                   {filteredListings.map((listing) => {
                     const seller = sellerById.get(listing.organization_id)!;
                     const store = storeById.get(listing.organization_id);
-                    const supabase = null;
-                    const imagePath = listing.product_image_path;
-                    const imageUrl = imagePath
-                      ? `${process.env.NEXT_PUBLIC_SUPABASE_URL ?? ""}/storage/v1/object/public/product-images/${imagePath.split("/").map(encodeURIComponent).join("/")}`
-                      : "";
+                    const imageUrl = listing.product_image_url ?? "";
                     const quantity = Number(listing.available_quantity);
                     const available = Number.isFinite(quantity) && quantity > 0;
                     return (
