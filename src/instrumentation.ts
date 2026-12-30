@@ -17,7 +17,7 @@ export const onRequestError: Instrumentation.onRequestError = async (
   // Route templates are stored, not the full URL or query string.
   await recordPlatformError({
     source: "server",
-    route: normalizePlatformRoute(context.routePath || request.path),
+    route: normalizePlatformRoute(context.routePath || new URL(request.url).pathname),
     errorName,
     errorCode: digest,
   });
