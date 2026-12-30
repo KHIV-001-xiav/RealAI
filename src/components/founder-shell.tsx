@@ -1,3 +1,4 @@
+import Image from "next/image";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { signOutAction } from "@/app/auth/actions";
@@ -15,8 +16,16 @@ export function FounderShell({
     <main className="founder-layout">
       <aside className="founder-sidebar">
         <Link href="/founder" className="founder-brand" aria-label="XiAV Founder Console">
-          <span className="founder-brand-mark">◇</span>
-          <span><strong>XiAV</strong><small>FOUNDER CONSOLE</small></span>
+          <Image
+            src="/xiav-primary-logo.webp"
+            alt="XiAV — Intelligence, Innovation, Impact. Africa | And Beyond"
+            width={174}
+            height={62}
+            priority
+            unoptimized
+            className="founder-brand-logo"
+          />
+          <span className="founder-brand-caption">FOUNDER CONSOLE</span>
         </Link>
 
         <div className="founder-sidebar-label">PLATFORM MANAGEMENT</div>

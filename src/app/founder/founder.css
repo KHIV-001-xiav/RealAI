@@ -24,10 +24,9 @@
   border-right: 1px solid var(--founder-line);
   background: rgba(5, 13, 27, .94);
 }
-.founder-brand { display: flex; align-items: center; gap: 11px; color: var(--founder-text); text-decoration: none; }
-.founder-brand-mark { display: grid; place-items: center; width: 43px; height: 43px; border-radius: 14px; color: var(--founder-gold); border: 1px solid rgba(231,199,127,.38); background: rgba(231,199,127,.09); font-size: 1.7rem; }
-.founder-brand strong { display: block; font-size: 1.12rem; letter-spacing: .04em; }
-.founder-brand small { display: block; margin-top: 2px; color: #8da4c4; font-size: .57rem; letter-spacing: .16em; font-weight: 800; }
+.founder-brand { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; width: 100%; color: var(--founder-text); text-decoration: none; }
+.founder-brand-logo { display: block; width: 100%; max-width: 174px; height: auto; object-fit: contain; object-position: left center; }
+.founder-brand-caption { display: block; color: #8da4c4; font-size: .57rem; letter-spacing: .16em; font-weight: 800; }
 .founder-sidebar-label,.founder-eyebrow,.founder-topbar-eyebrow { color: var(--founder-gold); font-size: .62rem; font-weight: 850; letter-spacing: .14em; }
 .founder-nav { display: grid; gap: 7px; }
 .founder-nav-link { display: flex; align-items: center; gap: 11px; min-height: 46px; padding: 0 12px; color: #aabbd2; border: 1px solid transparent; border-radius: 11px; text-decoration: none; font-size: .83rem; font-weight: 700; }
