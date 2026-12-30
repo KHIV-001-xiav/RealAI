@@ -183,3 +183,96 @@
   .founder-retention-metrics { grid-template-columns: 1fr; }
   .founder-conversion-pair { grid-template-columns: 1fr; }
 }
+
+
+/* Founder account management */
+.founder-overview-actions { display: flex; flex-wrap: wrap; gap: 9px; }
+.founder-account-stats { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 11px; margin-bottom: 16px; }
+.founder-account-stats article { display: grid; gap: 7px; min-height: 100px; padding: 16px; border: 1px solid var(--founder-line); border-radius: 13px; background: rgba(14,28,49,.72); }
+.founder-account-stats span { color: #91a6c2; font-size: .68rem; }
+.founder-account-stats strong { color: #f5f8ff; font-size: 1.8rem; letter-spacing: -.04em; }
+.founder-account-workspace { display: grid; grid-template-columns: minmax(280px,.8fr) minmax(0,1.2fr); align-items: start; gap: 14px; }
+.founder-account-list-panel,.founder-account-detail { min-width: 0; border: 1px solid var(--founder-line); border-radius: 15px; background: var(--founder-panel); }
+.founder-account-list-panel { overflow: hidden; }
+.founder-account-list-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 17px 16px 13px; }
+.founder-account-list-heading h2,.founder-account-detail-top h2 { margin: 5px 0 0; font-size: 1.1rem; letter-spacing: -.025em; }
+.founder-account-count,.founder-account-section-heading > span { display: inline-grid; min-width: 26px; min-height: 26px; place-items: center; padding: 0 7px; border: 1px solid rgba(231,199,127,.2); border-radius: 99px; color: var(--founder-gold); background: rgba(231,199,127,.06); font-size: .65rem; font-weight: 800; }
+.founder-account-search { display: grid; gap: 7px; padding: 0 16px 12px; }
+.founder-account-search span,.founder-account-note-field > span { color: #8499b6; font-size: .63rem; line-height: 1.5; }
+.founder-account-search input,.founder-account-note-field textarea,.founder-account-modal label input,.founder-account-modal label textarea { width: 100%; padding: 11px 12px; border: 1px solid rgba(149,177,215,.2); border-radius: 9px; outline: none; color: #edf5ff; background: rgba(4,12,25,.72); font: inherit; font-size: .74rem; }
+.founder-account-search input:focus,.founder-account-note-field textarea:focus,.founder-account-modal label input:focus,.founder-account-modal label textarea:focus { border-color: rgba(111,170,245,.7); box-shadow: 0 0 0 3px rgba(57,124,208,.12); }
+.founder-account-search input::placeholder,.founder-account-note-field textarea::placeholder { color: #637895; }
+.founder-account-filters { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 16px 12px; }
+.founder-account-filters button { min-height: 30px; padding: 0 10px; border: 1px solid rgba(149,177,215,.14); border-radius: 99px; color: #9cb0ca; background: rgba(255,255,255,.025); font-size: .61rem; cursor: pointer; }
+.founder-account-filters button.selected { border-color: rgba(106,169,248,.45); color: #e5f2ff; background: rgba(53,119,208,.18); }
+.founder-account-list { max-height: 800px; overflow: auto; border-top: 1px solid rgba(149,177,215,.1); }
+.founder-account-row { display: flex; width: 100%; align-items: center; gap: 10px; padding: 13px 14px; border: 0; border-bottom: 1px solid rgba(149,177,215,.09); color: inherit; background: transparent; text-align: left; cursor: pointer; }
+.founder-account-row:hover,.founder-account-row.selected { background: rgba(60,119,198,.11); }
+.founder-account-row.selected { box-shadow: inset 3px 0 #70b4f2; }
+.founder-account-avatar { display: grid; flex: 0 0 36px; width: 36px; height: 36px; place-items: center; border: 1px solid rgba(115,169,242,.3); border-radius: 11px; color: #c9e5ff; background: linear-gradient(145deg,rgba(46,105,181,.5),rgba(13,35,67,.7)); font-size: .87rem; font-weight: 850; }
+.founder-account-row-main { display: grid; flex: 1; min-width: 0; gap: 4px; }
+.founder-account-row-main strong { overflow: hidden; color: #e9f2ff; font-size: .72rem; text-overflow: ellipsis; white-space: nowrap; }
+.founder-account-row-main small { overflow: hidden; color: #8198b5; font-size: .59rem; text-overflow: ellipsis; white-space: nowrap; }
+.founder-account-status { display: inline-flex; flex: 0 0 auto; align-items: center; padding: 5px 7px; border: 1px solid rgba(98,210,166,.16); border-radius: 99px; color: #9ce4c7; background: rgba(54,185,139,.07); font-size: .54rem; font-weight: 800; white-space: nowrap; }
+.founder-account-status.suspended { border-color: rgba(235,143,126,.24); color: #ffc0ae; background: rgba(221,104,87,.09); }
+.founder-account-status.unverified { border-color: rgba(231,199,127,.2); color: #e9d39e; background: rgba(231,199,127,.07); }
+.founder-account-detail { padding: 19px; }
+.founder-account-detail-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.founder-account-detail-top h2 { font-size: 1.3rem; overflow-wrap: anywhere; }
+.founder-account-detail-top p { margin: 5px 0 0; color: #91a8c5; font-size: .73rem; overflow-wrap: anywhere; }
+.founder-account-actions { display: flex; flex-wrap: wrap; gap: 7px; margin: 17px 0; }
+.founder-account-action { display: inline-flex; min-height: 36px; align-items: center; justify-content: center; padding: 0 11px; border: 1px solid rgba(149,177,215,.2); border-radius: 8px; color: #cbdcf1; background: rgba(255,255,255,.035); font: inherit; font-size: .64rem; font-weight: 800; cursor: pointer; text-decoration: none; }
+.founder-account-action:hover { border-color: rgba(112,180,242,.5); background: rgba(58,116,193,.12); }
+.founder-account-action:disabled { opacity: .45; cursor: not-allowed; }
+.founder-account-action.primary { border-color: rgba(231,199,127,.35); color: #f2d99e; background: rgba(231,199,127,.09); }
+.founder-account-action.danger { border-color: rgba(233,126,116,.3); color: #ffb9aa; background: rgba(197,75,68,.09); }
+.founder-account-protected { display: inline-flex; align-items: center; color: #9ec9ff; font-size: .63rem; font-weight: 750; }
+.founder-account-facts { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; padding: 13px; border: 1px solid rgba(149,177,215,.1); border-radius: 11px; background: rgba(255,255,255,.022); }
+.founder-account-facts > div { display: grid; min-width: 0; gap: 5px; }
+.founder-account-facts > div.wide { grid-column: 1 / -1; }
+.founder-account-facts span { color: #7f96b3; font-size: .59rem; }
+.founder-account-facts strong,.founder-account-facts code { color: #dce9fb; font-size: .68rem; font-weight: 700; overflow-wrap: anywhere; }
+.founder-account-facts code { color: #91c4fb; font-size: .62rem; }
+.founder-account-section { margin-top: 18px; padding-top: 16px; border-top: 1px solid rgba(149,177,215,.1); }
+.founder-account-section-heading { display: flex; align-items: center; justify-content: space-between; gap: 9px; margin-bottom: 10px; }
+.founder-account-section-heading h3 { margin: 0; color: #dce8f8; font-size: .78rem; }
+.founder-account-businesses { display: grid; gap: 7px; }
+.founder-account-businesses > div { display: flex; align-items: center; gap: 9px; padding: 10px; border: 1px solid rgba(149,177,215,.1); border-radius: 9px; background: rgba(255,255,255,.02); }
+.founder-account-businesses .business-symbol { color: var(--founder-gold); }
+.founder-account-businesses > div > div { display: grid; flex: 1; min-width: 0; gap: 3px; }
+.founder-account-businesses strong { color: #eaf2ff; font-size: .7rem; }
+.founder-account-businesses small { color: #8197b3; font-size: .58rem; overflow-wrap: anywhere; }
+.founder-account-businesses .live,.founder-account-businesses .archived { color: #9ce4c7; font-size: .57rem; }
+.founder-account-businesses .archived { color: #e3c98f; }
+.founder-account-muted { margin: 8px 0 0; color: #8197b3; font-size: .65rem; line-height: 1.55; }
+.founder-account-note-field { display: grid; gap: 7px; margin-bottom: 9px; }
+.founder-account-note-field textarea,.founder-account-modal label textarea { resize: vertical; line-height: 1.5; }
+.founder-account-note-list,.founder-account-history { display: grid; gap: 7px; margin-top: 11px; }
+.founder-account-note-list article,.founder-account-history > div { padding: 10px; border: 1px solid rgba(149,177,215,.1); border-radius: 9px; background: rgba(255,255,255,.02); }
+.founder-account-note-list p { margin: 0; color: #d5e1f1; font-size: .67rem; line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; }
+.founder-account-note-list small,.founder-account-history small { display: block; margin-top: 6px; color: #758ba8; font-size: .56rem; }
+.founder-account-history > div { display: grid; grid-template-columns: 1fr auto; gap: 5px 9px; }
+.founder-account-history strong { color: #d6e6fa; font-size: .64rem; text-transform: capitalize; }
+.founder-account-history span { color: #9bdfc6; font-size: .58rem; text-transform: capitalize; }
+.founder-account-history small { grid-column: 1 / -1; }
+.founder-account-security-note { margin: 16px 0 0; color: #758ba7; font-size: .59rem; line-height: 1.6; }
+.founder-account-empty { padding: 24px 16px; color: #859ab6; font-size: .7rem; line-height: 1.6; text-align: center; }
+.founder-account-empty.detail-empty { min-height: 280px; display: grid; place-items: center; }
+.founder-account-alert { margin-bottom: 12px; padding: 11px 13px; border: 1px solid; border-radius: 9px; font-size: .7rem; line-height: 1.55; }
+.founder-account-alert.error { border-color: rgba(235,143,126,.25); color: #ffc1af; background: rgba(221,104,87,.08); }
+.founder-account-alert.success { border-color: rgba(98,210,166,.2); color: #a7e9cf; background: rgba(54,185,139,.07); }
+.founder-account-modal-backdrop { position: fixed; z-index: 100; inset: 0; display: grid; place-items: center; padding: 18px; background: rgba(1,5,14,.78); backdrop-filter: blur(8px); }
+.founder-account-modal { width: min(100%, 500px); max-height: 90vh; overflow: auto; padding: 22px; border: 1px solid rgba(149,177,215,.25); border-radius: 16px; background: #0b1930; box-shadow: 0 24px 80px rgba(0,0,0,.5); }
+.founder-account-modal h2 { margin: 8px 0; font-size: 1.2rem; }
+.founder-account-modal > p { margin: 0 0 15px; color: #91a6c1; font-size: .72rem; line-height: 1.6; }
+.founder-account-modal label { display: grid; gap: 7px; margin-top: 12px; }
+.founder-account-modal label span { color: #a7bad3; font-size: .65rem; font-weight: 700; }
+.founder-account-modal-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 8px; margin-top: 17px; }
+@media (max-width: 1100px) {
+  .founder-account-workspace { grid-template-columns: 1fr; }
+  .founder-account-list { max-height: 340px; }
+}
+@media (max-width: 720px) {
+  .founder-account-stats { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .founder-account-detail { padding: 14px; }
+}

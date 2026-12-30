@@ -25,6 +25,8 @@ export async function GET() {
       admin.from("platform_ai_requests").select("id", { head: true }).limit(1),
       admin.from("platform_error_events").select("id", { head: true }).limit(1),
       admin.from("site_feedback_replies").select("id", { head: true }).limit(1),
+      admin.from("founder_account_notes").select("id", { head: true }).limit(1),
+      admin.from("founder_account_actions").select("id", { head: true }).limit(1),
     ]);
 
     const hasReadFailure = readabilityChecks.some((result) => result.error);
