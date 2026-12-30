@@ -43,7 +43,7 @@ alter table public.marketplace_seller_verifications enable row level security;
 revoke all on table public.marketplace_seller_verifications from public, anon, authenticated;
 grant select (
   id, organization_id, submitted_by, legal_business_name, business_type,
-  verification_type, reference_number, contact_phone, document_path, status,
+  verification_type, reference_number, contact_phone, status,
   review_note, submitted_at, reviewed_at
 ) on public.marketplace_seller_verifications to authenticated;
 grant insert (
@@ -60,6 +60,7 @@ using (
     from public.organization_members om
     where om.organization_id = marketplace_seller_verifications.organization_id
       and om.user_id = (select auth.uid())
+      and om.role in ('owner', 'admin', 'manager')
   )
 );
 
