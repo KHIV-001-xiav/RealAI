@@ -29,13 +29,17 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
 
     try {
       if (!isLogin) {
-        void fetch("/api/platform-events", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ eventName: "signup_started", route: "/signup" }),
-          credentials: "same-origin",
-          keepalive: true,
-        }).catch(() => undefined);
+        try {
+          await fetch("/api/platform-events", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ eventName: "signup_started", route: "/signup" }),
+            credentials: "same-origin",
+            keepalive: true,
+          });
+        } catch {
+          // Signup tracking is best-effort and must not block Google sign-in.
+        }
       }
       const supabase = createBrowserSupabaseClient();
       const { error } = await supabase.auth.signInWithOAuth({
@@ -57,21 +61,7 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
   }
 
   return (
-    <form
-      action={formAction}
-      className="auth-form"
-      onSubmit={() => {
-        if (!isLogin) {
-          void fetch("/api/platform-events", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ eventName: "signup_started", route: "/signup" }),
-            credentials: "same-origin",
-            keepalive: true,
-          }).catch(() => undefined);
-        }
-      }}
-    >
+    <form action={formAction} className="auth-form">
       <button
         type="button"
         className="button button-secondary button-full"
