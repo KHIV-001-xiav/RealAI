@@ -375,7 +375,7 @@ export default async function FounderIntelligencePage() {
           <span>Unique visitors</span><strong>{pageViewVisitors.size.toLocaleString()}</strong><small>90-day first-party visitor IDs, filtered to 30d</small>
         </article>
         <article className="founder-metric-card">
-          <span>New accounts</span><strong>{newAccounts30d.toLocaleString()}</strong><small>Created in the last 30 days</small>
+          <span>New accounts</span><strong>{newAccounts30d.toLocaleString()}</strong><small>{totalAccounts.toLocaleString()} registered overall</small>
         </article>
         <article className="founder-metric-card">
           <span>Visitor → signup</span><strong>{percent(convertedVisitors.size, pageViewVisitors.size)}</strong><small>{convertedVisitors.size} converted visitor IDs</small>
