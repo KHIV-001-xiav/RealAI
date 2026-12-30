@@ -4,6 +4,7 @@ import { isSupabaseConfigured } from "@/lib/supabase/env";
 import { createPaymentAdminClient } from "@/lib/payments/admin";
 import { DashboardShell } from "@/components/dashboard-shell";
 import { PaymentsSettingsPanel } from "@/components/payments-settings-panel";
+import type { ReconciliationProvider } from "@/lib/payments/reconciliation";
 import { resolveCurrency } from "@/lib/money/currency";
 import { preferredPersonName } from "@/lib/profile/prefs";
 
@@ -88,6 +89,7 @@ export default async function PaymentsPage() {
     organization_id: order.organization_id,
     order_number: order.order_number,
     status: order.status,
+    payment_status: order.payment_status,
     total_amount: Number(order.total_amount),
     currency: resolveCurrency(order.currency),
     customer_name: order.customer_id ? customerNames.get(order.customer_id) ?? "Customer" : "Customer",
@@ -143,6 +145,50 @@ export default async function PaymentsPage() {
     }
   }
 
+
+  let reportsAvailable = serviceAvailable;
+  let reports: Array<{
+    id: string;
+    organization_id: string;
+    provider: ReconciliationProvider;
+    provider_reference: string | null;
+    amount: number;
+    currency: string;
+    transaction_at: string;
+    payer_label: string | null;
+    note: string | null;
+    source: "manual" | "csv";
+    match_status: "reported" | "matched";
+    matched_order_id: string | null;
+    created_at: string;
+  }> = [];
+
+  if (serviceAvailable && ids.length) {
+    try {
+      const admin = createPaymentAdminClient();
+      const { data, error } = await admin
+        .from("payment_reports")
+        .select("id,organization_id,provider,provider_reference,amount,currency,transaction_at,payer_label,note,source,match_status,matched_order_id,created_at")
+        .in("organization_id", ids)
+        .order("transaction_at", { ascending: false })
+        .limit(100);
+      if (error) throw error;
+      reports = (data ?? []).map((row) => ({
+        ...row,
+        provider: row.provider as ReconciliationProvider,
+        amount: Number(row.amount),
+        currency: resolveCurrency(row.currency),
+        source: row.source as "manual" | "csv",
+        match_status: row.match_status as "reported" | "matched",
+      }));
+    } catch {
+      reportsAvailable = false;
+      reports = [];
+    }
+  } else if (!serviceAvailable) {
+    reportsAvailable = false;
+  }
+
   const displayName = preferredPersonName(profile.data?.display_name, email);
   return (
     <DashboardShell email={email} displayName={displayName} activeSection="payments">
@@ -151,6 +197,8 @@ export default async function PaymentsPage() {
         connections={connections}
         orders={orders}
         attempts={attempts}
+        reports={reports}
+        reportsAvailable={reportsAvailable}
         serviceAvailable={serviceAvailable}
       />
     </DashboardShell>
