@@ -84,7 +84,7 @@ export async function submitMarketplaceVerification(formData: FormData): Promise
         city: "",
         operating_areas: [],
         is_published: false,
-        accepts_demand: false,
+        accepts_demand: true,
       });
   if (profileResult.error || profileWrite.error) fail("profile-setup");
 
