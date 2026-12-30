@@ -31,7 +31,7 @@
 - [ ] Interview and test with real businesses.
 - [x] Add spoken sale/expense capture that prepares an editable cash-book entry and saves only after confirmation.
 - [ ] Pilot WhatsApp Business inbound messaging with approved business accounts, explicit contact consent, webhook verification, duplicate protection and a human handoff.
-- [ ] Add mobile-money statement import and matching for MTN MoMo and Airtel Money. Manual entries and customer screenshots must remain "reported" until verified against an authoritative provider record.
+- [x] Add manual payment capture and CSV statement imports for MTN MoMo, Airtel Money, banks and cash; check duplicate references and exact amount/currency order matches without changing order payment state. Reports remain "reported" until separately verified through an authoritative provider record.
 - [ ] Add offline-tolerant capture and safe sync states for interrupted connections.
 - [ ] Prioritise integrations based on evidence from wholesalers and retailers.
 - [ ] Measure time saved, record accuracy, unresolved payment differences, reliability, repeat usage and willingness to pay.
