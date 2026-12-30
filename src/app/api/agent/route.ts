@@ -7,6 +7,7 @@ import { runXiAVAgent } from "@/lib/ai/xiav-agent";
 import { resolveCurrency } from "@/lib/money/currency";
 import { getRequestLocale } from "@/lib/i18n/server";
 import { parseLocale } from "@/lib/i18n/locales";
+import { recordPlatformAIRequest, recordPlatformError } from "@/lib/platform/telemetry";
 
 export const runtime = "nodejs";
 export const maxDuration = 30;
@@ -61,6 +62,9 @@ export async function POST(request: NextRequest) {
 
   const message = typeof body.message === "string" ? body.message.trim() : "";
   const workspaceId = typeof body.workspaceId === "string" ? body.workspaceId.trim() : "";
+  const requestStartedAt = Date.now();
+  const voiceMode = body.voiceMode === true;
+  let activeWorkspaceId: string | null = null;
 
   if (!message || message.length > 2000) {
     return jsonError("Enter a request between 1 and 2,000 characters.", 400);
@@ -126,6 +130,7 @@ export async function POST(request: NextRequest) {
       return jsonError("That business could not be opened. Please try again.", 403);
     }
 
+    activeWorkspaceId = organization.id;
     const locale = typeof body.locale === "string" ? parseLocale(body.locale) : await getRequestLocale();
     const result = await runXiAVAgent({
       supabase,
@@ -137,9 +142,20 @@ export async function POST(request: NextRequest) {
       },
       prompt: message,
       userId,
-      voiceMode: body.voiceMode === true,
+      voiceMode,
       locale,
       abortSignal: request.signal,
+    });
+
+    await recordPlatformAIRequest({
+      userId,
+      workspaceId: organization.id,
+      provider: result.model.startsWith("cloudflare/") ? "cloudflare" : resolveXiAVAIProvider(),
+      model: result.model,
+      latencyMs: Date.now() - requestStartedAt,
+      succeeded: true,
+      voiceMode,
+      countryCode: request.headers.get("x-vercel-ip-country"),
     });
 
     return NextResponse.json(
@@ -191,6 +207,31 @@ export async function POST(request: NextRequest) {
         ? cause.name
         : typeof causeRecord.name === "string" ? causeRecord.name : undefined,
       causeCode,
+    });
+
+    if (userId && activeWorkspaceId) {
+      const metricProvider = provider === "groq" || provider === "gateway" ? provider : "unknown";
+      const failureStatus = typeof errorRecord.statusCode === "number" ? errorRecord.statusCode : 503;
+      await recordPlatformAIRequest({
+        userId,
+        workspaceId: activeWorkspaceId,
+        provider: metricProvider,
+        model,
+        latencyMs: Date.now() - requestStartedAt,
+        succeeded: false,
+        failureCode: causeCode || errorName,
+        voiceMode,
+        countryCode: request.headers.get("x-vercel-ip-country"),
+      });
+    }
+
+    await recordPlatformError({
+      source: "ai",
+      route: "/api/agent",
+      errorName,
+      errorCode: causeCode,
+      statusCode: typeof errorRecord.statusCode === "number" ? errorRecord.statusCode : 503,
+      userId,
     });
 
     const providerMessage = errorName === "GroqApiKeyNotConfigured"
