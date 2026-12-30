@@ -35,9 +35,42 @@ export async function proxy(request: NextRequest) {
     },
   });
 
-  // Verifies the access token and refreshes the session when needed.
-  // Route authorization is still checked in each protected server page/action.
-  await supabase.auth.getClaims();
+  // Verify and refresh the session before applying role-aware route boundaries.
+  const { data: claimsData } = await supabase.auth.getClaims();
+  const userId = typeof claimsData?.claims?.sub === "string" ? claimsData.claims.sub : null;
+  const pathname = request.nextUrl.pathname;
+
+  if (userId) {
+    const { data: founder } = await supabase
+      .from("xiav_platform_admins")
+      .select("user_id")
+      .eq("user_id", userId)
+      .maybeSingle();
+
+    const isFounder = Boolean(founder);
+
+    // Founder identities use a separate platform console, never the business workspace.
+    if (isFounder && pathname.startsWith("/dashboard")) {
+      const destination = new URL(
+        pathname === "/dashboard/feedback" ? "/founder/feedback" : "/founder",
+        request.url,
+      );
+      const redirected = NextResponse.redirect(destination);
+      response.cookies.getAll().forEach((cookie) => {
+        redirected.cookies.set(cookie);
+      });
+      return redirected;
+    }
+
+    // A normal XiAV account cannot enter the founder control room.
+    if (!isFounder && pathname.startsWith("/founder")) {
+      const redirected = NextResponse.redirect(new URL("/dashboard", request.url));
+      response.cookies.getAll().forEach((cookie) => {
+        redirected.cookies.set(cookie);
+      });
+      return redirected;
+    }
+  }
 
   return response;
 }
