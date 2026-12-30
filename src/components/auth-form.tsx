@@ -28,6 +28,15 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
     setGoogleError(null);
 
     try {
+      if (!isLogin) {
+        void fetch("/api/platform-events", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ eventName: "signup_started", route: "/signup" }),
+          credentials: "same-origin",
+          keepalive: true,
+        }).catch(() => undefined);
+      }
       const supabase = createBrowserSupabaseClient();
       const { error } = await supabase.auth.signInWithOAuth({
         provider: "google",
@@ -48,7 +57,21 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
   }
 
   return (
-    <form action={formAction} className="auth-form">
+    <form
+      action={formAction}
+      className="auth-form"
+      onSubmit={() => {
+        if (!isLogin) {
+          void fetch("/api/platform-events", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ eventName: "signup_started", route: "/signup" }),
+            credentials: "same-origin",
+            keepalive: true,
+          }).catch(() => undefined);
+        }
+      }}
+    >
       <button
         type="button"
         className="button button-secondary button-full"
