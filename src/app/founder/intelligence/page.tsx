@@ -195,12 +195,14 @@ export default async function FounderIntelligencePage() {
   );
   const signupStarts = recentEvents.filter((item) => item.event_name === "signup_started");
   const signupCompletions = recentEvents.filter((item) => item.event_name === "signup_completed");
-  const convertedVisitors = new Set(
+  const convertedVisitorIds = new Set(
     signupCompletions.filter((item) => item.visitor_id).map((item) => item.visitor_id as string),
   );
-  const startedVisitors = new Set(
+  const startedVisitorIds = new Set(
     signupStarts.filter((item) => item.visitor_id).map((item) => item.visitor_id as string),
   );
+  const convertedVisitors = new Set(Array.from(convertedVisitorIds).filter((id) => pageViewVisitors.has(id)));
+  const startedVisitors = new Set(Array.from(startedVisitorIds).filter((id) => pageViewVisitors.has(id)));
   const completedAfterStart = Array.from(convertedVisitors).filter((id) => startedVisitors.has(id)).length;
 
   const activeEventNames = new Set([
