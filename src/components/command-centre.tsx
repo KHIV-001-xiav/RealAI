@@ -3,6 +3,8 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { createCustomerWithApproval, createProductWithApproval, recordReceivedStockWithApproval } from "@/app/dashboard/agent-actions";
 import { recordCashBookEntry } from "@/app/dashboard/cash-book-actions";
+import { recordVoiceSale } from "@/app/dashboard/sales-actions";
+import { parseVoiceSaleCommand } from "@/lib/sales/voice-sale";
 import {
   CASH_BOOK_EXPENSE_CATEGORIES,
   CASH_BOOK_SALE_CATEGORIES,
@@ -103,6 +105,37 @@ type AgentProductChoice = {
   sku: string;
   unit: string;
   workspace_name: string;
+  selling_price: number;
+  stock_quantity: number;
+  stock_available: boolean;
+  currency: string;
+};
+type VoiceSaleDraft = {
+  requestKey: string;
+  organizationId: string;
+  workspaceName: string;
+  currency: string;
+  quantity: string;
+  matches: AgentProductChoice[];
+  selectedProductId: string;
+  paymentStatus: "paid" | "unpaid";
+  spokenAmount?: number;
+};
+type VoiceSaleQueueItem = {
+  requestKey: string;
+  organizationId: string;
+  workspaceName: string;
+  productId: string;
+  productName: string;
+  quantity: number;
+  unit: string;
+  currency: string;
+  unitPrice: number;
+  paymentStatus: "paid" | "unpaid";
+  status: "pending" | "syncing" | "synced" | "failed";
+  message?: string;
+  orderNumber?: string;
+  totalAmount?: number;
 };
 type StockDraft = {
   quantity: string;
@@ -154,10 +187,12 @@ function parseStockDraft(commandText: string): { quantity: number; productQuery:
 export function CommandCentre({
   workspaces,
   products,
+  userId,
   initialCommand = "",
 }: {
   workspaces: WorkspaceChoice[];
   products: AgentProductChoice[];
+  userId: string;
   initialCommand?: string;
 }) {
   const { locale, t } = useI18n();
@@ -176,6 +211,14 @@ export function CommandCentre({
   const [recordingStock, setRecordingStock] = useState(false);
   const [cashBookDraft, setCashBookDraft] = useState<CashBookDraft | null>(null);
   const [savingCashBook, setSavingCashBook] = useState(false);
+  const [voiceSaleDraft, setVoiceSaleDraft] = useState<VoiceSaleDraft | null>(null);
+  const [voiceSaleQueue, setVoiceSaleQueue] = useState<VoiceSaleQueueItem[]>([]);
+  const [voiceSaleStorageReady, setVoiceSaleStorageReady] = useState(false);
+  const [savingVoiceSale, setSavingVoiceSale] = useState(false);
+  const voiceSaleStorageKey = "xiav:voice-sales:" + userId;
+  const voiceSaleQueueRef = useRef<VoiceSaleQueueItem[]>([]);
+  const syncingVoiceSalesRef = useRef<Set<string>>(new Set());
+  voiceSaleQueueRef.current = voiceSaleQueue;
   const [speaking, setSpeaking] = useState(false);
   const [usedVoice, setUsedVoice] = useState(false);
   const [pendingActionRequests, setPendingActionRequests] = useState<Array<{ id: string; title: string; actionType: string; explanation: string }>>([]);
@@ -195,6 +238,98 @@ export function CommandCentre({
     if (restartTimerRef.current !== null) window.clearTimeout(restartTimerRef.current);
     recognitionRef.current = null;
   }, []);
+
+  // The queue is private to the signed-in account and stays on this device
+  // until the server confirms it. Only owner-approved entries are synchronised.
+  useEffect(() => {
+    try {
+      const raw = window.localStorage.getItem(voiceSaleStorageKey);
+      if (raw) {
+        const saved = JSON.parse(raw) as { queue?: VoiceSaleQueueItem[]; draft?: VoiceSaleDraft | null };
+        setVoiceSaleQueue(Array.isArray(saved.queue) ? saved.queue : []);
+        setVoiceSaleDraft(saved.draft ?? null);
+        if (saved.draft?.organizationId) setSelectedWorkspaceId(saved.draft.organizationId);
+      } else {
+        setVoiceSaleQueue([]);
+        setVoiceSaleDraft(null);
+      }
+    } catch {
+      setNotice("XiAV could not restore this device's saved sale drafts. You can still prepare a new sale.");
+    } finally {
+      setVoiceSaleStorageReady(true);
+    }
+  }, [voiceSaleStorageKey]);
+
+  useEffect(() => {
+    if (!voiceSaleStorageReady) return;
+    try {
+      window.localStorage.setItem(voiceSaleStorageKey, JSON.stringify({
+        queue: voiceSaleQueue,
+        draft: voiceSaleDraft,
+      }));
+    } catch {
+      setNotice("This device could not save the offline sale queue. Keep XiAV open until the sale synchronises.");
+    }
+  }, [voiceSaleStorageKey, voiceSaleStorageReady, voiceSaleQueue, voiceSaleDraft]);
+
+  async function syncVoiceSale(item: VoiceSaleQueueItem) {
+    if (typeof window === "undefined" || !navigator.onLine) {
+      setNotice("Sale approved and saved on this device. It has not yet been recorded in XiAV.");
+      return;
+    }
+    if (syncingVoiceSalesRef.current.has(item.requestKey)) return;
+    syncingVoiceSalesRef.current.add(item.requestKey);
+    setVoiceSaleQueue((current) => current.map((entry) =>
+      entry.requestKey === item.requestKey ? { ...entry, status: "syncing", message: "Synchronising sale…" } : entry
+    ));
+    try {
+      const result = await recordVoiceSale({
+        organizationId: item.organizationId,
+        requestKey: item.requestKey,
+        productId: item.productId,
+        quantity: item.quantity,
+        paymentStatus: item.paymentStatus,
+      });
+      setVoiceSaleQueue((current) => current.map((entry) =>
+        entry.requestKey === item.requestKey
+          ? {
+              ...entry,
+              status: result.ok ? "synced" : result.retryable ? "pending" : "failed",
+              message: result.message,
+              ...(result.orderNumber ? { orderNumber: result.orderNumber } : {}),
+              ...(typeof result.totalAmount === "number"
+                ? { totalAmount: result.totalAmount, unitPrice: result.totalAmount / entry.quantity }
+                : {}),
+              ...(typeof result.currency === "string" ? { currency: result.currency } : {}),
+            }
+          : entry
+      ));
+      setNotice(result.message);
+      setReply(result.message);
+      if (result.ok && usedVoice) void speakCleanText(result.message);
+    } catch {
+      setVoiceSaleQueue((current) => current.map((entry) =>
+        entry.requestKey === item.requestKey
+          ? { ...entry, status: "pending", message: "Connection interrupted. Waiting to synchronise when you reconnect." }
+          : entry
+      ));
+      setNotice("Connection interrupted. Your approved sale is safe on this device and is waiting to synchronise.");
+    } finally {
+      syncingVoiceSalesRef.current.delete(item.requestKey);
+    }
+  }
+
+  useEffect(() => {
+    if (!voiceSaleStorageReady) return;
+    const syncPending = () => {
+      for (const item of voiceSaleQueueRef.current.filter((entry) => entry.status === "pending")) {
+        void syncVoiceSale(item);
+      }
+    };
+    window.addEventListener("online", syncPending);
+    if (navigator.onLine) syncPending();
+    return () => window.removeEventListener("online", syncPending);
+  }, [voiceSaleStorageReady, voiceSaleStorageKey]);
 
   async function confirmCustomerCreation() {
     if (!customerDraft || !selectedWorkspaceId || creatingCustomer) return;
@@ -277,6 +412,52 @@ export function CommandCentre({
     } finally {
       setRecordingStock(false);
     }
+  }
+
+  async function approveVoiceSale() {
+    if (!voiceSaleDraft || savingVoiceSale) return;
+    const product = voiceSaleDraft.matches.find((item) => item.id === voiceSaleDraft.selectedProductId);
+    const quantity = Number(voiceSaleDraft.quantity);
+    if (!product) {
+      setNotice("Choose the catalogue product that matches this sale.");
+      return;
+    }
+    if (!Number.isFinite(quantity) || quantity <= 0 || quantity > 1_000_000_000 ||
+        Math.round(quantity * 1000) !== quantity * 1000) {
+      setNotice("Enter a valid quantity with no more than three decimal places.");
+      return;
+    }
+    const role = workspaces.find((item) => item.id === voiceSaleDraft.organizationId)?.role ?? "";
+    if (!canDecideApprovals(role)) {
+      setNotice("Only the business owner, admin or manager can approve and record a sale.");
+      return;
+    }
+    const queued: VoiceSaleQueueItem = {
+      requestKey: voiceSaleDraft.requestKey,
+      organizationId: voiceSaleDraft.organizationId,
+      workspaceName: voiceSaleDraft.workspaceName,
+      productId: product.id,
+      productName: product.name,
+      quantity,
+      unit: product.unit,
+      currency: product.currency,
+      unitPrice: product.selling_price,
+      paymentStatus: voiceSaleDraft.paymentStatus,
+      status: "pending",
+      message: "Approved. Waiting to synchronise.",
+    };
+    setSavingVoiceSale(true);
+    setVoiceSaleDraft(null);
+    setVoiceSaleQueue((current) => [...current.filter((item) => item.requestKey !== queued.requestKey), queued]);
+    setCommand("");
+    if (!navigator.onLine) {
+      setNotice("Sale approved and saved offline. It is pending synchronisation and has not yet changed your business records.");
+      setReply("Your sale is safely saved on this device. XiAV will synchronise it when the connection returns.");
+    } else {
+      setNotice("Sale approved. XiAV is synchronising the order and inventory records…");
+      await syncVoiceSale(queued);
+    }
+    setSavingVoiceSale(false);
   }
 
   async function confirmCashBookEntry() {
@@ -558,6 +739,26 @@ export function CommandCentre({
     stopXiavSpeech();
     setSpeaking(false);
 
+    // A spoken confirmation may approve the sale currently shown for review.
+    // When other approval requests are also waiting, keep the normal ambiguity
+    // guard rather than guessing which action the owner intended.
+    if (fromVoice && voiceSaleDraft && pendingActionRequests.length === 0 &&
+        /^(?:yes|approve|confirm|approve sale|confirm sale|record it|go ahead)$/i.test(text)) {
+      setCommand("");
+      void approveVoiceSale();
+      return;
+    }
+    if (fromVoice && voiceSaleDraft && pendingActionRequests.length === 0 &&
+        /^(?:no|reject|cancel|cancel sale|discard sale)$/i.test(text)) {
+      setCommand("");
+      setVoiceSaleDraft(null);
+      const message = "Sale draft cancelled. No business records were changed.";
+      setNotice(message);
+      setReply(message);
+      void speakCleanText(message);
+      return;
+    }
+
     // A spoken approval is resolved only against the pending actions currently
     // displayed in this workspace. Multiple requests are never guessed.
     const voiceApproval = fromVoice ? resolveVoiceApprovalCommand(text, pendingActionRequests) : null;
@@ -586,6 +787,52 @@ export function CommandCentre({
 
     setPendingActionRequests([]);
     setPaymentUrl("");
+
+    const activeWorkspace = workspaces.find((item) => item.id === selectedWorkspaceId) ??
+      (workspaces.length === 1 ? workspaces[0] : null);
+    const saleProducts = activeWorkspace
+      ? products.filter((product) => product.organization_id === activeWorkspace.id)
+      : [];
+    const proposedVoiceSale = parseVoiceSaleCommand(text, saleProducts);
+    if (proposedVoiceSale) {
+      if (!activeWorkspace) {
+        setNotice("Choose the business this sale belongs to, then say the sale again.");
+        return;
+      }
+      if (!["owner", "admin", "manager", "staff"].includes(activeWorkspace.role)) {
+        setNotice("Your workspace role is read-only. Ask the owner or manager to record this sale.");
+        return;
+      }
+      if (!proposedVoiceSale.matches.length) {
+        setNotice("I could not match “" + proposedVoiceSale.productPhrase + "” to an active catalogue product. Check the product name or add it first. No sale was recorded.");
+        return;
+      }
+      const draft: VoiceSaleDraft = {
+        requestKey: globalThis.crypto?.randomUUID?.() ?? ("sale-" + Date.now() + "-" + Math.random().toString(36).slice(2)),
+        organizationId: activeWorkspace.id,
+        workspaceName: activeWorkspace.name,
+        currency: activeWorkspace.default_currency,
+        quantity: String(proposedVoiceSale.quantity),
+        matches: proposedVoiceSale.matches,
+        selectedProductId: proposedVoiceSale.matches.length === 1 ? proposedVoiceSale.matches[0].id : "",
+        paymentStatus: "unpaid",
+        ...(typeof proposedVoiceSale.spokenAmount === "number" ? { spokenAmount: proposedVoiceSale.spokenAmount } : {}),
+      };
+      setSelectedWorkspaceId(activeWorkspace.id);
+      setVoiceSaleDraft(draft);
+      setCashBookDraft(null);
+      setCustomerDraft(null);
+      setProductDraft(null);
+      setStockDraft(null);
+      setReply("");
+      setNotice("Sale prepared. Review the product, quantity and payment status. Nothing has changed yet.");
+      if (fromVoice) {
+        const selected = proposedVoiceSale.matches[0];
+        void speakCleanText("I prepared a sale for " + proposedVoiceSale.quantity + " " + selected.unit + " of " + selected.name + ". Review it and approve to record the sale.");
+      }
+      return;
+    }
+    setVoiceSaleDraft(null);
 
     const proposedCashEntry = parseCashBookVoiceEntry(text);
     if (proposedCashEntry) {
@@ -941,6 +1188,117 @@ export function CommandCentre({
             <button type="button" className="button button-primary" onClick={() => void copyPaymentUrl()}>Copy payment link</button>
             <p>Share this link with the customer. XiAV has not sent it automatically.</p>
           </div>
+        )}
+        {voiceSaleDraft && (
+          <section className="customer-approval-panel stock-approval-panel" aria-label="Review voice sale">
+            <p className="eyebrow">VOICE-TO-SALE · OWNER APPROVAL</p>
+            <h3>Review this sale</h3>
+            <p className="customer-approval-copy">
+              Business: <strong>{voiceSaleDraft.workspaceName}</strong>. XiAV will use the saved catalogue price and verify stock again on the server before recording anything.
+            </p>
+            {voiceSaleDraft.matches.length > 1 ? (
+              <label className="customer-approval-field">
+                <span>Choose the product</span>
+                <select
+                  value={voiceSaleDraft.selectedProductId}
+                  onChange={(event) => setVoiceSaleDraft({ ...voiceSaleDraft, selectedProductId: event.target.value })}
+                >
+                  <option value="">Choose a product</option>
+                  {voiceSaleDraft.matches.map((product) => (
+                    <option key={product.id} value={product.id}>{product.name} · {product.sku}</option>
+                  ))}
+                </select>
+              </label>
+            ) : (
+              <div className="stock-product-match">
+                <span>Product</span>
+                <strong>{voiceSaleDraft.matches[0].name}</strong>
+                <small>{voiceSaleDraft.matches[0].sku} · {voiceSaleDraft.matches[0].unit}</small>
+              </div>
+            )}
+            <label className="customer-approval-field">
+              <span>Quantity ({voiceSaleDraft.matches.find((product) => product.id === voiceSaleDraft.selectedProductId)?.unit ?? "units"})</span>
+              <input
+                type="number"
+                min="0.001"
+                max="1000000000"
+                step="0.001"
+                value={voiceSaleDraft.quantity}
+                onChange={(event) => setVoiceSaleDraft({ ...voiceSaleDraft, quantity: event.target.value })}
+              />
+            </label>
+            {voiceSaleDraft.selectedProductId && (() => {
+              const product = voiceSaleDraft.matches.find((item) => item.id === voiceSaleDraft.selectedProductId);
+              if (!product) return null;
+              const total = Number(voiceSaleDraft.quantity) * product.selling_price;
+              return (
+                <div className="stock-product-match">
+                  <span>Saved price and estimated total</span>
+                  <strong>{formatMoney(product.selling_price, product.currency)} per {product.unit}</strong>
+                  <small>Estimated total: {formatMoney(total, product.currency)} · Last recorded stock: {product.stock_quantity} {product.unit}</small>
+                  {typeof voiceSaleDraft.spokenAmount === "number" && Math.abs(voiceSaleDraft.spokenAmount - total) > 0.01 && (
+                    <small>Price check: you said {formatMoney(voiceSaleDraft.spokenAmount, product.currency)}, but the saved catalogue price totals {formatMoney(total, product.currency)}. XiAV will use the saved catalogue price. Update the product price first if the spoken amount is the agreed price.</small>
+                  )}
+                  {!product.stock_available && <small>Stock could not be refreshed. XiAV will still validate the stock on the server before it records the sale.</small>}
+                  {Number(voiceSaleDraft.quantity) > product.stock_quantity && product.stock_available && (
+                    <small>Warning: this is more than the last recorded stock. XiAV will reject the sale if current stock is insufficient.</small>
+                  )}
+                </div>
+              );
+            })()}
+            <label className="customer-approval-field">
+              <span>Payment status</span>
+              <select
+                value={voiceSaleDraft.paymentStatus}
+                onChange={(event) => setVoiceSaleDraft({ ...voiceSaleDraft, paymentStatus: event.target.value as "paid" | "unpaid" })}
+              >
+                <option value="paid">Paid now (mark as received)</option>
+                <option value="unpaid">Unpaid / customer credit</option>
+              </select>
+              <small>“Paid” is your manual confirmation. XiAV does not treat it as a verified mobile-money or bank settlement.</small>
+            </label>
+            <div className="customer-approval-actions">
+              <button type="button" className="button button-secondary" onClick={() => setVoiceSaleDraft(null)} disabled={savingVoiceSale}>Cancel</button>
+              <button
+                type="button"
+                className="button button-primary"
+                onClick={() => void approveVoiceSale()}
+                disabled={savingVoiceSale || !voiceSaleStorageReady || !voiceSaleDraft.selectedProductId || !(Number(voiceSaleDraft.quantity) > 0)}
+              >
+                {savingVoiceSale ? "Saving…" : "Approve and record sale"}
+              </button>
+            </div>
+            <p className="voice-permission-hint">No business records change until an owner or manager approves this sale.</p>
+          </section>
+        )}
+        {voiceSaleQueue.length > 0 && (
+          <section className="customer-approval-panel" aria-label="Voice sale synchronisation queue">
+            <p className="eyebrow">OFFLINE-SAFE CAPTURE</p>
+            <h3>Sale synchronisation</h3>
+            {voiceSaleQueue.map((item) => (
+              <article className="approval-request-card" key={item.requestKey}>
+                <h3>{item.productName} · {item.quantity} {item.unit}</h3>
+                <p>{item.workspaceName} · {formatMoney(item.unitPrice * item.quantity, item.currency)}</p>
+                <small>
+                  {item.status === "pending" ? "Pending synchronisation — not yet recorded" :
+                    item.status === "syncing" ? "Synchronising…" :
+                    item.status === "synced" ? "Synchronised — " + (item.orderNumber ?? "order confirmed") :
+                    "Needs attention — not recorded"}
+                </small>
+                {item.message && <p>{item.message}</p>}
+                {item.status === "pending" && (
+                  <button type="button" className="button button-secondary" onClick={() => void syncVoiceSale(item)} disabled={savingVoiceSale}>
+                    Retry synchronisation
+                  </button>
+                )}
+                {item.status === "failed" && (
+                  <button type="button" className="button button-secondary" onClick={() => setVoiceSaleQueue((current) => current.filter((entry) => entry.requestKey !== item.requestKey))}>
+                    Remove failed sale
+                  </button>
+                )}
+              </article>
+            ))}
+          </section>
         )}
         {cashBookDraft && (
           <section className="customer-approval-panel" aria-label="Review cash-book entry">
