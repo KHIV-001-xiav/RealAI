@@ -296,9 +296,9 @@ export function PaymentsSettingsPanel({
             <p className="muted">
               Customer payments settle to this business's own Pesapal merchant account. XiAV does not pool or hold business funds.
             </p>
-            {visibleConnections.length ? (
+            {visibleConnections.filter((connection) => connection.provider === "pesapal").length ? (
               <div className="payments-connection-list">
-                {visibleConnections.map((connection) => (
+                {visibleConnections.filter((connection) => connection.provider === "pesapal").map((connection) => (
                   <div className="payments-connection-row" key={connection.organization_id + connection.environment}>
                     <div>
                       <strong>{connection.provider === "pesapal" ? "Pesapal" : "Flutterwave"} · {connection.environment === "sandbox" ? "Test account" : "Live account"}</strong>
@@ -403,6 +403,31 @@ export function PaymentsSettingsPanel({
               <p className="module-helper">Only this business's owner or admin can connect or disable a payment account.</p>
             )}
           </div>
+
+            {visibleConnections.filter((connection) => connection.provider === "flutterwave").length ? (
+              <div className="payments-connection-list">
+                {visibleConnections.filter((connection) => connection.provider === "flutterwave").map((connection) => (
+                  <div className="payments-connection-row" key={connection.organization_id + connection.provider + connection.environment}>
+                    <div>
+                      <strong>Flutterwave · {connection.environment === "sandbox" ? "Test account" : "Live account"}</strong>
+                      <p className="muted">Key ending {connection.consumer_key_hint} · {connection.enabled && connection.status === "active" ? "Connected" : "Disabled"}</p>
+                    </div>
+                    <div>
+                      <span className={connection.enabled && connection.status === "active" ? "module-status module-status-active" : "module-status module-status-warning"}>
+                        {connection.enabled && connection.status === "active" ? "Enabled" : "Disabled"}
+                      </span>
+                      {canManage && connection.enabled && (
+                        <button className="product-photo-row-action" type="button" disabled={isPending} onClick={() => disableAccount("flutterwave", connection.environment)}>
+                          Disable
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <p className="module-helper">No Flutterwave merchant account is connected to this business yet.</p>
+            )}
 
           <div className="module-card" style={{ marginTop: 16 }}>
             <p className="eyebrow">PAYMENT ACTIVITY</p>
