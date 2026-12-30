@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import * as Speech from "expo-speech";
 import { ExpoSpeechRecognitionModule } from "expo-speech-recognition";
@@ -81,6 +81,38 @@ export function VoiceAssistant({
   const [decidingApprovalId, setDecidingApprovalId] = useState("");
   const [approvalHistoryAvailable, setApprovalHistoryAvailable] = useState(false);
   const [paymentUrl, setPaymentUrl] = useState("");
+  const keepListeningRef = useRef(false);
+  const currentSessionTranscriptRef = useRef("");
+  const completedTranscriptRef = useRef<string[]>([]);
+  const restartTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const maxListenTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const clearListeningTimers = () => {
+    if (restartTimerRef.current) clearTimeout(restartTimerRef.current);
+    if (maxListenTimerRef.current) clearTimeout(maxListenTimerRef.current);
+    restartTimerRef.current = null;
+    maxListenTimerRef.current = null;
+  };
+
+  const startNativeRecognition = () => {
+    try {
+      ExpoSpeechRecognitionModule.start({
+        lang: "en-UG",
+        interimResults: true,
+        continuous: true,
+        maxAlternatives: 1,
+        addsPunctuation: true,
+        contextualStrings: ["XiAV", "inventory", "stock", "UGX", "customer", "orders", "supplier", "reorder", "purchase order", "SKU", "sales", "cash", "payment", "balance"],
+        androidAudioFocus: true,
+        iosTaskHint: "dictation",
+      });
+    } catch {
+      keepListeningRef.current = false;
+      clearListeningTimers();
+      setListening(false);
+      setNotice("The microphone could not continue. Check app permissions and try again.");
+    }
+  };
 
   useEffect(() => {
     let startSub: { remove: () => void } | undefined;
@@ -90,43 +122,68 @@ export function VoiceAssistant({
     try {
       startSub = ExpoSpeechRecognitionModule.addListener("start", () => {
         setListening(true);
-        setNotice("Listening… speak clearly.");
+        setNotice("Listening… speak naturally. Tap the microphone again when you finish.");
       });
       endSub = ExpoSpeechRecognitionModule.addListener("end", () => {
+        const sessionText = currentSessionTranscriptRef.current.trim();
+        if (sessionText && completedTranscriptRef.current[completedTranscriptRef.current.length - 1] !== sessionText) {
+          completedTranscriptRef.current.push(sessionText);
+        }
+        currentSessionTranscriptRef.current = "";
+
+        if (keepListeningRef.current) {
+          setNotice("Still listening. Keep speaking, or tap the microphone again to finish.");
+          restartTimerRef.current = setTimeout(() => {
+            if (keepListeningRef.current) startNativeRecognition();
+          }, 350);
+          return;
+        }
+
+        clearListeningTimers();
         setListening(false);
-        setNotice((current) => current === "Listening… speak clearly." ? "I heard you. Review the words, then run the request." : current);
+        const finalTranscript = completedTranscriptRef.current.join(" ").trim().slice(0, 1000);
+        if (finalTranscript) {
+          setCommand(finalTranscript);
+          setNotice("I heard you. Preparing your request automatically…");
+          setPendingVoiceCommand(finalTranscript);
+        } else {
+          setNotice("I did not hear anything clearly. Tap the microphone and try again.");
+        }
       });
       resultSub = ExpoSpeechRecognitionModule.addListener("result", (event) => {
         const results = Array.from(event.results ?? []);
         const transcript = results.map((item) => item.transcript ?? "").join(" ").trim();
         if (!transcript) return;
 
-        const finalTranscript = transcript.slice(0, 1000);
-        setCommand(finalTranscript);
-
-        // Process only a final transcript. Writes still stop at the existing
-        // review form; speech recognition never saves business data itself.
-        if (event.isFinal) {
-          setNotice("I heard you. Preparing your request automatically…");
-          setPendingVoiceCommand(finalTranscript);
-        }
+        currentSessionTranscriptRef.current = transcript.slice(0, 1000);
+        const fullTranscript = [...completedTranscriptRef.current, currentSessionTranscriptRef.current]
+          .filter(Boolean)
+          .join(" ")
+          .slice(0, 1000);
+        setCommand(fullTranscript);
       });
       errorSub = ExpoSpeechRecognitionModule.addListener("error", (event) => {
-        setListening(false);
         const code = String(event.error ?? "");
-        const message = code === "not-allowed"
-          ? "Microphone or speech permission was denied. Enable it in your phone settings to use voice."
-          : code === "no-speech"
-            ? "I did not hear anything. Tap the microphone and try again."
-            : code === "service-not-allowed" || code === "language-not-supported"
-              ? "Speech recognition is not available on this device or for this language. You can type your request instead."
-              : "Voice capture stopped. You can type your request instead.";
-        setNotice(message);
+        if (code === "not-allowed" || code === "service-not-allowed" || code === "language-not-supported") {
+          keepListeningRef.current = false;
+          clearListeningTimers();
+          setListening(false);
+          const message = code === "not-allowed"
+            ? "Microphone or speech permission was denied. Enable it in your phone settings to use voice."
+            : "Speech recognition is not available on this device or for this language. You can type your request instead.";
+          setNotice(message);
+        } else if (code === "no-speech") {
+          setNotice("Still listening. Speak when you are ready.");
+        } else if (code !== "aborted") {
+          setNotice("XiAV is reconnecting to speech recognition. Keep speaking when it resumes.");
+        }
       });
     } catch {
-      setNotice("Voice input needs an XiAV development build with the speech module. You can type your request for now.");
+      setNotice("Voice input needs an XiAV build with the speech module. You can type your request for now.");
     }
     return () => {
+      keepListeningRef.current = false;
+      clearListeningTimers();
       startSub?.remove();
       endSub?.remove();
       resultSub?.remove();
@@ -141,7 +198,9 @@ export function VoiceAssistant({
   }, []);
 
   const startListening = async () => {
-    if (listening) {
+    if (listening || keepListeningRef.current) {
+      keepListeningRef.current = false;
+      clearListeningTimers();
       ExpoSpeechRecognitionModule.stop();
       return;
     }
@@ -162,22 +221,25 @@ export function VoiceAssistant({
       setPendingVoiceCommand("");
       setReply("");
       setStockMatches([]);
-      ExpoSpeechRecognitionModule.start({
-        lang: "en-UG",
-        interimResults: true,
-        continuous: false,
-        maxAlternatives: 1,
-        addsPunctuation: true,
-        contextualStrings: ["XiAV", "inventory", "stock", "UGX", "customer", "orders", "supplier", "reorder", "purchase order", "SKU"],
-        androidAudioFocus: true,
-        iosTaskHint: "dictation",
-      });
+      completedTranscriptRef.current = [];
+      currentSessionTranscriptRef.current = "";
+      keepListeningRef.current = true;
+      setListening(true);
+      setNotice("Listening… speak naturally. Tap the microphone again when you finish.");
+      startNativeRecognition();
+      maxListenTimerRef.current = setTimeout(() => {
+        if (!keepListeningRef.current) return;
+        setNotice("Voice input reached its 90-second limit. Processing what XiAV heard…");
+        keepListeningRef.current = false;
+        ExpoSpeechRecognitionModule.stop();
+      }, 90_000);
     } catch {
+      keepListeningRef.current = false;
+      clearListeningTimers();
       setListening(false);
       setNotice("The microphone could not start. Check app permissions and try again.");
     }
   };
-
 
   const speakApprovalMessage = (message: string) => {
     const spoken = toSpokenText(message);
@@ -603,7 +665,7 @@ export function VoiceAssistant({
         </Pressable>
         <View style={{ flex: 1, gap: 4 }}>
           <Text style={styles.voiceTitle}>{listening ? "I'm listening…" : "Press the microphone to speak"}</Text>
-          <Text style={styles.voiceHint}>{listening ? "Speak clearly, then pause." : "Your final speech is processed automatically. You can also type a request."}</Text>
+          <Text style={styles.voiceHint}>{listening ? "Keep speaking naturally. Tap the microphone again when you are finished." : "Tap once to start speaking, then tap again to finish. You can also type."}</Text>
         </View>
       </View>
 
