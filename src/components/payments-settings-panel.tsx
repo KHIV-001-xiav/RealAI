@@ -119,11 +119,16 @@ export function PaymentsSettingsPanel({
     [orders, workspaceId],
   );
   const visibleConnections = connections.filter((item) => item.organization_id === workspaceId);
-  const uniqueEnabledProviders = Array.from(new Set(
-    visibleConnections
-      .filter((item) => item.environment === paymentEnvironment && item.enabled && item.status === "active")
-      .map((item) => item.provider),
-  ));
+  const uniqueEnabledProviders = useMemo(
+    () => Array.from(new Set(
+      connections
+        .filter((item) => item.organization_id === workspaceId &&
+          item.environment === paymentEnvironment &&
+          item.enabled && item.status === "active")
+        .map((item) => item.provider),
+    )),
+    [connections, workspaceId, paymentEnvironment],
+  );
   const visibleAttempts = attempts.filter((item) => item.organization_id === workspaceId);
   const visibleReports = reports.filter((item) => item.organization_id === workspaceId);
 
@@ -131,7 +136,7 @@ export function PaymentsSettingsPanel({
     if (uniqueEnabledProviders.length > 0 && !uniqueEnabledProviders.includes(paymentProvider)) {
       setPaymentProvider(uniqueEnabledProviders[0]);
     }
-  }, [workspaceId, paymentEnvironment, uniqueEnabledProviders.join("|"), paymentProvider]);
+  }, [uniqueEnabledProviders, paymentProvider]);
 
   function showMessage(message: string, failed = false) {
     setNotice(message);
