@@ -28,6 +28,7 @@ export const NAV_ITEMS = [
   { id: "supplies", label: "Supplies", shortLabel: "Supplies", href: "/dashboard/supplies", color: "#6366F1" },
   { id: "approvals", label: "Waiting for your OK", shortLabel: "Needs OK", href: "/dashboard/approvals", color: "#1E6BFF" },
   { id: "storefront", label: "My shop", shortLabel: "My shop", href: "/dashboard/storefront", color: "#22D3EE" },
+  { id: "marketplace", label: "Marketplace", shortLabel: "Marketplace", href: "/dashboard/marketplace", color: "#1E6BFF" },
   { id: "plans", label: "Plans", shortLabel: "Plans", href: "/dashboard/plans", color: "#7C5CFF" },
   { id: "ai-team", label: "Talk to XiAV", shortLabel: "Talk", href: "/dashboard/ai-team", color: "#1E6BFF" },
 ] as const;
