@@ -18,10 +18,6 @@ const founderActions = await readFile(
   new URL("../src/app/founder/marketplace-verification-actions.ts", import.meta.url),
   "utf8",
 );
-const retailOrderActions = await readFile(
-  new URL("../src/app/store/order-actions.ts", import.meta.url),
-  "utf8",
-);
 
 test("marketplace discovery exposes only published, verified seller supply", () => {
   assert.match(migration, /verification_status text not null default 'unverified'/);
@@ -56,12 +52,10 @@ test("supplier offers, selected agreements and demand matches require verified s
 });
 
 
-test("retail storefront orders are also restricted to verified and published sellers", () => {
-  assert.match(migration, /drop policy if exists storefront_public_read_published/);
-  assert.match(migration, /storefront_order_requests_verified_seller_insert/);
-  assert.match(migration, /storefront_order_requests_verified_seller_conversion/);
-  assert.match(migration, /require_verified_storefront_seller/);
-  assert.match(retailOrderActions, /marketplace-seller-verification-required/);
+test("existing published retail storefronts remain available during Marketplace rollout", () => {
+  assert.match(migration, /create policy storefront_public_read_published[\\s\\S]*using \\(is_published is true\\)/);
+  assert.match(migration, /create policy storefront_members_read[\\s\\S]*is_published is true/);
+  assert.doesNotMatch(migration, /storefront_order_requests_verified_seller|require_verified_storefront_seller/);
 });
 
 test("marketplace uses catalogue-linked product images rather than generated imagery", () => {
