@@ -136,8 +136,8 @@ export const en = {
   },
   talkHero: {
     tap: "Tap and tell XiAV what you need",
-    listening: "Listening. Tell XiAV what you need",
-    listeningNotice: "Listening… Tell XiAV what you need.",
+    listening: "Listening. Speak naturally. Tap the microphone again when you finish.",
+    listeningNotice: "Listening… speak naturally. Tap the microphone again when you finish.",
     micBlocked: "Microphone access is blocked. You can still type on the Talk page.",
   },
   firstRun: {
@@ -693,7 +693,7 @@ export const en = {
     placeholder: "e.g. How much did I keep today? Or: add customer Jane, phone 07…",
     listeningVoice: "Listening to your voice",
     startVoice: "Start voice input",
-    listening: "Listening…",
+    listening: "Listening… tap the microphone again when you finish.",
     tapMic: "Tap the microphone to speak.",
     hear: "Hear the answer",
     seeOk: "See what needs your OK",
@@ -704,7 +704,7 @@ export const en = {
     micBlocked: "Microphone access is blocked. Allow microphone access for this site in your browser settings.",
     noHear: "I did not hear anything. Tap the microphone and try again.",
     voiceStopped: "Voice capture stopped. You can type your request instead.",
-    listeningSpeak: "Listening… Speak clearly.",
+    listeningSpeak: "Listening… speak naturally. Tap the microphone again when you finish.",
     micFailed: "The microphone could not start. Please try again.",
     lugandaVoice: "XiAV could not speak or hear Luganda just now. You can read the Luganda answer, or type your request.",
     swahiliVoiceMissing: "XiAV could not use a Kiswahili voice just now. The answer is still on the screen, and the phone may speak it in English.",
