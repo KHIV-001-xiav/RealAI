@@ -169,6 +169,10 @@ export default async function DashboardModulePage({
     unit: product.unit,
     image_path: product.image_path,
     workspace_name: workspaceLabelById.get(product.organization_id) ?? "My business",
+    selling_price: Number(product.selling_price),
+    stock_quantity: stockByProduct.get(product.id) ?? 0,
+    stock_available: !stockLoadFailed,
+    currency: resolveCurrency(workspaceById.get(product.organization_id)?.default_currency),
   }));
   const products = productRows.map((product) => ({
     ...product,
@@ -270,6 +274,7 @@ export default async function DashboardModulePage({
           <CommandCentre
             workspaces={workspaces.map((workspace) => ({ id: workspace.id, name: workspace.name, role: workspace.role, default_currency: workspace.default_currency }))}
             products={agentProducts}
+            userId={userId}
             initialCommand={typeof query.say === "string" ? query.say : ""}
           />
           <MarketIntelligence
