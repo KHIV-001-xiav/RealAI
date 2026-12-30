@@ -135,6 +135,7 @@ export async function executeApprovedAction(input: {
     case "create_payment_link": {
       const result = await createOrderPaymentLink({
         orderId: asString(input.payload.orderId),
+        provider: input.payload.provider === "flutterwave" ? "flutterwave" : "pesapal",
         environment: asString(input.payload.environment) as "sandbox" | "live",
       });
       return {
