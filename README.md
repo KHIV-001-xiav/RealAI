@@ -52,6 +52,7 @@ The `feat/xiav-app-foundation` branch currently includes:
 - Orders are created from the Orders module; choose a workspace, optional customer and one or more product lines, then submit a draft order.
 - `Add customer Jane Doe, phone 0700000000, email jane@example.com` — prepare an editable customer proposal. Choose a workspace if needed, then press **Confirm & create customer**.
 - `Receive stock 12 for Maize Flour` — find matching active products and prepare a receipt proposal. Review the product and quantity, then press **Confirm stock receipt**.
+- `Prepare supplier orders for low stock` — check the reorder levels and preferred suppliers, then prepare purchase-order drafts for the owner or manager to review in **Approvals**. XiAV does not contact suppliers or send purchase orders until an authorised person approves them.
 
 The customer and stock receipt operations are allowed only to workspace owners, admins, managers and staff. Viewers can read records but cannot perform those writes. The stock receipt action appends a positive stock movement for goods that have already arrived; it does not place an order or pay a supplier.
 

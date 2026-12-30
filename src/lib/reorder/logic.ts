@@ -12,6 +12,14 @@ export type OpenPurchaseOrder = {
   status: string;
 };
 
+export function draftedPurchaseOrderCount(result: unknown): number | null {
+  if (!result || typeof result !== "object" || Array.isArray(result)) return null;
+  const value = (result as Record<string, unknown>).drafted;
+  return typeof value === "number" && Number.isSafeInteger(value) && value >= 0
+    ? value
+    : null;
+}
+
 const OPEN_PO_STATUSES = new Set([
   "drafted", "waiting_ok", "approved", "sent", "accepted",
 ]);
