@@ -496,7 +496,7 @@ export async function renewCreatedPaymentLink(input: {
   }
 }
 
-export async function startPublicPesapalCheckout(input: {
+export async function startPublicPaymentCheckout(input: {
   token: string;
   customerName: string;
   customerPhone: string;
@@ -511,7 +511,7 @@ export async function startPublicPesapalCheckout(input: {
 
     if (customerName.length < 2) throw new Error("Enter your name.");
     if (customerPhone.length < 8 && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(customerEmail)) {
-      throw new Error("Enter a valid phone number or email address so Pesapal can identify your payment.");
+      throw new Error("Enter a valid phone number or email address so the payment provider can identify your payment.");
     }
     if (customerEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(customerEmail)) {
       throw new Error("Enter a valid email address.");
@@ -651,7 +651,7 @@ export async function startPublicPesapalCheckout(input: {
       .eq("public_token_hash", tokenHash);
 
     if (updateError) {
-      throw new Error("Pesapal created a checkout, but XiAV could not save its reference. Retry this same payment link.");
+      throw new Error("The payment provider created a checkout, but XiAV could not save its reference. Retry this same payment link.");
     }
 
     return { ok: true, url: checkout.redirectUrl, message: "Opening Pesapal secure checkout." };
@@ -662,7 +662,7 @@ export async function startPublicPesapalCheckout(input: {
 
 
 /**
- * Re-checks a payment with Pesapal for a signed-in workspace member.
+ * Re-checks a payment with its provider for an authorised workspace member.
  * It never accepts a client-supplied paid/unpaid value.
  */
 export async function refreshPaymentAttemptStatus(input: {
@@ -699,13 +699,13 @@ export async function refreshPaymentAttemptStatus(input: {
         if (expireError) throw new Error("XiAV could not expire this unused payment link.");
         return { ok: true, message: "The unused payment link has expired. You can create a new link for the order." };
       }
-      return { ok: true, message: "The payment link is ready, but the customer has not started Pesapal checkout yet." };
+      return { ok: true, message: "The payment link is ready, but the customer has not started secure checkout yet." };
     }
 
     if (!attempt.provider_tracking_id) {
       throw new Error(attempt.provider === "flutterwave"
         ? "Flutterwave has not yet sent a transaction reference. Keep this checkout open; XiAV will update it when the provider confirms the result."
-        : "Pesapal has not returned a tracking reference for this attempt yet.");
+        : "The payment provider has not returned a transaction reference for this attempt yet.");
     }
 
     const result = attempt.provider === "flutterwave"
