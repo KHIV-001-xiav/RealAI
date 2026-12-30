@@ -2,7 +2,7 @@ import "server-only";
 
 import { createHash } from "node:crypto";
 import { createPaymentAdminClient } from "@/lib/payments/admin";
-import { decryptFlutterwaveCredentials, hashFlutterwaveWebhookSecret } from "@/lib/payments/crypto";
+import { decryptFlutterwaveCredentials } from "@/lib/payments/crypto";
 import { paymentAmountMatches, paymentCurrencyMatches } from "@/lib/payments/rules";
 import { getFlutterwaveTransaction } from "@/lib/payments/flutterwave";
 
@@ -30,8 +30,6 @@ export async function verifyFlutterwaveWebhookSecret(
     .eq("provider", "flutterwave")
     .eq("environment", environment)
     .eq("webhook_secret_hash", digest)
-    .eq("enabled", true)
-    .eq("status", "active")
     .maybeSingle();
   return !error && Boolean(data);
 }
