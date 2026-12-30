@@ -40,7 +40,10 @@ export default async function FounderOverviewPage() {
       activeBusinessResult,
       productResult,
       orderResult,
-      feedbackResult,
+      feedbackCountResult,
+      newFeedbackResult,
+      ideaResult,
+      bugResult,
       signupResult,
       feedbackRowsResult,
     ] = await Promise.all([
@@ -49,14 +52,18 @@ export default async function FounderOverviewPage() {
       admin.from("organizations").select("id", { count: "exact", head: true }).eq("is_archived", false),
       admin.from("products").select("id", { count: "exact", head: true }).eq("is_active", true),
       admin.from("orders").select("id", { count: "exact", head: true }),
-      admin.from("site_feedback").select("category,status"),
+      admin.from("site_feedback").select("id", { count: "exact", head: true }),
+      admin.from("site_feedback").select("id", { count: "exact", head: true }).eq("status", "new"),
+      admin.from("site_feedback").select("id", { count: "exact", head: true }).eq("category", "idea"),
+      admin.from("site_feedback").select("id", { count: "exact", head: true }).eq("category", "bug"),
       admin.from("profiles").select("created_at").gte("created_at", since).order("created_at", { ascending: true }).limit(5000),
       admin.from("site_feedback").select("id,category,message,status,created_at").order("created_at", { ascending: false }).limit(5),
     ]);
 
     if (
       accountResult.error || businessResult.error || activeBusinessResult.error ||
-      productResult.error || orderResult.error || feedbackResult.error ||
+      productResult.error || orderResult.error || feedbackCountResult.error ||
+      newFeedbackResult.error || ideaResult.error || bugResult.error ||
       signupResult.error || feedbackRowsResult.error
     ) {
       metricsUnavailable = true;
@@ -66,11 +73,10 @@ export default async function FounderOverviewPage() {
       activeBusinesses = activeBusinessResult.count ?? 0;
       products = productResult.count ?? 0;
       orders = orderResult.count ?? 0;
-      const feedbackRows = feedbackResult.data ?? [];
-      feedbackTotal = feedbackRows.length;
-      newFeedback = feedbackRows.filter((row) => row.status === "new").length;
-      ideas = feedbackRows.filter((row) => row.category === "idea").length;
-      bugs = feedbackRows.filter((row) => row.category === "bug").length;
+      feedbackTotal = feedbackCountResult.count ?? 0;
+      newFeedback = newFeedbackResult.count ?? 0;
+      ideas = ideaResult.count ?? 0;
+      bugs = bugResult.count ?? 0;
       signupRows = (signupResult.data ?? []) as Array<{ created_at: string }>;
       recentFeedback = (feedbackRowsResult.data ?? []) as typeof recentFeedback;
     }
