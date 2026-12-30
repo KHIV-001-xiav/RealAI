@@ -143,7 +143,7 @@ jobs:
           fi
           "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose "$APK"
           "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging "$APK" | grep -Fq "package: name='com.xiav.app' versionCode='2'"
-          sha256sum "$APK" | tee app-release.apk.sha256
+          sha256sum "$APK" | tee "$APK.sha256"
 
       - name: Upload production-backend APK for controlled sideload testing
         uses: actions/upload-artifact@v4
