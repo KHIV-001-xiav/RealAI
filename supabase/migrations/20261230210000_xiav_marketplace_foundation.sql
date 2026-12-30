@@ -294,6 +294,81 @@ grant select (
   asking_price, currency, lead_time_days, updated_at, is_active
 ) on public.business_supply_listings to anon, authenticated;
 
+-- Historical matches/offers must not expose an unverified supplier to buyers.
+drop policy if exists demand_matches_buyer_or_supplier_read on public.demand_matches;
+create policy demand_matches_buyer_or_supplier_read
+on public.demand_matches
+for select to authenticated
+using (
+  (
+    private.is_demand_owner(demand_id)
+    and exists (
+      select 1
+      from public.business_supply_listings l
+      join public.business_network_profiles bp
+        on bp.organization_id = l.organization_id
+      where l.id = demand_matches.listing_id
+        and l.organization_id = demand_matches.organization_id
+        and l.is_active is true
+        and bp.is_published is true
+        and bp.accepts_demand is true
+        and bp.verification_status = 'verified'
+    )
+  )
+  or private.is_network_workspace_member(organization_id)
+);
+
+drop policy if exists supplier_offers_buyer_or_supplier_read on public.supplier_offers;
+create policy supplier_offers_buyer_or_supplier_read
+on public.supplier_offers
+for select to authenticated
+using (
+  (
+    private.is_demand_owner(demand_id)
+    and exists (
+      select 1
+      from public.business_network_profiles bp
+      where bp.organization_id = supplier_offers.organization_id
+        and bp.is_published is true
+        and bp.accepts_demand is true
+        and bp.verification_status = 'verified'
+    )
+  )
+  or private.is_network_workspace_member(organization_id)
+);
+
+-- Matching runs through privileged database functions, so also gate generated matches here.
+create or replace function private.skip_unverified_marketplace_match()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $function$
+begin
+  if not exists (
+    select 1
+    from public.business_supply_listings l
+    join public.business_network_profiles bp
+      on bp.organization_id = l.organization_id
+    where l.id = new.listing_id
+      and l.organization_id = new.organization_id
+      and l.is_active is true
+      and bp.is_published is true
+      and bp.accepts_demand is true
+      and bp.verification_status = 'verified'
+  ) then
+    return null;
+  end if;
+  return new;
+end;
+$function$;
+
+revoke all on function private.skip_unverified_marketplace_match() from public, anon, authenticated;
+
+create trigger demand_matches_verified_supplier_only
+before insert on public.demand_matches
+for each row execute function private.skip_unverified_marketplace_match();
+
 -- Prevent an unverified business from submitting supplier offers or starting a trade.
 create or replace function private.require_verified_marketplace_supplier()
 returns trigger
