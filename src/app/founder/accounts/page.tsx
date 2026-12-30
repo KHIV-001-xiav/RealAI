@@ -37,6 +37,7 @@ export default async function FounderAccountsPage() {
     const authUsers: Array<{
       id: string;
       email?: string;
+      phone?: string;
       created_at?: string;
       last_sign_in_at?: string;
       email_confirmed_at?: string;
@@ -97,6 +98,7 @@ export default async function FounderAccountsPage() {
       return {
         id: user.id,
         email: user.email ?? "",
+        phone: user.phone ?? "",
         displayName: profile?.display_name?.trim() || user.email || "Unnamed account",
         createdAt: user.created_at ?? profile?.created_at ?? "",
         lastSignInAt: user.last_sign_in_at ?? null,
