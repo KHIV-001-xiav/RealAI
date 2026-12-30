@@ -1,4 +1,4 @@
-import { createGroq, groq } from "@ai-sdk/groq";
+import { createGroq } from "@ai-sdk/groq";
 import { createCloudflareFallbackFetch } from "@/lib/ai/cloudflare-fallback";
 import { ToolLoopAgent, isStepCount, jsonSchema, tool } from "ai";
 import type { SupabaseClient } from "@supabase/supabase-js";
