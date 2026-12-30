@@ -75,6 +75,8 @@ export function TradeNetwork({ workspace, products, stock, userId }: Props) {
   const [offerNote, setOfferNote] = useState("");
   const [workingId, setWorkingId] = useState<string | null>(null);
   const [payingAgreementId, setPayingAgreementId] = useState<string | null>(null);
+  const marketplacePaymentSite = process.env.EXPO_PUBLIC_XIAV_WEB_URL?.trim() ?? "";
+  const marketplacePaymentsEnabled = ["https://xiav.business", "https://www.xiav.business"].includes(marketplacePaymentSite);
 
   const productById = useMemo(() => new Map(products.map(p => [p.id, p])), [products]);
   const listingById = useMemo(() => new Map(publicListings.map(l => [l.id, l])), [publicListings]);
@@ -340,7 +342,7 @@ export function TradeNetwork({ workspace, products, stock, userId }: Props) {
         throw new Error("Your XiAV session has expired. Sign in again.");
       }
 
-      const siteUrl = process.env.EXPO_PUBLIC_XIAV_WEB_URL?.trim() || "https://xiav.business";
+      const siteUrl = process.env.EXPO_PUBLIC_XIAV_WEB_URL?.trim() ?? "";
       const site = new URL(siteUrl);
       if (site.protocol !== "https:") {
         throw new Error("XiAV secure checkout is unavailable. Open the official XiAV website and try again.");
@@ -494,12 +496,14 @@ export function TradeNetwork({ workspace, products, stock, userId }: Props) {
           {side === "buyer" && agreement.status === "dispatched" ? <ActionButton title="Confirm goods received" onPress={() => confirmAction(agreement, "received")} compact disabled={workingId !== null || payingAgreementId !== null}/> : null}
           {side === "buyer" && ["confirmed", "dispatched"].includes(agreement.status) ? <>
             <ActionButton
-              title={payingAgreementId === agreement.id ? "Preparing secure checkout..." : "Pay supplier"}
+              title={!marketplacePaymentsEnabled ? "Pay supplier — production app" : payingAgreementId === agreement.id ? "Preparing secure checkout..." : "Pay supplier"}
               onPress={() => confirmMarketplacePayment(agreement)}
               compact
-              disabled={workingId !== null || payingAgreementId !== null}
+              disabled={!marketplacePaymentsEnabled || workingId !== null || payingAgreementId !== null}
             />
-            <Text style={styles.helper}>Pay through the supplier's active live provider. Funds go directly to the supplier; XiAV never holds them. Payment is recorded only after provider verification.</Text>
+            <Text style={styles.helper}>{marketplacePaymentsEnabled
+              ? "Pay through the supplier's active live provider. Funds go directly to the supplier; XiAV never holds them. Payment is recorded only after provider verification."
+              : "Online marketplace checkout is enabled in the production XiAV app. This internal test build uses the development database."}</Text>
           </> : null}
           {side === "supplier" && agreement.status === "awaiting_buyer" ? <Text style={styles.helper}>Waiting for the buyer to confirm the agreement. No payment has been collected.</Text> : null}
           {side === "buyer" && agreement.status === "confirmed" ? <Text style={styles.helper}>Your supplier order is confirmed. You can pay the supplier now; dispatch and goods receipt remain separate confirmations.</Text> : null}
