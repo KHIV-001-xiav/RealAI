@@ -104,6 +104,9 @@ export async function createStorefrontOrderRequest(input: {
       if (message.includes("no longer available")) {
         return { ok: false, message: "One of those products is no longer available. Refresh the catalogue and try again." };
       }
+      if (message.includes("marketplace-seller-verification-required")) {
+        return { ok: false, message: "This business is completing XiAV seller verification and cannot receive marketplace orders yet." };
+      }
       if (message.includes("not available for orders")) {
         return { ok: false, message: "This storefront is not currently accepting online requests." };
       }
