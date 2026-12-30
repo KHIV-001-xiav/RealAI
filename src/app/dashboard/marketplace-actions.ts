@@ -43,7 +43,7 @@ export async function submitMarketplaceVerification(formData: FormData): Promise
   const userId = claimsData?.claims?.sub;
   if (claimsError || typeof userId !== "string") redirect("/login");
 
-  const [membershipResult, organizationResult, pendingResult] = await Promise.all([
+  const [membershipResult, organizationResult, pendingResult, profileResult] = await Promise.all([
     supabase.from("organization_members")
       .select("role")
       .eq("organization_id", organizationId)
@@ -58,6 +58,10 @@ export async function submitMarketplaceVerification(formData: FormData): Promise
       .eq("organization_id", organizationId)
       .eq("status", "pending_review")
       .maybeSingle(),
+    supabase.from("business_network_profiles")
+      .select("organization_id")
+      .eq("organization_id", organizationId)
+      .maybeSingle(),
   ]);
 
   if (membershipResult.error || !membershipResult.data) fail("workspace-access");
@@ -67,18 +71,22 @@ export async function submitMarketplaceVerification(formData: FormData): Promise
   if (pendingResult.error && pendingResult.error.code !== "PGRST116") fail("load-failed");
 
   const org = organizationResult.data;
-  const { error: profileError } = await supabase.from("business_network_profiles").upsert({
-    organization_id: organizationId,
-    public_name: org.name,
-    about: "",
-    country_code: org.country_code,
-    district: "",
-    city: "",
-    operating_areas: [],
-    is_published: false,
-    accepts_demand: false,
-  }, { onConflict: "organization_id" });
-  if (profileError) fail("profile-setup");
+  const profileWrite = profileResult.data
+    ? await supabase.from("business_network_profiles")
+        .update({ public_name: org.name })
+        .eq("organization_id", organizationId)
+    : await supabase.from("business_network_profiles").insert({
+        organization_id: organizationId,
+        public_name: org.name,
+        about: "",
+        country_code: org.country_code,
+        district: "",
+        city: "",
+        operating_areas: [],
+        is_published: false,
+        accepts_demand: false,
+      });
+  if (profileResult.error || profileWrite.error) fail("profile-setup");
 
   const extension = document.type === "application/pdf"
     ? "pdf"
