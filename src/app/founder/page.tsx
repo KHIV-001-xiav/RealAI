@@ -174,7 +174,10 @@ export default async function FounderOverviewPage() {
           <h2>Turn evidence into better product decisions.</h2>
           <p>Start with recurring bugs, repeated requests and where people stop using XiAV. The dashboard currently reports account profiles and recorded business activity; anonymous visitor traffic analytics are a separate measurement layer.</p>
         </div>
-        <Link className="founder-primary-link" href="/founder/feedback">Review visitor feedback</Link>
+        <div className="founder-overview-actions">
+          <Link className="founder-primary-link" href="/founder/accounts">Manage customer accounts</Link>
+          <Link className="founder-primary-link" href="/founder/feedback">Review visitor feedback</Link>
+        </div>
       </section>
     </FounderShell>
   );
