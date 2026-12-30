@@ -39,8 +39,11 @@ export async function proxy(request: NextRequest) {
   const { data: claimsData } = await supabase.auth.getClaims();
   const userId = typeof claimsData?.claims?.sub === "string" ? claimsData.claims.sub : null;
   const pathname = request.nextUrl.pathname;
+  const isDashboardRoute = pathname.startsWith("/dashboard");
+  const isFounderRoute = pathname.startsWith("/founder");
 
-  if (userId) {
+  // Only query the platform-admin allowlist on protected workspace/console routes.
+  if (userId && (isDashboardRoute || isFounderRoute)) {
     const { data: founder } = await supabase
       .from("xiav_platform_admins")
       .select("user_id")
@@ -50,24 +53,20 @@ export async function proxy(request: NextRequest) {
     const isFounder = Boolean(founder);
 
     // Founder identities use a separate platform console, never the business workspace.
-    if (isFounder && pathname.startsWith("/dashboard")) {
+    if (isFounder && isDashboardRoute) {
       const destination = new URL(
         pathname === "/dashboard/feedback" ? "/founder/feedback" : "/founder",
         request.url,
       );
       const redirected = NextResponse.redirect(destination);
-      response.cookies.getAll().forEach((cookie) => {
-        redirected.cookies.set(cookie);
-      });
+      response.cookies.getAll().forEach((cookie) => redirected.cookies.set(cookie));
       return redirected;
     }
 
     // A normal XiAV account cannot enter the founder control room.
-    if (!isFounder && pathname.startsWith("/founder")) {
+    if (!isFounder && isFounderRoute) {
       const redirected = NextResponse.redirect(new URL("/dashboard", request.url));
-      response.cookies.getAll().forEach((cookie) => {
-        redirected.cookies.set(cookie);
-      });
+      response.cookies.getAll().forEach((cookie) => redirected.cookies.set(cookie));
       return redirected;
     }
   }
