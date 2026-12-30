@@ -37,6 +37,7 @@ function navLabel(id: string, messages: Awaited<ReturnType<typeof getRequestMess
     supplies: messages.nav.supplies,
     approvals: messages.nav.approvalsShort,
     storefront: messages.nav.shop,
+    marketplace: "Marketplace",
     plans: messages.nav.plans,
     "ai-team": messages.nav.talkShort,
     settings: messages.nav.settings,

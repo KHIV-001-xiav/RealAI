@@ -41,6 +41,7 @@ export default async function HomePage() {
         </Link>
         <div className="landing-nav-actions">
           <Link className="landing-feature-link" href="#features">{messages.landing.explore}</Link>
+          <Link className="landing-feature-link" href="/marketplace">Marketplace</Link>
           <Link className="landing-feature-link" href="/feedback">Feedback</Link>
           <LanguageGlobe />
           <Link className="nav-login" href="/login">{messages.landing.signIn}</Link>
