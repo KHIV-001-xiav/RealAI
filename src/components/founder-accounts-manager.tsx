@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, useTransition } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 
 type AccountStatus = "active" | "suspended" | "unverified";
@@ -37,7 +37,8 @@ function statusLabel(status: AccountStatus): string {
 
 export function FounderAccountsManager({ initialAccounts }: { initialAccounts: FounderAccount[] }) {
   const router = useRouter();
-  const [accounts] = useState(initialAccounts);
+  const [accounts, setAccounts] = useState(initialAccounts);
+  useEffect(() => setAccounts(initialAccounts), [initialAccounts]);
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<Filter>("all");
   const [selectedId, setSelectedId] = useState(initialAccounts[0]?.id ?? "");
@@ -47,7 +48,7 @@ export function FounderAccountsManager({ initialAccounts }: { initialAccounts: F
   const [confirmEmail, setConfirmEmail] = useState("");
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
-  const [busy, startTransition] = useTransition();
+  const [busy, setBusy] = useState(false);
 
   const filteredAccounts = useMemo(() => {
     const needle = query.trim().toLowerCase();
@@ -77,20 +78,24 @@ export function FounderAccountsManager({ initialAccounts }: { initialAccounts: F
 
   function submitNote() {
     if (!selected || note.trim().length < 3) return;
-    startTransition(async () => {
+    setBusy(true);
+    void (async () => {
       try {
         await post({ action: "note", userId: selected.id, note: note.trim() });
         setNote("");
       } catch (cause) {
         setError(cause instanceof Error ? cause.message : "Could not save the support note.");
+      } finally {
+        setBusy(false);
       }
-    });
+    })();
   }
 
   function submitIntent() {
     if (!intent) return;
     const activeIntent = intent;
-    startTransition(async () => {
+    setBusy(true);
+    void (async () => {
       try {
         await post({
           action: activeIntent.action,
@@ -103,8 +108,10 @@ export function FounderAccountsManager({ initialAccounts }: { initialAccounts: F
         setConfirmEmail("");
       } catch (cause) {
         setError(cause instanceof Error ? cause.message : "The account action could not be completed.");
+      } finally {
+        setBusy(false);
       }
-    });
+    })();
   }
 
   const countActive = accounts.filter((item) => item.status === "active").length;
@@ -168,7 +175,9 @@ export function FounderAccountsManager({ initialAccounts }: { initialAccounts: F
               </div>
               <div className="founder-account-actions">
                 {selected.email ? <a className="founder-account-action primary" href={"mailto:" + encodeURIComponent(selected.email) + "?subject=" + encodeURIComponent("Support from XiAV")}>Email owner</a> : null}
-                <button type="button" className="founder-account-action" onClick={() => { void navigator.clipboard?.writeText(selected.id).then(() => setSuccess("Account ID copied.")); }}>Copy account ID</button>
+                <button type="button" className="founder-account-action" onClick={() => {
+                  void navigator.clipboard.writeText(selected.id).then(() => setSuccess("Account ID copied.")).catch(() => setError("Clipboard access is unavailable on this device."));
+                }}>Copy account ID</button>
                 {!selected.isFounder ? (
                   selected.status === "suspended"
                     ? <button type="button" className="founder-account-action" onClick={() => { setIntent({ action: "restore", account: selected }); setReason(""); }}>Restore sign-in</button>
