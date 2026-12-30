@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import * as Speech from "expo-speech";
 import { ExpoSpeechRecognitionModule } from "expo-speech-recognition";
@@ -7,6 +7,7 @@ import { isProductCreationCommand, parseProductDraft, type SpokenProductDraft } 
 import { pickNaturalVoice, speechPlaybackOptions } from "../../../../src/lib/speech/pick-voice";
 import { toSpokenText } from "../../../../src/lib/speech/to-spoken-text";
 import { formatMoney, resolveCurrency } from "../../../../src/lib/cash-book/totals";
+import { resolveVoiceApprovalCommand } from "../../../../src/lib/approvals/voice-decision";
 
 type Workspace = { id: string; name: string; default_currency: string; role: string };
 type Product = { id: string; name: string; sku: string; category: string | null; unit: string; selling_price: number; reorder_level: number };
@@ -26,6 +27,7 @@ type Props = {
   onPrepareCustomer: (draft: CustomerDraft) => void;
   onPrepareStock: (product: Product, quantity: number) => void;
   onOpenApprovals: () => void;
+  onChanged?: () => void | Promise<void>;
 };
 
 const fmt = (value: number, currency: string) =>
@@ -63,6 +65,7 @@ export function VoiceAssistant({
   onPrepareCustomer,
   onPrepareStock,
   onOpenApprovals,
+  onChanged,
 }: Props) {
   const [command, setCommand] = useState("");
   const [pendingVoiceCommand, setPendingVoiceCommand] = useState("");
@@ -74,6 +77,43 @@ export function VoiceAssistant({
   const [stockMatches, setStockMatches] = useState<Product[]>([]);
   const [stockQuantity, setStockQuantity] = useState(0);
   const [pendingApprovalCount, setPendingApprovalCount] = useState(0);
+  const [pendingActionRequests, setPendingActionRequests] = useState<Array<{ id: string; title: string; actionType: string }>>([]);
+  const [decidingApprovalId, setDecidingApprovalId] = useState("");
+  const [approvalHistoryAvailable, setApprovalHistoryAvailable] = useState(false);
+  const [paymentUrl, setPaymentUrl] = useState("");
+  const keepListeningRef = useRef(false);
+  const speechLanguageRef = useRef("en-UG");
+  const currentSessionTranscriptRef = useRef("");
+  const completedTranscriptRef = useRef<string[]>([]);
+  const restartTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const maxListenTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const clearListeningTimers = () => {
+    if (restartTimerRef.current) clearTimeout(restartTimerRef.current);
+    if (maxListenTimerRef.current) clearTimeout(maxListenTimerRef.current);
+    restartTimerRef.current = null;
+    maxListenTimerRef.current = null;
+  };
+
+  const startNativeRecognition = () => {
+    try {
+      ExpoSpeechRecognitionModule.start({
+        lang: speechLanguageRef.current,
+        interimResults: true,
+        continuous: false,
+        maxAlternatives: 1,
+        addsPunctuation: true,
+        contextualStrings: ["XiAV", "inventory", "stock", "UGX", "customer", "orders", "supplier", "reorder", "purchase order", "SKU", "sales", "cash", "payment", "balance"],
+        androidAudioFocus: true,
+        iosTaskHint: "dictation",
+      });
+    } catch {
+      keepListeningRef.current = false;
+      clearListeningTimers();
+      setListening(false);
+      setNotice("The microphone could not continue. Check app permissions and try again.");
+    }
+  };
 
   useEffect(() => {
     let startSub: { remove: () => void } | undefined;
@@ -83,43 +123,71 @@ export function VoiceAssistant({
     try {
       startSub = ExpoSpeechRecognitionModule.addListener("start", () => {
         setListening(true);
-        setNotice("Listening… speak clearly.");
+        setNotice("Listening… speak naturally. Tap the microphone again when you finish.");
       });
       endSub = ExpoSpeechRecognitionModule.addListener("end", () => {
+        const sessionText = currentSessionTranscriptRef.current.trim();
+        if (sessionText && completedTranscriptRef.current[completedTranscriptRef.current.length - 1] !== sessionText) {
+          completedTranscriptRef.current.push(sessionText);
+        }
+        currentSessionTranscriptRef.current = "";
+
+        if (keepListeningRef.current) {
+          setNotice("Still listening. Keep speaking, or tap the microphone again to finish.");
+          restartTimerRef.current = setTimeout(() => {
+            if (keepListeningRef.current) startNativeRecognition();
+          }, 350);
+          return;
+        }
+
+        clearListeningTimers();
         setListening(false);
-        setNotice((current) => current === "Listening… speak clearly." ? "I heard you. Review the words, then run the request." : current);
+        const finalTranscript = completedTranscriptRef.current.join(" ").trim().slice(0, 1000);
+        if (finalTranscript) {
+          setCommand(finalTranscript);
+          setNotice("I heard you. Preparing your request automatically…");
+          setPendingVoiceCommand(finalTranscript);
+        } else {
+          setNotice("I did not hear anything clearly. Tap the microphone and try again.");
+        }
       });
       resultSub = ExpoSpeechRecognitionModule.addListener("result", (event) => {
         const results = Array.from(event.results ?? []);
         const transcript = results.map((item) => item.transcript ?? "").join(" ").trim();
         if (!transcript) return;
 
-        const finalTranscript = transcript.slice(0, 1000);
-        setCommand(finalTranscript);
-
-        // Process only a final transcript. Writes still stop at the existing
-        // review form; speech recognition never saves business data itself.
-        if (event.isFinal) {
-          setNotice("I heard you. Preparing your request automatically…");
-          setPendingVoiceCommand(finalTranscript);
-        }
+        currentSessionTranscriptRef.current = transcript.slice(0, 1000);
+        const fullTranscript = [...completedTranscriptRef.current, currentSessionTranscriptRef.current]
+          .filter(Boolean)
+          .join(" ")
+          .slice(0, 1000);
+        setCommand(fullTranscript);
       });
       errorSub = ExpoSpeechRecognitionModule.addListener("error", (event) => {
-        setListening(false);
         const code = String(event.error ?? "");
-        const message = code === "not-allowed"
-          ? "Microphone or speech permission was denied. Enable it in your phone settings to use voice."
-          : code === "no-speech"
-            ? "I did not hear anything. Tap the microphone and try again."
-            : code === "service-not-allowed" || code === "language-not-supported"
-              ? "Speech recognition is not available on this device or for this language. You can type your request instead."
-              : "Voice capture stopped. You can type your request instead.";
-        setNotice(message);
+        if (code === "language-not-supported" && speechLanguageRef.current === "en-UG") {
+          speechLanguageRef.current = "en-US";
+          setNotice("This phone does not support the regional English setting. XiAV is switching to standard English recognition.");
+        } else if (code === "not-allowed" || code === "service-not-allowed" || code === "language-not-supported") {
+          keepListeningRef.current = false;
+          clearListeningTimers();
+          setListening(false);
+          const message = code === "not-allowed"
+            ? "Microphone or speech permission was denied. Enable it in your phone settings to use voice."
+            : "Speech recognition is not available on this device or for this language. You can type your request instead.";
+          setNotice(message);
+        } else if (code === "no-speech") {
+          setNotice("Still listening. Speak when you are ready.");
+        } else if (code !== "aborted") {
+          setNotice("XiAV is reconnecting to speech recognition. Keep speaking when it resumes.");
+        }
       });
     } catch {
-      setNotice("Voice input needs an XiAV development build with the speech module. You can type your request for now.");
+      setNotice("Voice input needs an XiAV build with the speech module. You can type your request for now.");
     }
     return () => {
+      keepListeningRef.current = false;
+      clearListeningTimers();
       startSub?.remove();
       endSub?.remove();
       resultSub?.remove();
@@ -134,7 +202,9 @@ export function VoiceAssistant({
   }, []);
 
   const startListening = async () => {
-    if (listening) {
+    if (listening || keepListeningRef.current) {
+      keepListeningRef.current = false;
+      clearListeningTimers();
       ExpoSpeechRecognitionModule.stop();
       return;
     }
@@ -155,19 +225,120 @@ export function VoiceAssistant({
       setPendingVoiceCommand("");
       setReply("");
       setStockMatches([]);
-      ExpoSpeechRecognitionModule.start({
-        lang: "en-UG",
-        interimResults: true,
-        continuous: false,
-        maxAlternatives: 1,
-        addsPunctuation: true,
-        contextualStrings: ["XiAV", "inventory", "stock", "UGX", "customer", "orders", "SKU"],
-        androidAudioFocus: true,
-        iosTaskHint: "dictation",
-      });
+      completedTranscriptRef.current = [];
+      currentSessionTranscriptRef.current = "";
+      speechLanguageRef.current = "en-UG";
+      keepListeningRef.current = true;
+      setListening(true);
+      setNotice("Listening… speak naturally. Tap the microphone again when you finish.");
+      startNativeRecognition();
+      maxListenTimerRef.current = setTimeout(() => {
+        if (!keepListeningRef.current) return;
+        setNotice("Voice input reached its 90-second limit. Processing what XiAV heard…");
+        keepListeningRef.current = false;
+        ExpoSpeechRecognitionModule.stop();
+      }, 90_000);
     } catch {
+      keepListeningRef.current = false;
+      clearListeningTimers();
       setListening(false);
       setNotice("The microphone could not start. Check app permissions and try again.");
+    }
+  };
+
+  const speakApprovalMessage = (message: string) => {
+    const spoken = toSpokenText(message);
+    if (spoken) Speech.speak(spoken, { language: "en-UG", rate: 0.92 });
+  };
+
+  const decidePreparedAction = async (
+    approvalId: string,
+    decision: "approved" | "rejected",
+    fromVoice: boolean,
+  ) => {
+    if (decidingApprovalId) return;
+    if (!canManage(workspace.role)) {
+      const message = "Only a business owner, administrator or manager can approve or reject this action.";
+      setReply(message);
+      setNotice(message);
+      if (fromVoice) speakApprovalMessage(message);
+      return;
+    }
+
+    const baseUrl = apiBaseUrl?.trim().replace(/\/+$/, "") ?? "";
+    if (!baseUrl) {
+      const message = "Approval decisions are not connected to this test build. Nothing has been changed, and XiAV will not send this request to production.";
+      setReply(message);
+      setNotice(message);
+      if (fromVoice) speakApprovalMessage(message);
+      return;
+    }
+    if (!accessToken) {
+      const message = "Your sign-in session is missing. Sign in again before approving this action.";
+      setReply(message);
+      setNotice(message);
+      if (fromVoice) speakApprovalMessage(message);
+      return;
+    }
+
+    setDecidingApprovalId(approvalId);
+    setNotice(decision === "approved" ? "XiAV is carrying out the action you approved…" : "Saving your rejection…");
+    try {
+      const endpoint = new URL(baseUrl);
+      if (endpoint.protocol !== "https:" && endpoint.protocol !== "http:") {
+        throw new Error("Unsupported XiAV API URL");
+      }
+      const response = await fetch(endpoint.origin + "/api/approvals/decision", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: "Bearer " + accessToken,
+        },
+        body: JSON.stringify({ approvalId, decision }),
+      });
+      const result = await response.json().catch(() => null) as
+        | { ok?: boolean; message?: string; paymentUrl?: string }
+        | null;
+      const message = result?.message || "XiAV could not complete that decision. Refresh approval history before trying again.";
+
+      if (!response.ok || !result?.ok) {
+        setReply(message);
+        setNotice(message);
+        if (message.includes("marked failed")) {
+          setPendingActionRequests((current) => current.filter((item) => item.id !== approvalId));
+          setPendingApprovalCount((count) => Math.max(0, count - 1));
+          setApprovalHistoryAvailable(true);
+        }
+        if (fromVoice) speakApprovalMessage(message);
+        return;
+      }
+
+      setPendingActionRequests((current) => current.filter((item) => item.id !== approvalId));
+      setPendingApprovalCount((count) => Math.max(0, count - 1));
+      setApprovalHistoryAvailable(true);
+      if (result.paymentUrl) {
+        setPaymentUrl(result.paymentUrl);
+      }
+      const completionMessage = result.paymentUrl
+        ? message + " The payment link is ready, but XiAV has not sent it. Open approval history to share it with the customer."
+        : message;
+      setReply(completionMessage);
+      setNotice(result.paymentUrl
+        ? "Payment link ready. It has not been sent; open approval history to share it."
+        : message);
+      try {
+        await onChanged?.();
+      } catch {
+        // The approval result remains authoritative even if the home screen refresh fails.
+      }
+      if (fromVoice) speakApprovalMessage(completionMessage);
+    } catch {
+      const message = "XiAV could not confirm the result. Refresh approval history before trying again. Do not repeat the approval yet.";
+      setReply(message);
+      setNotice(message);
+      if (fromVoice) speakApprovalMessage(message);
+    } finally {
+      setDecidingApprovalId("");
     }
   };
 
@@ -182,6 +353,38 @@ export function VoiceAssistant({
     setSpeaking(false);
 
     try {
+
+      const voiceApproval = fromVoice
+        ? resolveVoiceApprovalCommand(text, pendingActionRequests)
+        : null;
+      if (voiceApproval) {
+        setCommand("");
+        if (voiceApproval.kind === "decision") {
+          await decidePreparedAction(voiceApproval.approvalId, voiceApproval.decision, true);
+          return;
+        }
+        if (voiceApproval.kind === "confirm-required") {
+          const confirmation = "This will create a payment link for " + voiceApproval.title +
+            ". It will not charge the customer or send the link. To proceed, say: confirm payment link. To stop, say: reject.";
+          setReply(confirmation);
+          setNotice("Payment link needs a second, explicit voice confirmation.");
+          speakApprovalMessage(confirmation);
+          return;
+        }
+        const message = voiceApproval.kind === "ambiguous"
+          ? "You have more than one action waiting. Please review the actions and choose one before approving."
+          : "There is no matching pending action to approve or reject. Ask XiAV to prepare the action first.";
+        setReply(message);
+        setNotice(message);
+        speakApprovalMessage(message);
+        return;
+      }
+
+      setPendingActionRequests([]);
+      setPendingApprovalCount(0);
+      setApprovalHistoryAvailable(false);
+      setPaymentUrl("");
+
       if (isProductCreationCommand(text)) {
         if (!canManage(workspace.role)) {
           setReply("Your workspace role cannot add products. Ask an owner, administrator or manager to add this item.");
@@ -265,13 +468,17 @@ export function VoiceAssistant({
       const needsBroaderReasoning = /\b(compare|trend|trending|forecast|predict|recommend|should|why|explain|analyse|analyze|across|versus|vs\.?|strategy|plan|this month|last month|past \d+|last \d+)\b/i.test(text);
       const asksForBroaderReasoning = needsBroaderReasoning ||
         /\b(how is my business doing|what should i focus on|which products should|help me decide)\b/i.test(text);
-      const asksForAction = /\b(create|make|prepare|request|generate|cancel|confirm|fulfill|update|edit|publish|advertise|send|pay|collect|mark|get)\b/i.test(text) &&
+      const asksForAction = /\b(create|make|prepare|request|generate|cancel|confirm|fulfill|update|edit|publish|advertise|send|pay|collect|mark|get|reorder|restock|buy)\b/i.test(text) &&
         /\b(order|payment|checkout|invoice|customer|product|stock|ad|advert|purchase|supplier|listing|link)\b/i.test(text);
 
       const askAI = async () => {
-        const baseUrl = (apiBaseUrl?.trim() || "https://xiav.business").replace(/\/+$/, "");
-        if (!baseUrl || !accessToken) {
-          setReply("The expanded AI reasoning service is not connected to this mobile build yet. Your built-in stock, orders, customer and summary commands are still available.");
+        const baseUrl = apiBaseUrl?.trim().replace(/\/+$/, "") ?? "";
+        if (!baseUrl) {
+          setReply("The remote AI reasoning service is not configured for this build. This build will not send development requests to XiAV production. Your built-in stock, orders, customer and summary commands are still available.");
+          return;
+        }
+        if (!accessToken) {
+          setReply("Your sign-in session is missing. Sign in again before using the expanded AI reasoning service.");
           return;
         }
 
@@ -290,7 +497,7 @@ export function VoiceAssistant({
             body: JSON.stringify({ message: text, workspaceId: workspace.id, voiceMode: true }),
           });
           const result = await response.json().catch(() => null) as
-            | { ok?: boolean; message?: string; error?: string; toolsUsed?: string[]; pendingApprovals?: Array<{ id: string; title: string }> }
+            | { ok?: boolean; message?: string; error?: string; toolsUsed?: string[]; pendingApprovals?: Array<{ id: string; title: string; actionType: string; explanation?: string }> }
             | null;
 
           if (!response.ok || !result?.ok) {
@@ -299,6 +506,7 @@ export function VoiceAssistant({
           }
 
           const approvals = Array.isArray(result.pendingApprovals) ? result.pendingApprovals : [];
+          setPendingActionRequests(approvals.map((item) => ({ id: item.id, title: item.title, actionType: item.actionType })));
           setPendingApprovalCount(approvals.length);
           const nextReply = result.message || "XiAV finished, but there is no written answer yet.";
           const spokenReply = approvals.length
@@ -462,7 +670,7 @@ export function VoiceAssistant({
         </Pressable>
         <View style={{ flex: 1, gap: 4 }}>
           <Text style={styles.voiceTitle}>{listening ? "I'm listening…" : "Press the microphone to speak"}</Text>
-          <Text style={styles.voiceHint}>{listening ? "Speak clearly, then pause." : "Your final speech is processed automatically. You can also type a request."}</Text>
+          <Text style={styles.voiceHint}>{listening ? "Keep speaking naturally. Tap the microphone again when you are finished." : "Tap once to start speaking, then tap again to finish. You can also type."}</Text>
         </View>
       </View>
 
@@ -519,11 +727,14 @@ export function VoiceAssistant({
         </View>
       ) : null}
 
-      {pendingApprovalCount > 0 ? (
+      {pendingApprovalCount > 0 || approvalHistoryAvailable ? (
         <ActionButton
-          title={"Review and approve " + pendingApprovalCount + " action(s)"}
+          title={pendingApprovalCount > 0
+            ? "Review and approve " + pendingApprovalCount + " action(s)"
+            : paymentUrl ? "Open payment link to share" : "View approval result"}
           onPress={onOpenApprovals}
           variant="secondary"
+          disabled={Boolean(decidingApprovalId)}
         />
       ) : null}
 
