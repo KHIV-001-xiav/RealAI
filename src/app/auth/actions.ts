@@ -92,6 +92,15 @@ export async function signUpAction(
     return { ...emptyState, error: messages.auth.passwordShort };
   }
 
+  const cookieStore = await cookies();
+  const requestHeaders = await headers();
+  await recordPlatformEvent({
+    eventName: "signup_started",
+    visitorId: cookieStore.get("xiav_visitor_id")?.value ?? null,
+    countryCode: requestHeaders.get("x-vercel-ip-country"),
+    route: "/signup",
+  });
+
   const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000").replace(/\/$/, "");
   const supabase = await createClient();
 
