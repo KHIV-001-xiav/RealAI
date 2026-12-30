@@ -284,16 +284,16 @@ export function CommandCentre({
     const amount = Number(cashBookDraft.amount);
     const description = cashBookDraft.description.trim();
     if (!Number.isFinite(amount) || amount <= 0 || amount > 1_000_000_000) {
-      setNotice("Enter a valid amount before saving this money record.");
+      setNotice(t("talk.moneyDraftInvalidAmount"));
       return;
     }
     if (!description || description.length > 180) {
-      setNotice("Add a short description of what the money was for.");
+      setNotice(t("talk.moneyDraftInvalidDescription"));
       return;
     }
 
     setSavingCashBook(true);
-    setNotice("Saving the money record you approved…");
+    setNotice(t("talk.moneyDraftSavingNotice"));
     try {
       const result = await recordCashBookEntry({
         organizationId: cashBookDraft.organizationId,
@@ -310,7 +310,7 @@ export function CommandCentre({
         if (usedVoice) void speakCleanText(result.message);
       }
     } catch {
-      setNotice("XiAV could not save that money record. Nothing was changed.");
+      setNotice(t("talk.moneyDraftSaveError"));
     } finally {
       setSavingCashBook(false);
     }
@@ -592,11 +592,11 @@ export function CommandCentre({
       const workspace = workspaces.find((item) => item.id === selectedWorkspaceId) ??
         (workspaces.length === 1 ? workspaces[0] : null);
       if (!workspace) {
-        setNotice("Choose which business this money record belongs to, then repeat the request.");
+        setNotice(t("talk.moneyDraftChooseBusiness"));
         return;
       }
       if (!["owner", "admin", "manager", "staff"].includes(workspace.role)) {
-        setNotice("This account can view money records but cannot add new ones.");
+        setNotice(t("talk.moneyDraftReadOnly"));
         return;
       }
       setCashBookDraft({
@@ -612,10 +612,11 @@ export function CommandCentre({
       setProductDraft(null);
       setStockDraft(null);
       setReply("");
-      const summary = "I prepared a " + proposedCashEntry.kind + " record for " +
-        proposedCashEntry.description + ", amount " + formatMoney(proposedCashEntry.amount, workspace.default_currency) +
-        ". Nothing has been saved yet. Review and confirm it. This does not mark an order as paid or verify a Mobile Money transfer.";
-      setNotice("Review the money record. XiAV will save it only after you confirm.");
+      const summary = t("talk.moneyDraftSpeechSummary", {
+        description: proposedCashEntry.description,
+        amount: formatMoney(proposedCashEntry.amount, workspace.default_currency),
+      });
+      setNotice(t("talk.moneyDraftReviewNotice"));
       if (fromVoice) void speakCleanText(summary);
       return;
     }
@@ -944,16 +945,16 @@ export function CommandCentre({
         {cashBookDraft && (
           <section className="customer-approval-panel" aria-label="Review cash-book entry">
             <p className="eyebrow">MONEY HELPER · CONFIRMATION REQUIRED</p>
-            <h3>Review money record</h3>
+            <h3>{t("talk.moneyDraftTitle")}</h3>
             <p className="customer-approval-copy">
-              This is an extra cash-book record for {cashBookDraft.workspaceName}. It does not mark an order as paid, verify an MTN or Airtel Money transfer, or change stock.
+              {t("talk.moneyDraftHelp")} Business: <strong>{cashBookDraft.workspaceName}</strong>
             </p>
             <div className="stock-product-match">
               <span>Record type</span>
-              <strong>{cashBookDraft.kind === "sale" ? "Money in · Sale" : "Money out · Expense"}</strong>
+              <strong>{cashBookDraft.kind === "sale" ? t("talk.moneyDraftSale") : t("talk.moneyDraftExpense")}</strong>
             </div>
             <label className="customer-approval-field">
-              <span>Amount ({cashBookDraft.currency})</span>
+              <span>{t("talk.moneyDraftAmount", { currency: cashBookDraft.currency })}</span>
               <input
                 type="number"
                 inputMode="decimal"
@@ -965,7 +966,7 @@ export function CommandCentre({
               />
             </label>
             <label className="customer-approval-field">
-              <span>What was it for?</span>
+              <span>{t("talk.moneyDraftDescription")}</span>
               <input
                 value={cashBookDraft.description}
                 maxLength={180}
@@ -973,12 +974,12 @@ export function CommandCentre({
               />
             </label>
             <label className="customer-approval-field">
-              <span>Category (optional)</span>
+              <span>{t("talk.moneyDraftCategory")}</span>
               <select
                 value={cashBookDraft.category}
                 onChange={(event) => setCashBookDraft({ ...cashBookDraft, category: event.target.value })}
               >
-                <option value="">No category</option>
+                <option value="">{t("talk.moneyDraftNoCategory")}</option>
                 {(cashBookDraft.kind === "sale" ? CASH_BOOK_SALE_CATEGORIES : CASH_BOOK_EXPENSE_CATEGORIES).map((item) => (
                   <option key={item} value={item}>{item}</option>
                 ))}
@@ -991,7 +992,7 @@ export function CommandCentre({
                 onClick={() => { setCashBookDraft(null); setCommand(""); }}
                 disabled={savingCashBook}
               >
-                Cancel
+                {t("talk.moneyDraftCancel")}
               </button>
               <button
                 type="button"
@@ -999,7 +1000,7 @@ export function CommandCentre({
                 onClick={() => void confirmCashBookEntry()}
                 disabled={savingCashBook || !cashBookDraft.amount.trim() || !(Number(cashBookDraft.amount) > 0) || !cashBookDraft.description.trim()}
               >
-                {savingCashBook ? "Saving…" : "Confirm & save money record"}
+                {savingCashBook ? t("talk.moneyDraftSaving") : t("talk.moneyDraftConfirm")}
               </button>
             </div>
           </section>
