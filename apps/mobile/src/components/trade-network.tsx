@@ -343,6 +343,9 @@ export function TradeNetwork({ workspace, products, stock, userId }: Props) {
       }
 
       const siteUrl = process.env.EXPO_PUBLIC_XIAV_WEB_URL?.trim() ?? "";
+      if (!siteUrl) {
+        throw new Error("Secure online marketplace checkout is not configured in this internal test build.");
+      }
       const site = new URL(siteUrl);
       if (site.protocol !== "https:") {
         throw new Error("XiAV secure checkout is unavailable. Open the official XiAV website and try again.");
