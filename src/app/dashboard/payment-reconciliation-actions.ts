@@ -64,6 +64,9 @@ function cleanRows(rows: PaymentReportDraft[], source: "manual" | "csv") {
   }> = [];
 
   for (const row of rows) {
+    if (!row || typeof row !== "object") {
+      return { ok: false as const, message: "One transaction row is malformed. Nothing was saved." };
+    }
     const providerReference = typeof row.providerReference === "string"
       ? row.providerReference.trim().slice(0, 120)
       : "";
@@ -72,7 +75,7 @@ function cleanRows(rows: PaymentReportDraft[], source: "manual" | "csv") {
     const transactionDate = typeof row.transactionAt === "string" ? new Date(row.transactionAt) : null;
 
     if ((source === "csv" && !providerReference) ||
-        !Number.isFinite(amount) || amount <= 0 || amount > 1_000_000_000_000 ||
+        !Number.isFinite(amount) || amount <= 0 || amount > 999_999_999_999.99 ||
         !/^[A-Z]{3}$/.test(currency) ||
         !transactionDate || Number.isNaN(transactionDate.getTime())) {
       return { ok: false as const, message: "One transaction has an invalid reference, amount, currency or date. Nothing was saved." };
