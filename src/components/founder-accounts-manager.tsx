@@ -9,6 +9,7 @@ type AccountAction = { id: string; action: string; outcome: string; reason: stri
 export type FounderAccount = {
   id: string;
   email: string;
+  phone: string;
   displayName: string;
   createdAt: string;
   lastSignInAt: string | null;
@@ -175,6 +176,7 @@ export function FounderAccountsManager({ initialAccounts }: { initialAccounts: F
               </div>
               <div className="founder-account-actions">
                 {selected.email ? <a className="founder-account-action primary" href={"mailto:" + encodeURIComponent(selected.email) + "?subject=" + encodeURIComponent("Support from XiAV")}>Email owner</a> : null}
+                {selected.phone ? <a className="founder-account-action" href={"tel:" + encodeURIComponent(selected.phone)}>Call owner</a> : null}
                 <button type="button" className="founder-account-action" onClick={() => {
                   void navigator.clipboard.writeText(selected.id).then(() => setSuccess("Account ID copied.")).catch(() => setError("Clipboard access is unavailable on this device."));
                 }}>Copy account ID</button>
@@ -190,6 +192,7 @@ export function FounderAccountsManager({ initialAccounts }: { initialAccounts: F
                 <div><span>Account created</span><strong>{formatDate(selected.createdAt)}</strong></div>
                 <div><span>Last sign-in</span><strong>{formatDate(selected.lastSignInAt)}</strong></div>
                 <div><span>Email verification</span><strong>{selected.emailConfirmed ? "Verified" : "Not verified"}</strong></div>
+                <div><span>Phone</span><strong>{selected.phone || "Not provided"}</strong></div>
                 <div><span>Businesses created</span><strong>{selected.businesses.length.toLocaleString()}</strong></div>
                 <div className="wide"><span>Account ID</span><code>{selected.id}</code></div>
                 <div className="wide"><span>Last recorded XiAV activity</span><strong>{selected.lastActivity ? selected.lastActivity.eventName.replaceAll("_", " ") + " · " + selected.lastActivity.route + " · " + formatDate(selected.lastActivity.createdAt) : "No activity recorded yet"}</strong></div>
