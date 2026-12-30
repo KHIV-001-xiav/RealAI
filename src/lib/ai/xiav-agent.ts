@@ -620,6 +620,7 @@ export async function runXiAVAgent(input: {
             .eq("requested_by", userId)
             .eq("action_type", "send_purchase_order")
             .eq("status", "pending")
+            .order("created_at", { ascending: false })
             .limit(100);
 
           if (beforeError) {
