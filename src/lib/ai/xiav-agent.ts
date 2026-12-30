@@ -998,16 +998,17 @@ export async function runXiAVAgent(input: {
       }),
       prepareCreatePaymentLink: tool({
         description: "Prepare a Pesapal hosted payment link for an existing confirmed, unpaid order. Sandbox is the default. Use live only when the owner explicitly asks for a live or real payment link. This queues approval and does not create or send a link yet.",
-        inputSchema: jsonSchema<{ orderNumber: string; environment?: "sandbox" | "live" }>({
+        inputSchema: jsonSchema<{ orderNumber: string; environment?: "sandbox" | "live"; provider?: "pesapal" | "flutterwave" }>({
           type: "object",
           properties: {
             orderNumber: { type: "string", minLength: 3, maxLength: 80 },
             environment: { type: "string", enum: ["sandbox", "live"] },
+            provider: { type: "string", enum: ["pesapal", "flutterwave"] },
           },
           required: ["orderNumber"],
           additionalProperties: false,
         }),
-        execute: async ({ orderNumber, environment }) => {
+        execute: async ({ orderNumber, environment, provider }) => {
           const { data: order, error: orderError } = await supabase.from("orders")
             .select("id,order_number,status,payment_status,total_amount,currency")
             .eq("organization_id", workspace.id)
@@ -1034,38 +1035,72 @@ export async function runXiAVAgent(input: {
           }
           const selectedEnvironment = environmentChoice.environment;
 
+          let selectedProvider: "pesapal" | "flutterwave" | null = null;
           try {
             const admin = createPaymentAdminClient();
-            const { data: connection, error: connectionError } = await admin.from("payment_connections")
-              .select("organization_id")
+            const { data: connections, error: connectionError } = await admin.from("payment_connections")
+              .select("provider")
               .eq("organization_id", workspace.id)
-              .eq("provider", "pesapal")
               .eq("environment", selectedEnvironment)
               .eq("status", "active")
-              .eq("enabled", true)
-              .maybeSingle();
+              .eq("enabled", true);
             if (connectionError) {
-              return { queued: false, error: "XiAV could not check this business's Pesapal connection. Nothing was prepared." };
+              return { queued: false, error: "XiAV could not check this business's payment connections. Nothing was prepared." };
             }
-            if (!connection) {
+
+            const activeProviders = Array.from(new Set(
+              (connections ?? [])
+                .map((row) => row.provider)
+                .filter((value): value is "pesapal" | "flutterwave" => value === "pesapal" || value === "flutterwave"),
+            ));
+            const promptedProvider = provider ??
+              (/\bflutterwave\b/i.test(prompt) ? "flutterwave" :
+                /\bpesapal\b/i.test(prompt) ? "pesapal" : undefined);
+
+            if (promptedProvider && !activeProviders.includes(promptedProvider)) {
               return {
                 queued: false,
-                error: "This business has no active Pesapal " + selectedEnvironment + " account. Connect its " + selectedEnvironment + " account in Payments first. Nothing was prepared.",
+                error: "This business has no active " + promptedProvider + " " + selectedEnvironment +
+                  " account. Connect it in Payments first. Nothing was prepared.",
+              };
+            }
+
+            selectedProvider = promptedProvider ??
+              (currency === "KES" && activeProviders.includes("flutterwave") ? "flutterwave" :
+                currency === "UGX" && activeProviders.includes("pesapal") ? "pesapal" :
+                  activeProviders[0] ?? null);
+
+            if (!selectedProvider) {
+              return {
+                queued: false,
+                error: "This business has no active payment gateway in " + selectedEnvironment +
+                  ". Connect Pesapal or Flutterwave in Payments first. Nothing was prepared.",
+              };
+            }
+
+            if (/\bmpesa\b|m-pesa/i.test(prompt) && currency !== "KES") {
+              return {
+                queued: false,
+                error: "M-Pesa is a KES payment option. This order is " + currency +
+                  "; XiAV will not offer M-Pesa on the wrong currency.",
               };
             }
           } catch {
             return { queued: false, error: "XiAV payment services are not configured for this business yet. Nothing was prepared." };
           }
 
+          const providerName = selectedProvider === "flutterwave" ? "Flutterwave" : "Pesapal";
           const amountLabel = amount.toLocaleString("en-UG") + " " + currency;
           return queueApproval({
             supabase, workspace, userId, pending: pendingApprovals,
             actionType: "create_payment_link",
-            title: "Create " + selectedEnvironment + " payment link for " + order.order_number,
+            title: "Create " + providerName + " " + selectedEnvironment + " payment link for " + order.order_number,
             explanation: selectedEnvironment === "live"
-              ? "LIVE payment request for " + amountLabel + ". After approval, XiAV will create a hosted checkout link. The customer can then make a real payment through this business's Pesapal account. XiAV will not send the link automatically."
-              : "SANDBOX test link for " + amountLabel + ". After approval, XiAV will create a Pesapal test checkout link. This does not collect real money, and XiAV will not send the link automatically.",
-            payload: { orderId: order.id, environment: selectedEnvironment },
+              ? "LIVE payment request for " + amountLabel + " through this business's " + providerName +
+                " merchant account. The customer's available Mobile Money and card methods depend on country, currency and merchant approval. XiAV will not send the link automatically."
+              : "SANDBOX test link for " + amountLabel + " through " + providerName +
+                ". This does not collect real money, and XiAV will not send the link automatically.",
+            payload: { orderId: order.id, environment: selectedEnvironment, provider: selectedProvider },
           });
         },
       }),
