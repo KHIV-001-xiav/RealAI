@@ -1,4 +1,5 @@
-import { groq } from "@ai-sdk/groq";
+import { createGroq } from "@ai-sdk/groq";
+import { createCloudflareFallbackFetch } from "@/lib/ai/cloudflare-fallback";
 import { ToolLoopAgent, isStepCount, jsonSchema, tool } from "ai";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { resolveXiAVAIProvider } from "@/lib/ai/provider";
@@ -230,8 +231,28 @@ export async function runXiAVAgent(input: {
 
   // Keep provider credentials server-side. Vercel AI Gateway remains available
   // for the later Grok 4.7 switch without changing agent tools or auth.
+  const cloudflareAccountId = process.env.CLOUDFLARE_ACCOUNT_ID?.trim();
+  const cloudflareApiToken = process.env.CLOUDFLARE_API_TOKEN?.trim();
+  const cloudflareModelId = process.env.CLOUDFLARE_AI_MODEL?.trim()
+    || "@cf/zai-org/glm-4.7-flash";
+  let usedCloudflareFallback = false;
+  const groqWithFallback = createGroq({
+    fetch: createCloudflareFallbackFetch({
+      accountId: cloudflareAccountId,
+      apiToken: cloudflareApiToken,
+      model: cloudflareModelId,
+      onFallback: (statusCode) => {
+        usedCloudflareFallback = true;
+        console.warn("[XiAV AI fallback activated]", {
+          primary: "groq",
+          fallback: "cloudflare-workers-ai",
+          statusCode,
+        });
+      },
+    }),
+  });
   const model = provider === "groq"
-    ? groq(modelId)
+    ? groqWithFallback(modelId)
     : process.env.AI_GATEWAY_MODEL?.trim() || "spacexai/grok-4.7";
   const activeModelId = provider === "groq"
     ? modelId
@@ -1086,7 +1107,7 @@ export async function runXiAVAgent(input: {
 
   return {
     message: result.text.trim() || "I checked the available workspace information but could not produce a written summary.",
-    model: activeModelId,
+    model: usedCloudflareFallback ? `cloudflare/${cloudflareModelId}` : activeModelId,
     toolsUsed,
     pendingApprovals,
   };
