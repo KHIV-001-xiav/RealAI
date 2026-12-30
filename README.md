@@ -26,6 +26,20 @@ The long-term vision is a modular system of AI workers that can assist with sale
 5. Build modularly, test important behaviour, and document decisions.
 6. Design for unreliable connectivity, affordable devices, and practical African business workflows.
 
+## AI provider fallback
+
+Groq remains XiAV's primary AI provider. When Groq returns a temporary capacity or server error (HTTP 429, 500, 502, 503, or 504), the server can retry the same OpenAI-compatible chat request through Cloudflare Workers AI using the default model `@cf/zai-org/glm-4.7-flash`.
+
+Configure these server-side Vercel environment variables to enable the fallback:
+
+- `CLOUDFLARE_ACCOUNT_ID`
+- `CLOUDFLARE_API_TOKEN` (Workers AI Read permission only)
+- `CLOUDFLARE_AI_MODEL` (optional; defaults to `@cf/zai-org/glm-4.7-flash`)
+
+If the Cloudflare credentials are absent, XiAV keeps the existing Groq-only behaviour. Provider credentials must never be exposed in browser code or committed to Git.
+
+Cloudflare's free Workers AI allocation is limited to 10,000 Neurons per day and is not unlimited. The fallback is intended to provide a second free allowance, not a guarantee of uninterrupted service.
+
 ## Current application foundation
 
 The `feat/xiav-app-foundation` branch currently includes:
