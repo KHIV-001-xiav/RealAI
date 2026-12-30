@@ -58,27 +58,44 @@ Scan the QR code with Expo Go for an early UI check, or create a development bui
 
 ## Build installable packages
 
-Install and sign in to EAS CLI:
+XiAV uses Expo Application Services (EAS) to create Android release builds. The production signing key must be managed remotely by Expo; never commit a keystore, `credentials.json`, signing password or private key to Git.
+
+### One-time EAS project setup
+
+Run these commands from this folder (`apps/mobile`) on a computer with Node.js 22.13 or newer:
 
 ```bash
-npm install --global eas-cli
-eas login
-eas build:configure
+npx eas-cli@latest login
+npx eas-cli@latest init
 ```
 
-Internal Android APK:
+Sign in to the Expo account that should own XiAV and create/link the `xiav-mobile` EAS project when prompted. EAS writes the real `owner` and `extra.eas.projectId` values into `app.json`. Commit those generated values to GitHub; do not make up a project ID or copy one from another Expo project.
+
+### First permanently signed Android APK
+
+Run:
 
 ```bash
-eas build --platform android --profile preview
+npx eas-cli@latest build --platform android --profile production-apk
 ```
 
-Production builds:
+When EAS asks about Android credentials and no keystore exists yet, choose **Generate a new keystore**. EAS stores and manages that signing key remotely for the project. Keep the project and its credentials; do not delete or regenerate the keystore after distributing an app signed with it.
+
+For later installable APK updates, run the same command again. They will use the same remotely managed signing identity, while the remote Android version code is incremented automatically. The earlier GitHub Actions sideload APK used a temporary test key, so it must be uninstalled once before installing the first EAS-signed APK. Later EAS-signed APKs can update that EAS-signed installation normally.
+
+### Store build
+
+For a Google Play release, create an Android App Bundle:
 
 ```bash
-eas build --platform all --profile production
+npx eas-cli@latest build --platform android --profile production
 ```
 
-The iOS bundle identifier and Android package name are currently `com.xiav.app`. Confirm that this identifier is available and matches the final publisher/account before production builds.
+The `production` profile remains the store-oriented build; `production-apk` is for controlled direct installation and testing. Both use the same Expo-managed Android signing credentials.
+
+For non-production development testing, use the `preview` profile. It intentionally points to XiAV's development Supabase project, not production.
+
+The iOS bundle identifier and Android package name are currently `com.xiav.app`. Confirm that this identifier is available and matches the final publisher/account before public store distribution.
 
 ## Before public store submission
 
