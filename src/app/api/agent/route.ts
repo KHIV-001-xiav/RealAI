@@ -210,8 +210,7 @@ export async function POST(request: NextRequest) {
     });
 
     if (userId && activeWorkspaceId) {
-      const metricProvider = provider === "groq" || provider === "gateway" ? provider : "unknown";
-      const failureStatus = typeof errorRecord.statusCode === "number" ? errorRecord.statusCode : 503;
+      const metricProvider: "groq" | "gateway" | "unknown" = provider === "groq" || provider === "gateway" ? provider : "unknown";
       await recordPlatformAIRequest({
         userId,
         workspaceId: activeWorkspaceId,
