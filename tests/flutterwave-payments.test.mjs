@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { flutterwavePaymentOptions } from "../src/lib/payments/flutterwave.ts";
+import { flutterwavePaymentOptions } from "../src/lib/payments/payment-methods.ts";
 
 test("Uganda uses cards and the local mobile money checkout", () => {
   assert.equal(flutterwavePaymentOptions("UGX"), "card, mobilemoneyuganda");
