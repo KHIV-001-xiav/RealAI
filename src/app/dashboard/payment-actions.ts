@@ -9,6 +9,9 @@ import {
   decryptPaymentCredentials,
   encryptPaymentCredentials,
   hashPublicPaymentToken,
+  encryptFlutterwaveCredentials,
+  decryptFlutterwaveCredentials,
+  hashFlutterwaveWebhookSecret,
 } from "@/lib/payments/crypto";
 import {
   authenticatePesapal,
@@ -16,6 +19,8 @@ import {
   submitPesapalOrder,
   type PesapalEnvironment,
 } from "@/lib/payments/pesapal";
+import { createFlutterwaveCheckout, validateFlutterwaveSecretKey } from "@/lib/payments/flutterwave";
+import { verifyFlutterwavePayment } from "@/lib/payments/flutterwave-verification";
 
 import { paymentAmountMatches, paymentCurrencyMatches } from "@/lib/payments/rules";
 import { verifyPesapalPayment } from "@/lib/payments/verification";
@@ -131,6 +136,90 @@ export async function savePesapalConnection(input: {
   }
 }
 
+
+
+export async function saveFlutterwaveConnection(input: {
+  organizationId: string;
+  environment: PesapalEnvironment;
+  secretKey: string;
+  webhookSecret: string;
+}): Promise<ActionResult> {
+  try {
+    if (!input || !["sandbox", "live"].includes(input.environment)) {
+      throw new Error("Choose a valid Flutterwave environment.");
+    }
+    const secretKey = typeof input.secretKey === "string" ? input.secretKey.trim() : "";
+    const webhookSecret = typeof input.webhookSecret === "string" ? input.webhookSecret.trim() : "";
+    if (secretKey.length < 20 || secretKey.length > 512) {
+      throw new Error("Enter the Flutterwave secret key from the selected environment.");
+    }
+    if (webhookSecret.length < 16 || webhookSecret.length > 512) {
+      throw new Error("Enter the webhook secret hash configured in your Flutterwave dashboard.");
+    }
+
+    const auth = await requireSignedIn();
+    await verifyWorkspaceRole(auth.supabase, input.organizationId, auth.userId, ["owner", "admin"]);
+    await validateFlutterwaveSecretKey(secretKey);
+
+    const admin = createPaymentAdminClient();
+    const { error } = await admin.from("payment_connections").upsert(
+      {
+        organization_id: input.organizationId,
+        provider: "flutterwave",
+        environment: input.environment,
+        credentials_encrypted: encryptFlutterwaveCredentials(secretKey),
+        consumer_key_hint: secretKey.slice(-4).padStart(4, "•"),
+        ipn_id: null,
+        webhook_secret_hash: hashFlutterwaveWebhookSecret(webhookSecret),
+        status: "active",
+        enabled: true,
+        created_by: auth.userId,
+        updated_at: new Date().toISOString(),
+      },
+      { onConflict: "organization_id,provider,environment" },
+    );
+    if (error) {
+      throw new Error("Flutterwave credentials were verified, but XiAV could not save the connection. Confirm the payment database migration is applied.");
+    }
+
+    await auth.supabase.from("audit_events").insert({
+      organization_id: input.organizationId,
+      actor_id: auth.userId,
+      event_type: "payment_connection.created",
+      resource_type: "payment_connection",
+      details: { provider: "flutterwave", environment: input.environment },
+    });
+
+    return {
+      ok: true,
+      message: "Flutterwave " + input.environment + " account connected. Complete webhook setup in Flutterwave using XiAV's webhook URL before going live.",
+    };
+  } catch (error) {
+    return { ok: false, message: error instanceof Error ? error.message : "XiAV could not connect this Flutterwave account." };
+  }
+}
+
+export async function disableFlutterwaveConnection(input: {
+  organizationId: string;
+  environment: PesapalEnvironment;
+}): Promise<ActionResult> {
+  try {
+    const auth = await requireSignedIn();
+    await verifyWorkspaceRole(auth.supabase, input.organizationId, auth.userId, ["owner", "admin"]);
+    const admin = createPaymentAdminClient();
+    const { error } = await admin
+      .from("payment_connections")
+      .update({ enabled: false, status: "disabled", updated_at: new Date().toISOString() })
+      .eq("organization_id", input.organizationId)
+      .eq("provider", "flutterwave")
+      .eq("environment", input.environment);
+    if (error) throw new Error("XiAV could not disable the Flutterwave connection.");
+    return { ok: true, message: "Flutterwave online payments have been disabled for this business and environment." };
+  } catch (error) {
+    return { ok: false, message: error instanceof Error ? error.message : "Could not disable the Flutterwave connection." };
+  }
+}
+
 export async function disablePesapalConnection(input: {
   organizationId: string;
   environment: PesapalEnvironment;
@@ -154,10 +243,11 @@ export async function disablePesapalConnection(input: {
 
 export async function createOrderPaymentLink(input: {
   orderId: string;
+  provider: "pesapal" | "flutterwave";
   environment: PesapalEnvironment;
 }): Promise<ActionResult> {
   try {
-    if (!input || !UUID.test(input.orderId) || !["sandbox", "live"].includes(input.environment)) {
+    if (!input || !UUID.test(input.orderId) || !["pesapal", "flutterwave"].includes(input.provider) || !["sandbox", "live"].includes(input.environment)) {
       throw new Error("Choose a valid order and payment environment.");
     }
     const auth = await requireSignedIn();
@@ -192,14 +282,14 @@ export async function createOrderPaymentLink(input: {
       .from("payment_connections")
       .select("environment,status,enabled")
       .eq("organization_id", order.organization_id)
-      .eq("provider", "pesapal")
+      .eq("provider", input.provider)
       .eq("environment", input.environment)
       .eq("status", "active")
       .eq("enabled", true)
       .limit(1);
 
     if (connectionError || !connections?.length) {
-      throw new Error("Connect an active Pesapal " + input.environment + " merchant account for this business before creating a payment link.");
+      throw new Error("Connect an active " + (input.provider === "pesapal" ? "Pesapal" : "Flutterwave") + " " + input.environment + " merchant account for this business before creating a payment link.");
     }
     const connection = connections[0];
     const { data: existing, error: existingError } = await admin
@@ -213,7 +303,7 @@ export async function createOrderPaymentLink(input: {
     if (existingError) throw new Error("XiAV could not check for an existing payment link.");
 
     if (existing?.status === "pending") {
-      throw new Error("This order already has a payment in progress. XiAV must verify its final Pesapal status before another attempt can be created.");
+      throw new Error("This order already has a payment in progress. XiAV must verify its final provider status before another attempt can be created.");
     }
     if (existing && new Date(existing.expires_at).getTime() > Date.now()) {
       throw new Error("This order already has an active payment link. Use that link or wait for it to expire.");
@@ -252,7 +342,7 @@ export async function createOrderPaymentLink(input: {
       id,
       organization_id: order.organization_id,
       order_id: order.id,
-      provider: "pesapal",
+      provider: input.provider,
       environment: connection.environment,
       merchant_reference: merchantReference,
       public_token_hash: hashPublicPaymentToken(publicToken),
@@ -279,7 +369,7 @@ export async function createOrderPaymentLink(input: {
       event_type: "payment.link_created",
       resource_type: "order",
       resource_id: order.id,
-      details: { order_number: order.order_number, provider: "pesapal", environment: connection.environment },
+      details: { order_number: order.order_number, provider: input.provider, environment: connection.environment },
     });
 
     return {
@@ -307,7 +397,7 @@ export async function renewCreatedPaymentLink(input: {
     const admin = createPaymentAdminClient();
     const { data: attempt, error } = await admin
       .from("payment_attempts")
-      .select("id,organization_id,order_id,environment,status,amount,currency,provider_tracking_id,redirect_url")
+      .select("id,organization_id,order_id,provider,environment,status,amount,currency,provider_tracking_id,redirect_url")
       .eq("id", input.attemptId)
       .maybeSingle();
 
@@ -321,7 +411,8 @@ export async function renewCreatedPaymentLink(input: {
 
     const isUnusedLink = attempt.status === "created" && !attempt.provider_tracking_id;
     const isInFlightCheckout = attempt.status === "pending" &&
-      Boolean(attempt.provider_tracking_id) && Boolean(attempt.redirect_url);
+      Boolean(attempt.redirect_url) &&
+      (attempt.provider === "flutterwave" || Boolean(attempt.provider_tracking_id));
     if (!isUnusedLink && !isInFlightCheckout) {
       throw new Error("This payment link has already been completed or is no longer active.");
     }
@@ -348,12 +439,12 @@ export async function renewCreatedPaymentLink(input: {
         .from("payment_connections")
         .select("enabled,status")
         .eq("organization_id", attempt.organization_id)
-        .eq("provider", "pesapal")
+        .eq("provider", attempt.provider)
         .eq("environment", attempt.environment)
         .maybeSingle();
 
       if (connectionError || !connection || connection.enabled !== true || connection.status !== "active") {
-        throw new Error("Reconnect this business's Pesapal " + attempt.environment + " account before renewing the link.");
+        throw new Error("Reconnect this business's " + (attempt.provider === "pesapal" ? "Pesapal" : "Flutterwave") + " " + attempt.environment + " account before renewing the link.");
       }
     }
 
@@ -393,7 +484,7 @@ export async function renewCreatedPaymentLink(input: {
     return {
       ok: true,
       message: isInFlightCheckout
-        ? "A fresh share link is ready for the existing Pesapal checkout. No new payment attempt was created."
+        ? "A fresh share link is ready for the existing provider checkout. No new payment attempt was created."
         : "A fresh payment link is ready. The previous unused link has been invalidated.",
       url: getPaymentsSiteUrl() + "/pay/" + token,
     };
@@ -434,7 +525,7 @@ export async function startPublicPesapalCheckout(input: {
       .eq("public_token_hash", tokenHash)
       .maybeSingle();
 
-    if (attemptError || !attempt || attempt.provider !== "pesapal") throw new Error("This payment link could not be found.");
+    if (attemptError || !attempt || !["pesapal", "flutterwave"].includes(attempt.provider)) throw new Error("This payment link could not be found.");
     if (attempt.status === "completed") throw new Error("This order has already been paid.");
     if (attempt.status === "reversed" || attempt.status === "under_review" || attempt.status === "failed") {
       throw new Error("This payment attempt is no longer active. Contact the business for assistance.");
@@ -459,8 +550,8 @@ export async function startPublicPesapalCheckout(input: {
     }
 
     if (attempt.status === "pending") {
-      if (attempt.redirect_url && attempt.provider_tracking_id) {
-        return { ok: true, url: attempt.redirect_url, message: "Returning to the existing Pesapal checkout." };
+      if (attempt.redirect_url && (attempt.provider === "flutterwave" || attempt.provider_tracking_id)) {
+        return { ok: true, url: attempt.redirect_url, message: "Returning to the existing secure checkout." };
       }
       throw new Error("This checkout has already started. Contact the business before attempting another payment.");
     }
@@ -470,17 +561,55 @@ export async function startPublicPesapalCheckout(input: {
     }
     const { data: connection, error: connectionError } = await admin
       .from("payment_connections")
-      .select("credentials_encrypted,environment,ipn_id,enabled,status")
+      .select("credentials_encrypted,environment,ipn_id,webhook_secret_hash,enabled,status")
       .eq("organization_id", attempt.organization_id)
-      .eq("provider", "pesapal")
+      .eq("provider", attempt.provider)
       .eq("environment", attempt.environment)
       .maybeSingle();
 
     if (
       connectionError || !connection || connection.enabled !== true ||
-      connection.status !== "active" || !connection.ipn_id
+      connection.status !== "active" ||
+      (attempt.provider === "pesapal" && !connection.ipn_id)
     ) {
       throw new Error("This business's online payment account is not available. Contact the business.");
+    }
+
+    if (attempt.provider === "flutterwave") {
+      if (!connection.webhook_secret_hash) {
+        throw new Error("This business's Flutterwave webhook has not been configured. Contact the business.");
+      }
+      const secretKey = decryptFlutterwaveCredentials(connection.credentials_encrypted);
+      const siteUrl = getPaymentsSiteUrl();
+      const checkoutUrl = await createFlutterwaveCheckout({
+        secretKey,
+        merchantReference: attempt.merchant_reference,
+        amount: Number(attempt.amount),
+        currency: attempt.currency,
+        redirectUrl: siteUrl + "/api/payments/flutterwave/callback?attempt=" + attempt.id,
+        customerName,
+        customerPhone,
+        customerEmail,
+        description: "XiAV order " + order.order_number,
+      });
+      const { error: updateError } = await admin
+        .from("payment_attempts")
+        .update({
+          provider_tracking_id: null,
+          redirect_url: checkoutUrl,
+          status: "pending",
+          customer_name: customerName,
+          customer_phone: customerPhone || null,
+          customer_email: customerEmail || null,
+          checkout_started_at: new Date().toISOString(),
+          updated_at: new Date().toISOString(),
+        })
+        .eq("id", attempt.id)
+        .eq("public_token_hash", tokenHash);
+      if (updateError) {
+        throw new Error("Flutterwave created a checkout, but XiAV could not save its reference. Retry this same payment link.");
+      }
+      return { ok: true, url: checkoutUrl, message: "Opening Flutterwave secure checkout." };
     }
 
     const credentials = decryptPaymentCredentials(connection.credentials_encrypted);
@@ -548,7 +677,7 @@ export async function refreshPaymentAttemptStatus(input: {
     const admin = createPaymentAdminClient();
     const { data: attempt, error } = await admin
       .from("payment_attempts")
-      .select("id,organization_id,merchant_reference,provider_tracking_id,status,expires_at")
+      .select("id,organization_id,provider,merchant_reference,provider_tracking_id,status,expires_at")
       .eq("id", input.attemptId)
       .maybeSingle();
 
@@ -577,17 +706,17 @@ export async function refreshPaymentAttemptStatus(input: {
       throw new Error("Pesapal has not returned a tracking reference for this attempt yet.");
     }
 
-    const result = await verifyPesapalPayment(
-      attempt.merchant_reference,
-      attempt.provider_tracking_id,
-    );
+    const result = attempt.provider === "flutterwave"
+      ? await verifyFlutterwavePayment(attempt.merchant_reference, attempt.provider_tracking_id)
+      : await verifyPesapalPayment(attempt.merchant_reference, attempt.provider_tracking_id);
 
+    const providerName = attempt.provider === "flutterwave" ? "Flutterwave" : "Pesapal";
     const messages: Record<typeof result.status, string> = {
-      pending: "Pesapal still reports this payment as pending. Do not create another payment link or ask the customer to pay again.",
-      completed: "Pesapal has verified the payment. XiAV marked the order as paid.",
-      failed: "Pesapal verified that this attempt failed. The order remains unpaid; you can create a new payment link.",
-      reversed: "Pesapal reports a reversed payment. XiAV flagged the order for review.",
-      under_review: "Pesapal reports a transaction that needs manual review. Do not request another payment until it is resolved.",
+      pending: providerName + " still reports this payment as pending. Do not create another payment link or ask the customer to pay again.",
+      completed: providerName + " has verified the payment. XiAV marked the order as paid.",
+      failed: providerName + " verified that this attempt failed. The order remains unpaid; you can create a new payment link.",
+      reversed: providerName + " reports a reversed payment. XiAV flagged the order for review.",
+      under_review: providerName + " reports a transaction that needs manual review. Do not request another payment until it is resolved.",
     };
 
     return { ok: true, message: messages[result.status] };
