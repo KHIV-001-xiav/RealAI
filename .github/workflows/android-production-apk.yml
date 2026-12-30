@@ -1,4 +1,5 @@
 name: XiAV production-backend Android sideload APK
+# This artifact is for controlled sideload verification, not Play Store distribution.
 
 on:
   push:
