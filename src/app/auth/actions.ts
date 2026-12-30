@@ -92,11 +92,11 @@ export async function signUpAction(
     return { ...emptyState, error: messages.auth.passwordShort };
   }
 
-  const cookieStore = await cookies();
+  const visitorId = await ensurePlatformVisitorId();
   const requestHeaders = await headers();
   await recordPlatformEvent({
     eventName: "signup_started",
-    visitorId: cookieStore.get("xiav_visitor_id")?.value ?? null,
+    visitorId,
     countryCode: requestHeaders.get("x-vercel-ip-country"),
     route: "/signup",
   });
@@ -126,12 +126,11 @@ export async function signUpAction(
         { id: data.user.id, display_name: displayName || null },
         { onConflict: "id" },
       );
-      const cookieStore = await cookies();
       const requestHeaders = await headers();
       await recordPlatformEvent({
         eventName: "signup_completed",
         userId: data.user.id,
-        visitorId: cookieStore.get("xiav_visitor_id")?.value ?? null,
+        visitorId,
         countryCode: requestHeaders.get("x-vercel-ip-country"),
         route: "/signup",
       });
