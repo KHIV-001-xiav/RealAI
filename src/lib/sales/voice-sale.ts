@@ -12,8 +12,8 @@ export type ParsedVoiceSale<TProduct extends VoiceSaleProduct = VoiceSaleProduct
 };
 
 function normalise(value: string): string {
-  return value.toLowerCase().normalize("NFKD").replace(/[\\u0300-\\u036f]/g, "")
-    .replace(/[^a-z0-9]+/g, " ").trim().replace(/\\s+/g, " ");
+  return value.toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^a-z0-9]+/g, " ").trim().replace(/\s+/g, " ");
 }
 
 /**
@@ -30,7 +30,7 @@ export function parseVoiceSaleCommand<TProduct extends VoiceSaleProduct>(
 ): ParsedVoiceSale<TProduct> | null {
   const commandText = command.trim();
   const start = commandText.match(
-    /^(?:please\\s+)?(?:(?:i\\s+)?(?:just\\s+)?)?(?:sold|sell|record|log|capture)(?:\\s+(?:a\\s+)?sale(?:\\s+of)?)?\\s+(.+)$/i,
+    /^(?:please\s+)?(?:(?:i\s+)?(?:just\s+)?)?(?:sold|sell|record|log|capture)(?:\s+(?:a\s+)?sale(?:\s+of)?)?\s+(.+)$/i,
   );
   if (!start || commandText.length > 300) return null;
 
@@ -38,7 +38,7 @@ export function parseVoiceSaleCommand<TProduct extends VoiceSaleProduct>(
   let quantity = 1;
 
   const quantityMatch = productPhrase.match(
-    /^(\\d+(?:\\.\\d{1,3})?)\\s+(?:(?:units?|pieces?|pcs?|bags?|boxes?|bottles?|crates?|kg|kgs|litres?|liters?)\\s+)?(?:of\\s+)?(.+)$/i,
+    /^(\d+(?:\.\d{1,3})?)\s+(?:(?:units?|pieces?|pcs?|bags?|boxes?|bottles?|crates?|kg|kgs|litres?|liters?)\s+)?(?:of\s+)?(.+)$/i,
   );
   if (quantityMatch) {
     quantity = Number(quantityMatch[1]);
@@ -52,7 +52,7 @@ export function parseVoiceSaleCommand<TProduct extends VoiceSaleProduct>(
   // calculates the sale from the authoritative catalogue price.
   let spokenAmount: number | undefined;
   const amountMatch = productPhrase.match(
-    /\\s+(?:for|at)\\s+(?:(?:ugx|shs?)\\s*)?([\\d,]+(?:\\.\\d{1,2})?)\\s*(k|m)?$/i,
+    /\s+(?:for|at)\s+(?:(?:ugx|shs?)\s*)?([\d,]+(?:\.\d{1,2})?)\s*(k|m)?$/i,
   );
   if (amountMatch) {
     const base = Number(amountMatch[1].replace(/,/g, ""));
