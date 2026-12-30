@@ -9,7 +9,7 @@ export function FounderShell({
   children,
 }: {
   email: string;
-  active: "overview" | "feedback" | "intelligence" | "accounts";
+  active: "overview" | "feedback" | "intelligence" | "accounts" | "marketplace";
   children: ReactNode;
 }) {
   return (
@@ -42,6 +42,9 @@ export function FounderShell({
           <Link href="/founder/feedback" className={active === "feedback" ? "founder-nav-link active" : "founder-nav-link"}>
             <span aria-hidden="true">✉</span> Feedback inbox
           </Link>
+          <Link href="/founder/marketplace-verifications" className={active === "marketplace" ? "founder-nav-link active" : "founder-nav-link"}>
+            <span aria-hidden="true">◇</span> Seller verification
+          </Link>
         </nav>
 
         <div className="founder-sidebar-bottom">
@@ -57,7 +60,7 @@ export function FounderShell({
         <header className="founder-topbar">
           <div>
             <span className="founder-topbar-eyebrow">XIAV / PLATFORM</span>
-            <strong>{active === "overview" ? "Founder overview" : active === "intelligence" ? "Platform intelligence" : active === "accounts" ? "Customer accounts" : "Visitor feedback"}</strong>
+            <strong>{active === "overview" ? "Founder overview" : active === "intelligence" ? "Platform intelligence" : active === "accounts" ? "Customer accounts" : active === "marketplace" ? "Seller verification" : "Visitor feedback"}</strong>
           </div>
           <span className="founder-topbar-pill">PRIVATE CONTROL ROOM</span>
         </header>
