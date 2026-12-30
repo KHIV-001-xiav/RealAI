@@ -62,7 +62,11 @@ function headerKey(value: string): string {
 }
 
 function findColumn(headers: string[], aliases: string[]): number {
-  return headers.findIndex((header) => aliases.includes(headerKey(header)));
+  for (const alias of aliases) {
+    const index = headers.findIndex((header) => headerKey(header) === alias);
+    if (index >= 0) return index;
+  }
+  return -1;
 }
 
 function parseTransactionDate(value: string): string | null {
@@ -99,7 +103,7 @@ function parseAmount(value: string): number | null {
     .replace(/[^0-9.-]/g, "");
   if (!cleaned || !/^-?\d+(\.\d{1,2})?$/.test(cleaned)) return null;
   const amount = Number(cleaned);
-  return Number.isFinite(amount) && amount > 0 && amount <= 1_000_000_000_000 ? amount : null;
+  return Number.isFinite(amount) && amount > 0 && amount <= 999_999_999_999.99 ? amount : null;
 }
 
 /**
