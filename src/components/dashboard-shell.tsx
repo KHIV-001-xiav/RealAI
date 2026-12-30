@@ -49,12 +49,14 @@ export async function DashboardShell({
   displayName,
   activeSection,
   notificationCount,
+  isFeedbackAdmin = false,
   children,
 }: {
   email: string;
   displayName: string;
   activeSection: string;
   notificationCount?: number | null;
+  isFeedbackAdmin?: boolean;
   children: ReactNode;
 }) {
   const badges = await loadLauncherBadges();
@@ -71,7 +73,9 @@ export async function DashboardShell({
   const avatarUrl = personal?.profile.avatarUrl ?? null;
   const shopName = personal?.shop.shopName || messages.public.shop;
   const shopLogo = personal?.shop.logoUrl ?? null;
-  const appLabel = activeSection === "settings"
+  const appLabel = activeSection === "feedback"
+    ? "Feedback inbox"
+    : activeSection === "settings"
     ? messages.nav.settings
     : app
       ? navLabel(app.id, messages)
@@ -119,6 +123,16 @@ export async function DashboardShell({
             <AppGlyph id="plans" />
             {messages.nav.settings}
           </Link>
+          {isFeedbackAdmin ? (
+            <Link
+              href="/dashboard/feedback"
+              className={activeSection === "feedback" ? "desktop-nav-link desktop-nav-link-active" : "desktop-nav-link"}
+              aria-current={activeSection === "feedback" ? "page" : undefined}
+            >
+              <span aria-hidden="true">✦</span>
+              Feedback inbox
+            </Link>
+          ) : null}
         </nav>
       </aside>
 
