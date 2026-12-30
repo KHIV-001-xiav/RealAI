@@ -105,7 +105,7 @@ export default async function FounderOverviewPage() {
 
       {metricsUnavailable ? (
         <div className="founder-warning" role="status">
-          Analytics could not be loaded. Check the production server's Supabase secret-key configuration and database connectivity.
+          Founder metrics could not be read. Check the server-side database read permissions and production Supabase connectivity.
         </div>
       ) : null}
 
