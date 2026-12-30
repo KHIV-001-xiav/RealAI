@@ -37,6 +37,30 @@ type PlatformError = {
   created_at: string;
 };
 
+type UptimeSummary = {
+  monitor: string;
+  status: "up" | "down" | "unknown";
+  latestCheck: {
+    checkedAt: string;
+    status: "up" | "down";
+    responseMs: number;
+    httpStatus: number | null;
+    failureCode: string | null;
+  } | null;
+  uptime24hPct: number | null;
+  uptime7dPct: number | null;
+  checks24h: number;
+  failures24h: number;
+  averageResponseMs24h: number | null;
+  history24h: Array<{
+    hour: string;
+    checks: number;
+    success_percent: number;
+    avg_response_ms: number | null;
+  }>;
+  limitations: string;
+};
+
 type Profile = { id: string; created_at: string };
 type Organization = { country_code: string; is_archived: boolean; created_at: string };
 
@@ -64,6 +88,26 @@ function formatLatency(value: number): string {
 
 export default async function FounderIntelligencePage() {
   const founder = await requireFounder();
+
+  let uptimeSummary: UptimeSummary | null = null;
+  try {
+    const monitorResponse = await fetch(
+      "https://xiav-platform-uptime.khivanug.workers.dev/summary",
+      { cache: "no-store", signal: AbortSignal.timeout(2500) },
+    );
+    if (monitorResponse.ok) {
+      const candidate: unknown = await monitorResponse.json();
+      if (
+        candidate &&
+        typeof candidate === "object" &&
+        (candidate as UptimeSummary).monitor === "xiav-platform-uptime"
+      ) {
+        uptimeSummary = candidate as UptimeSummary;
+      }
+    }
+  } catch {
+    // The founder dashboard remains available if the independent monitor cannot be reached.
+  }
 
   let metricsUnavailable = false;
   let telemetryReady = false;
@@ -540,11 +584,51 @@ export default async function FounderIntelligencePage() {
         )}
       </section>
 
+      <section className="founder-panel">
+        <div className="founder-panel-heading">
+          <div>
+            <span className="founder-eyebrow">INDEPENDENT UPTIME</span>
+            <h2>Is XiAV reachable from outside?</h2>
+          </div>
+          <span className={`founder-health-item ${uptimeSummary?.status === "up" ? "good" : uptimeSummary?.status === "down" ? "bad" : "neutral"}`}>
+            <i /> <strong>{uptimeSummary?.status === "up" ? "Operational" : uptimeSummary?.status === "down" ? "Unavailable" : "No current signal"}</strong>
+          </span>
+        </div>
+        <div className="founder-feedback-stats founder-error-stats">
+          <div><strong>{uptimeSummary?.uptime24hPct == null ? "—" : uptimeSummary.uptime24hPct.toFixed(2) + "%"}</strong><span>Estimated availability · 24h</span></div>
+          <div><strong>{uptimeSummary?.uptime7dPct == null ? "—" : uptimeSummary.uptime7dPct.toFixed(2) + "%"}</strong><span>Estimated availability · 7d</span></div>
+          <div><strong>{uptimeSummary?.averageResponseMs24h == null ? "—" : Math.round(uptimeSummary.averageResponseMs24h).toLocaleString() + " ms"}</strong><span>Average successful response · 24h</span></div>
+          <div><strong>{uptimeSummary ? uptimeSummary.failures24h.toLocaleString() : "—"}</strong><span>Failed external probes · 24h</span></div>
+        </div>
+        {uptimeSummary?.latestCheck ? (
+          <p className="founder-panel-note">
+            Last independent check: {new Intl.DateTimeFormat("en", { dateStyle: "medium", timeStyle: "short" }).format(new Date(uptimeSummary.latestCheck.checkedAt))}
+            {" · "}{uptimeSummary.latestCheck.responseMs.toLocaleString()} ms
+            {uptimeSummary.latestCheck.httpStatus ? " · HTTP " + uptimeSummary.latestCheck.httpStatus : ""}
+            {uptimeSummary.latestCheck.failureCode ? " · " + uptimeSummary.latestCheck.failureCode : ""}
+          </p>
+        ) : (
+          <p className="founder-panel-note">The external monitor has not supplied its first check yet, or its summary endpoint is temporarily unreachable. A stale monitor is shown as unknown rather than healthy.</p>
+        )}
+        {uptimeSummary?.history24h?.length ? (
+          <div className="founder-route-list">
+            <strong>Hourly probe history · last 24 hours</strong>
+            {uptimeSummary.history24h.slice(-12).map((item) => (
+              <div className="founder-route-row" key={item.hour}>
+                <code>{new Intl.DateTimeFormat("en", { hour: "2-digit", minute: "2-digit", timeZone: "UTC" }).format(new Date(item.hour))} UTC</code>
+                <span>{item.success_percent.toFixed(1)}% · {item.checks} probes</span>
+              </div>
+            ))}
+          </div>
+        ) : null}
+        <p className="founder-panel-note">Checks run independently every five minutes. This is an estimate: brief outages between checks can be missed, and missing or stale checks are treated as unknown. The monitor retains 30 days of probe history.</p>
+      </section>
+
       <section className="founder-panel founder-next-panel">
         <div>
           <span className="founder-eyebrow">MEASUREMENT NOTES</span>
           <h2>What these numbers mean</h2>
-          <p>First-party page-view, registration, AI and error collection begins from this release. Older visits are not backfilled into these tables. Vercel Web Analytics remains enabled separately. Current database and AI configuration checks are live snapshots, not an uptime percentage; an independent external heartbeat monitor is still needed to measure downtime while XiAV itself is unavailable.</p>
+          <p>First-party page-view, registration, AI and error collection begins from this release. Older visits are not backfilled into these tables. Vercel Web Analytics remains enabled separately. Database and AI configuration checks are live snapshots. Independent five-minute probes now measure external reachability and database readiness, with missed or stale checks clearly marked as unknown.</p>
         </div>
         <Link className="founder-primary-link" href="/founder">Back to overview</Link>
       </section>
