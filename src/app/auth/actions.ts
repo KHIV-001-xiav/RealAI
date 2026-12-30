@@ -1,12 +1,12 @@
 "use server";
 
 import { redirect } from "next/navigation";
-import { cookies, headers } from "next/headers";
+import { headers } from "next/headers";
 import { createClient } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
 import { readPassword } from "@/lib/auth/password";
 import { getRequestMessages } from "@/lib/i18n/server";
-import { recordPlatformEvent } from "@/lib/platform/telemetry";
+import { ensurePlatformVisitorId, recordPlatformEvent } from "@/lib/platform/telemetry";
 
 export type AuthActionState = {
   error: string | null;
@@ -49,12 +49,12 @@ export async function signInAction(
     };
   }
 
-  const cookieStore = await cookies();
+  const visitorId = await ensurePlatformVisitorId();
   const requestHeaders = await headers();
   await recordPlatformEvent({
     eventName: "login_completed",
     userId: data.user?.id ?? null,
-    visitorId: cookieStore.get("xiav_visitor_id")?.value ?? null,
+    visitorId,
     countryCode: requestHeaders.get("x-vercel-ip-country"),
     route: "/login",
   });
