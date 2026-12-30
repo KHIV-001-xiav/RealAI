@@ -5,6 +5,7 @@ import { resolveXiAVAIProvider } from "@/lib/ai/provider";
 import { validateApprovalPayload, type ApprovalActionType } from "@/lib/approvals/payloads";
 import { createPaymentAdminClient } from "@/lib/payments/admin";
 import { resolveVoicePaymentEnvironment } from "@/lib/payments/voice-intent";
+import { draftedPurchaseOrderCount } from "@/lib/reorder/logic";
 
 type XiAVWorkspace = {
   id: string;
@@ -257,6 +258,7 @@ export async function runXiAVAgent(input: {
       "You cannot directly create or edit products, customers, orders, stock movements, or messages. You cannot contact people, make purchases, transfer money, collect payments, reserve stock, or confirm delivery.",
       "When the owner asks you to change records, look up the real matching records first, then call the matching prepare tool. Those tools only create a pending approval request. Never claim the action is complete until a later tool result says it was executed.",
       "For a new customer order, identify the exact active customer if one is named and resolve every requested product to one exact active product in this workspace. If any name is missing or ambiguous, ask a short clarification and do not queue a partial order. Call prepareCreateOrder only after all requested product names and positive quantities are clear. Describe the prepared order as a DRAFT. Creating a draft does not reduce stock or collect money; a separate prepareConfirmOrder approval is required to confirm the sale and update stock.",
+      "When the owner explicitly asks what to reorder or asks you to prepare supplier purchase orders for low stock, first use getInventorySummary when stock facts are needed, then call draftLowStockPurchaseOrders only after the owner asks you to prepare the supplier orders. It prepares orders only for active products at or below their reorder level with an active preferred supplier and no existing open purchase order. It creates pending approvals; it does not send anything, contact suppliers, reserve stock, or spend money. Never say an order was sent until an authorised person approves it and XiAV confirms successful sending.",
       "For payment links, call prepareCreatePaymentLink only when the owner clearly asks to create a link for a specific existing confirmed unpaid order. Use SANDBOX by default. Use LIVE only when the same instruction explicitly asks for a live, real, or production payment link. Never create a link when the owner only asks whether an order has been paid or asks to check payment status. Always state the order number, amount and sandbox/live mode. A payment link is not a payment and is never sent automatically; payment is marked paid only after Pesapal verifies it server-to-server.",
       "If a prepare tool cannot queue an approval, say so clearly and tell the owner to use the matching XiAV form. Do not imply that a proposal is already saved.",
       "Mention when a report is incomplete or limited to a sample. Keep sensitive customer details to the minimum needed; do not reveal phone numbers or email addresses.",
@@ -605,6 +607,93 @@ export async function runXiAVAgent(input: {
             explanation: "This records stock that has already arrived. It does not pay a supplier.",
             payload: { productId: matches[0].id, quantity, note: note?.trim() ?? "" },
           });
+        },
+      }),
+      draftLowStockPurchaseOrders: tool({
+        description: "Prepare supplier purchase orders for eligible low-stock products in the current workspace. Creates purchase-order drafts and pending send approvals only. Does not contact suppliers or send orders.",
+        inputSchema: emptyInput,
+        execute: async () => {
+          const { data: beforeRows, error: beforeError } = await supabase
+            .from("approval_requests")
+            .select("id")
+            .eq("organization_id", workspace.id)
+            .eq("requested_by", userId)
+            .eq("action_type", "send_purchase_order")
+            .eq("status", "pending")
+            .limit(100);
+
+          if (beforeError) {
+            return {
+              queued: false,
+              drafted: 0,
+              error: "I could not check the supplier approval inbox. Nothing was prepared.",
+            };
+          }
+
+          const beforeIds = new Set((beforeRows ?? []).map((row) => row.id));
+          const { data, error } = await supabase.rpc("draft_low_stock_purchase_orders", {
+            p_organization_id: workspace.id,
+          });
+
+          if (error) {
+            return {
+              queued: false,
+              drafted: 0,
+              error: error.code === "PGRST202" || error.code === "42883"
+                ? "Supplier reordering needs the latest XiAV database update. No supplier order was prepared."
+                : "XiAV could not prepare supplier orders. Nothing was sent or changed.",
+            };
+          }
+
+          const drafted = draftedPurchaseOrderCount(data);
+          if (drafted === null) {
+            return {
+              queued: false,
+              error: "XiAV could not verify the supplier-order result. Check Approvals before trying again.",
+            };
+          }
+          if (drafted === 0) {
+            return {
+              queued: true,
+              drafted: 0,
+              message: "I found no products that qualify for an automatic reorder. A product needs to be at or below its reorder level, have an active preferred supplier, and have no existing open supplier order.",
+            };
+          }
+
+          const { data: afterRows, error: afterError } = await supabase
+            .from("approval_requests")
+            .select("id,title,action_type,explanation")
+            .eq("organization_id", workspace.id)
+            .eq("requested_by", userId)
+            .eq("action_type", "send_purchase_order")
+            .eq("status", "pending")
+            .order("created_at", { ascending: false })
+            .limit(100);
+
+          if (afterError) {
+            return {
+              queued: true,
+              drafted,
+              message: drafted + " supplier purchase order draft" + (drafted === 1 ? " was" : "s were") + " prepared. Nothing was sent. Review the pending requests in Approvals.",
+            };
+          }
+
+          const newApprovals = (afterRows ?? []).filter((row) => !beforeIds.has(row.id));
+          for (const approval of newApprovals) {
+            pendingApprovals.push({
+              id: approval.id,
+              title: approval.title,
+              actionType: approval.action_type,
+              explanation: approval.explanation,
+            });
+          }
+
+          return {
+            queued: true,
+            drafted,
+            approvalCount: newApprovals.length,
+            message: drafted + " supplier purchase order draft" + (drafted === 1 ? " is" : "s are") + " waiting for approval. Nothing has been sent and no money has been spent.",
+          };
         },
       }),
       prepareCreateOrder: tool({
