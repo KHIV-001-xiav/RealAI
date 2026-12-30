@@ -51,9 +51,12 @@ grant usage on schema public to anon, authenticated;
 
 -- Two existing founder-owned sign-ins for XiAV.
 insert into public.xiav_platform_admins (user_id)
-values
-  ('9f4a566f-d8b8-43a8-9b84-3e33632f9da8'),
-  ('df4269a2-9e84-4147-8447-95842f23dd5c')
+select id
+from auth.users
+where id in (
+  '9f4a566f-d8b8-43a8-9b84-3e33632f9da8',
+  'df4269a2-9e84-4147-8447-95842f23dd5c'
+)
 on conflict (user_id) do nothing;
 
 -- A visitor can submit only the form's data. They cannot read submissions,
