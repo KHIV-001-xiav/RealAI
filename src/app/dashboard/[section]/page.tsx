@@ -268,7 +268,7 @@ export default async function DashboardModulePage({
             </div>
           </div>
           <CommandCentre
-            workspaces={workspaces.map((workspace) => ({ id: workspace.id, name: workspace.name, role: workspace.role }))}
+            workspaces={workspaces.map((workspace) => ({ id: workspace.id, name: workspace.name, role: workspace.role, default_currency: workspace.default_currency }))}
             products={agentProducts}
             initialCommand={typeof query.say === "string" ? query.say : ""}
           />

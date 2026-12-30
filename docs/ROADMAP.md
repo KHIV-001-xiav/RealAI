@@ -29,9 +29,12 @@
 
 ## Phase 4 — Integrations and field validation
 - [ ] Interview and test with real businesses.
-- [ ] Prioritise integrations based on evidence.
-- [ ] Add messaging and payment reconciliation only with appropriate permissions and safeguards.
-- [ ] Measure reliability, usefulness, and willingness to pay.
+- [x] Add spoken sale/expense capture that prepares an editable cash-book entry and saves only after confirmation.
+- [ ] Pilot WhatsApp Business inbound messaging with approved business accounts, explicit contact consent, webhook verification, duplicate protection and a human handoff.
+- [ ] Add mobile-money statement import and matching for MTN MoMo and Airtel Money. Manual entries and customer screenshots must remain "reported" until verified against an authoritative provider record.
+- [ ] Add offline-tolerant capture and safe sync states for interrupted connections.
+- [ ] Prioritise integrations based on evidence from wholesalers and retailers.
+- [ ] Measure time saved, record accuracy, unresolved payment differences, reliability, repeat usage and willingness to pay.
 
 ## Phase 5 — Demand-driven Trade Network
 - [x] Business network profiles with explicit opt-in publication.

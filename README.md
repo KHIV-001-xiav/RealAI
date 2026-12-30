@@ -56,6 +56,7 @@ The `feat/xiav-app-foundation` branch currently includes:
 - Authenticated, organisation-scoped business summaries, customer counts, order summaries and inventory reads.
 - An approval-gated customer creation action.
 - An approval-gated stock receipt action that records only stock already physically received.
+- Voice-first cash-book capture for explicit sale and expense phrases. XiAV shows an editable draft and saves it only after the user confirms.
 
 ### Supported command examples
 
@@ -66,9 +67,11 @@ The `feat/xiav-app-foundation` branch currently includes:
 - Orders are created from the Orders module; choose a workspace, optional customer and one or more product lines, then submit a draft order.
 - `Add customer Jane Doe, phone 0700000000, email jane@example.com` — prepare an editable customer proposal. Choose a workspace if needed, then press **Confirm & create customer**.
 - `Receive stock 12 for Maize Flour` — find matching active products and prepare a receipt proposal. Review the product and quantity, then press **Confirm stock receipt**.
+- `I sold maize flour for 45,000` — prepare an extra cash-book sale entry. Review the amount and description, then press **Confirm & save money record**.
+- `I spent 12,000 on transport` — prepare an expense entry for review and confirmation.
 - `Prepare supplier orders for low stock` — check the reorder levels and preferred suppliers, then prepare purchase-order drafts for the owner or manager to review in **Approvals**. XiAV does not contact suppliers or send purchase orders until an authorised person approves them.
 
-The customer and stock receipt operations are allowed only to workspace owners, admins, managers and staff. Viewers can read records but cannot perform those writes. The stock receipt action appends a positive stock movement for goods that have already arrived; it does not place an order or pay a supplier.
+The customer and stock receipt operations are allowed only to workspace owners, admins, managers and staff. Viewers can read records but cannot perform those writes. The stock receipt action appends a positive stock movement for goods that have already arrived; it does not place an order or pay a supplier. Voice cash-book capture uses the same workspace permission boundary and requires an explicit confirmation before saving. It records reported income or expenditure only; it does not create or confirm an order, mark an order paid, verify a Mobile Money transfer or change stock.
 
 The connected Supabase project already has baseline tables for profiles, organisations, memberships, customers, products, orders, inventory movements, order items and audit events. Row Level Security is enabled on those tables. This work does not recreate or overwrite that schema.
 
