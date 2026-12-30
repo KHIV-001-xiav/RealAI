@@ -8,7 +8,7 @@ const nextConfig: NextConfig = {
   experimental: {
     serverActions: {
       // Leave headroom for multipart metadata under Vercel's 4.5 MB request limit.
-      bodySizeLimit: "4.3mb",
+      bodySizeLimit: "4.2mb",
     },
   },
   env: {
