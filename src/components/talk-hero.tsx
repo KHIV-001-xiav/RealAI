@@ -134,6 +134,7 @@ export function TalkHero() {
     }
 
     const recognition = new SpeechRecognitionApi();
+    let usedEnglishFallback = false;
     recognitionRef.current = recognition;
     recognition.lang = speechRecognitionLang(locale);
     recognition.interimResults = true;
@@ -150,7 +151,21 @@ export function TalkHero() {
       if (finalTranscriptRef.current.length > 0) setNotice(t("talkHero.listeningNotice"));
     };
     recognition.onerror = (event) => {
-      if (event.error === "not-allowed" || event.error === "service-not-allowed") {
+      if (event.error === "language-not-supported" && locale === "en" && !usedEnglishFallback) {
+        usedEnglishFallback = true;
+        recognition.lang = "en-US";
+        setNotice("Switching to standard English speech recognition for this phone…");
+        return;
+      }
+      if (event.error === "language-not-supported") {
+        manualStopRef.current = true;
+        listeningRef.current = false;
+        clearListeningTimers();
+        activeStopRef.current = null;
+        recognitionRef.current = null;
+        setListening(false);
+        setNotice(t("talk.voiceUnsupported"));
+      } else if (event.error === "not-allowed" || event.error === "service-not-allowed") {
         manualStopRef.current = true;
         listeningRef.current = false;
         clearListeningTimers();
