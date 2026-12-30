@@ -164,10 +164,17 @@ export function CommandCentre({
   const [paymentUrl, setPaymentUrl] = useState("");
   const activeStopRef = useRef<(() => void) | null>(null);
   const stopTimerRef = useRef<number | null>(null);
+  const restartTimerRef = useRef<number | null>(null);
+  const keepListeningRef = useRef(false);
+  const finalTranscriptRef = useRef<string[]>([]);
+  const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
 
   useEffect(() => () => {
+    keepListeningRef.current = false;
     activeStopRef.current?.();
     if (stopTimerRef.current !== null) window.clearTimeout(stopTimerRef.current);
+    if (restartTimerRef.current !== null) window.clearTimeout(restartTimerRef.current);
+    recognitionRef.current = null;
   }, []);
 
   async function confirmCustomerCreation() {
@@ -278,6 +285,9 @@ export function CommandCentre({
     if (typeof window === "undefined") return;
 
     if (listening) {
+      keepListeningRef.current = false;
+      if (restartTimerRef.current !== null) window.clearTimeout(restartTimerRef.current);
+      restartTimerRef.current = null;
       activeStopRef.current?.();
       return;
     }
@@ -304,6 +314,7 @@ export function CommandCentre({
           if (stopTimerRef.current !== null) window.clearTimeout(stopTimerRef.current);
           stopTimerRef.current = null;
           activeStopRef.current = null;
+          keepListeningRef.current = false;
           setListening(false);
           stream.getTracks().forEach((track) => track.stop());
           const blob = new Blob(chunks, { type: recorder.mimeType || "audio/webm" });
@@ -320,15 +331,18 @@ export function CommandCentre({
           }).catch(() => setNotice(t("talk.voiceStopped")));
         };
         setNotice(t("talk.recording"));
+        keepListeningRef.current = true;
         setListening(true);
         recorder.start();
         activeStopRef.current = () => {
           if (recorder.state === "recording") recorder.stop();
         };
         stopTimerRef.current = window.setTimeout(() => {
-          if (recorder.state === "recording") recorder.stop();
-        }, 30_000);
+          setNotice("Voice input reached its 90-second limit. Processing what XiAV heard…");
+          activeStopRef.current?.();
+        }, 90_000);
       } catch {
+        keepListeningRef.current = false;
         setListening(false);
         setNotice(t("talk.micBlocked"));
       }
@@ -345,59 +359,138 @@ export function CommandCentre({
     }
 
     const recognition = new SpeechRecognitionApi();
-    let finalTranscript = "";
+    let usedEnglishFallback = false;
+    recognitionRef.current = recognition;
+    finalTranscriptRef.current = [];
     recognition.lang = speechRecognitionLang(locale);
     recognition.interimResults = true;
-    recognition.continuous = false;
+    recognition.continuous = true;
     recognition.onresult = (event) => {
       const results = Array.from(event.results);
-      const spokenText = results
-        .map((result) => result[0]?.transcript ?? "")
-        .join(" ")
-        .trim();
-      finalTranscript = results
-        .filter((result) => result.isFinal)
-        .map((result) => result[0]?.transcript ?? "")
-        .join(" ")
-        .trim();
+      for (let index = event.resultIndex; index < event.results.length; index += 1) {
+        const result = event.results[index];
+        if (!result?.isFinal) continue;
+        const phrase = result[0]?.transcript?.trim();
+        if (phrase && finalTranscriptRef.current[finalTranscriptRef.current.length - 1] !== phrase) {
+          finalTranscriptRef.current.push(phrase);
+        }
+      }
 
-      if (spokenText) {
-        setCommand(spokenText);
+      const interimText = results
+        .filter((result) => !result.isFinal)
+        .map((result) => result[0]?.transcript ?? "")
+        .join(" ")
+        .trim();
+      const displayedText = [finalTranscriptRef.current.join(" "), interimText]
+        .filter(Boolean)
+        .join(" ")
+        .trim();
+      if (displayedText) {
+        setCommand(displayedText.slice(0, 1000));
         setUsedVoice(true);
       }
     };
     recognition.onerror = (event) => {
-      activeStopRef.current = null;
-      setListening(false);
-      const message =
-        event.error === "not-allowed" || event.error === "service-not-allowed"
-          ? t("talk.micBlocked")
-          : event.error === "no-speech"
-            ? t("talk.noHear")
-            : locale === "lg"
-              ? t("talk.lugandaVoice")
-              : t("talk.voiceStopped");
-      setNotice(message);
+      if (event.error === "language-not-supported" && locale === "en" && !usedEnglishFallback) {
+        usedEnglishFallback = true;
+        recognition.lang = "en-US";
+        setNotice("Switching to standard English speech recognition for this phone…");
+        return;
+      }
+      if (event.error === "language-not-supported") {
+        keepListeningRef.current = false;
+        if (stopTimerRef.current !== null) window.clearTimeout(stopTimerRef.current);
+        stopTimerRef.current = null;
+        activeStopRef.current = null;
+        recognitionRef.current = null;
+        setListening(false);
+        setNotice(t("talk.voiceUnsupported"));
+      } else if (event.error === "not-allowed" || event.error === "service-not-allowed") {
+        keepListeningRef.current = false;
+        if (stopTimerRef.current !== null) window.clearTimeout(stopTimerRef.current);
+        stopTimerRef.current = null;
+        activeStopRef.current = null;
+        recognitionRef.current = null;
+        setListening(false);
+        setNotice(t("talk.micBlocked"));
+        return;
+      }
+      if (event.error === "no-speech") {
+        setNotice("Still listening. Speak when you are ready, then tap the microphone to finish.");
+      } else if (event.error !== "aborted") {
+        setNotice(t("talk.voiceStopped") + " XiAV will keep listening while the microphone is active.");
+      }
     };
     recognition.onend = () => {
+      if (keepListeningRef.current) {
+        if (restartTimerRef.current !== null) window.clearTimeout(restartTimerRef.current);
+        restartTimerRef.current = window.setTimeout(() => {
+          if (!keepListeningRef.current) return;
+          try {
+            recognition.start();
+          } catch {
+            restartTimerRef.current = window.setTimeout(() => {
+              if (!keepListeningRef.current) return;
+              try { recognition.start(); } catch {
+                keepListeningRef.current = false;
+                if (stopTimerRef.current !== null) window.clearTimeout(stopTimerRef.current);
+                stopTimerRef.current = null;
+                activeStopRef.current = null;
+                recognitionRef.current = null;
+                setListening(false);
+                setNotice(t("talk.voiceStopped"));
+              }
+            }, 500);
+          }
+        }, 300);
+        return;
+      }
+
+      if (stopTimerRef.current !== null) window.clearTimeout(stopTimerRef.current);
+      stopTimerRef.current = null;
       activeStopRef.current = null;
+      recognitionRef.current = null;
       setListening(false);
-      if (finalTranscript) {
+      const spokenText = finalTranscriptRef.current.join(" ").trim().slice(0, 1000);
+      if (spokenText) {
+        setCommand(spokenText);
         setNotice("I heard you. XiAV is preparing your request…");
-        void processCommand(finalTranscript, true);
+        void processCommand(spokenText, true);
+      } else {
+        setNotice(t("talk.noHear"));
       }
     };
 
-    setNotice(t("talk.listeningSpeak"));
+    setNotice("Listening… speak naturally. Tap the microphone again when you finish.");
+    keepListeningRef.current = true;
     setListening(true);
-
     activeStopRef.current = () => {
-      try { recognition.stop(); } catch { /* Recognition may already have stopped. */ }
+      keepListeningRef.current = false;
+      if (restartTimerRef.current !== null) window.clearTimeout(restartTimerRef.current);
+      restartTimerRef.current = null;
+      try { recognition.stop(); } catch {
+        if (stopTimerRef.current !== null) window.clearTimeout(stopTimerRef.current);
+        stopTimerRef.current = null;
+        activeStopRef.current = null;
+        recognitionRef.current = null;
+        setListening(false);
+        const spokenText = finalTranscriptRef.current.join(" ").trim().slice(0, 1000);
+        if (spokenText) void processCommand(spokenText, true);
+        else setNotice(t("talk.noHear"));
+      }
     };
     try {
       recognition.start();
+      stopTimerRef.current = window.setTimeout(() => {
+        setNotice("Voice input reached its 90-second limit. Processing what XiAV heard…");
+        activeStopRef.current?.();
+      }, 90_000);
     } catch {
+      keepListeningRef.current = false;
+      if (stopTimerRef.current !== null) window.clearTimeout(stopTimerRef.current);
+      stopTimerRef.current = null;
       activeStopRef.current = null;
+      recognitionRef.current = null;
       setListening(false);
       setNotice(locale === "lg" ? t("talk.lugandaVoice") : t("talk.micFailed"));
     }
@@ -709,7 +802,7 @@ export function CommandCentre({
           </button>
         </form>
         <p className="voice-status" aria-live="polite">
-          {notice || (listening ? t("talk.listening") : t("talk.tapMic"))}
+          {notice || (listening ? "Listening… tap the microphone again when you finish." : t("talk.tapMic"))}
         </p>
         {pendingActionRequests.length > 0 && (
           <section className="customer-approval-panel" aria-label="Review actions prepared by XiAV">
