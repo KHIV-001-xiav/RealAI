@@ -140,8 +140,8 @@ export const sw: Messages = {
   },
   talkHero: {
     tap: "Gusa umwambie XiAV unachohitaji",
-    listening: "Inasikiliza. Mwambie XiAV unachohitaji",
-    listeningNotice: "Inasikiliza… Mwambie XiAV unachohitaji.",
+    listening: "Inasikiliza. Ongea kawaida; gusa kipaza sauti tena ukimaliza.",
+    listeningNotice: "Inasikiliza… ongea kawaida; gusa kipaza sauti tena ukimaliza.",
     micBlocked: "Kipaza sauti kimezuiwa. Bado unaweza kuandika kwenye ukurasa wa Ongea.",
   },
   firstRun: {
@@ -697,7 +697,7 @@ export const sw: Messages = {
     placeholder: "mfano Leo nimebaki na pesa ngapi? Au: ongeza mteja Jane, simu 07…",
     listeningVoice: "Inasikiliza sauti yako",
     startVoice: "Anza kuongea",
-    listening: "Inasikiliza…",
+    listening: "Inasikiliza… gusa kipaza sauti tena ukimaliza.",
     tapMic: "Gusa kipaza sauti uongee.",
     hear: "Sikia jibu",
     seeOk: "Ona kinachohitaji idhini yako",
@@ -708,7 +708,7 @@ export const sw: Messages = {
     micBlocked: "Kipaza sauti kimezuiwa. Ruhusu kipaza sauti kwenye mipangilio ya kivinjari.",
     noHear: "Sikusikia chochote. Gusa kipaza sauti ujaribu tena.",
     voiceStopped: "Kusikiliza kumesimama. Unaweza kuandika ombi lako.",
-    listeningSpeak: "Inasikiliza… Ongea vizuri.",
+    listeningSpeak: "Inasikiliza… ongea kawaida; gusa kipaza sauti tena ukimaliza.",
     micFailed: "Kipaza sauti hakikuweza kuanza. Tafadhali jaribu tena.",
     lugandaVoice: "XiAV haikuweza kuongea au kusikia Luganda sasa. Unaweza kusoma jibu la Luganda, au kuandika ombi lako.",
     swahiliVoiceMissing: "XiAV haikuweza kutumia sauti ya Kiswahili sasa. Jibu bado liko kwenye skrini, na simu inaweza kuliongea kwa Kiingereza.",
