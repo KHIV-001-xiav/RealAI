@@ -1,7 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import { createClient as createBrowserSupabaseClient } from "@/lib/supabase/client";
 
 export type FeedbackInboxItem = {
   id: string;
@@ -35,7 +36,25 @@ export function FeedbackInbox({ initialItems }: { initialItems: FeedbackInboxIte
   const [items, setItems] = useState(initialItems);
   const [pendingStatuses, setPendingStatuses] = useState<Record<string, FeedbackInboxItem["status"]>>({});
   const [savingId, setSavingId] = useState<string | null>(null);
+  const [replyDrafts, setReplyDrafts] = useState<Record<string, string>>({});
+  const [replyingId, setReplyingId] = useState<string | null>(null);
   const [notice, setNotice] = useState("");
+
+  useEffect(() => {
+    const supabase = createBrowserSupabaseClient();
+    const channel = supabase
+      .channel("xiav-founder-feedback-inbox")
+      .on(
+        "postgres_changes",
+        { event: "INSERT", schema: "public", table: "site_feedback" },
+        () => router.refresh(),
+      )
+      .subscribe();
+
+    return () => {
+      void supabase.removeChannel(channel);
+    };
+  }, [router]);
 
   async function saveStatus(id: string) {
     const status = pendingStatuses[id];
@@ -65,6 +84,31 @@ export function FeedbackInbox({ initialItems }: { initialItems: FeedbackInboxIte
       setNotice("The feedback status could not be updated. Check your connection.");
     } finally {
       setSavingId(null);
+    }
+  }
+
+  async function sendReply(id: string) {
+    const message = (replyDrafts[id] || "").trim();
+    if (!message || replyingId) return;
+    setReplyingId(id);
+    setNotice("");
+    try {
+      const response = await fetch("/api/founder/feedback/reply", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id, message }),
+      });
+      const result = await response.json() as { ok?: boolean; message?: string };
+      if (!response.ok || !result.ok) {
+        setNotice(result.message || "The reply could not be sent.");
+        return;
+      }
+      setReplyDrafts((current) => ({ ...current, [id]: "" }));
+      setNotice("Your email reply was sent.");
+    } catch {
+      setNotice("The reply could not be sent. Check your connection.");
+    } finally {
+      setReplyingId(null);
     }
   }
 
@@ -125,6 +169,31 @@ export function FeedbackInbox({ initialItems }: { initialItems: FeedbackInboxIte
                 {savingId === item.id ? "Saving…" : "Save status"}
               </button>
             </div>
+            {item.contact_email ? (
+              <details className="feedback-reply-box">
+                <summary>Reply by email</summary>
+                <label>
+                  <span className="sr-only">Email reply</span>
+                  <textarea
+                    value={replyDrafts[item.id] || ""}
+                    onChange={(event) => setReplyDrafts((current) => ({ ...current, [item.id]: event.target.value }))}
+                    rows={4}
+                    maxLength={4000}
+                    placeholder={"Write a helpful reply to " + (item.display_name || "this visitor") + "…"}
+                  />
+                </label>
+                <button
+                  className="button button-primary button-small"
+                  type="button"
+                  onClick={() => void sendReply(item.id)}
+                  disabled={!((replyDrafts[item.id] || "").trim()) || replyingId === item.id}
+                >
+                  {replyingId === item.id ? "Sending…" : "Send email reply"}
+                </button>
+              </details>
+            ) : (
+              <p className="feedback-inbox-source">This visitor did not leave an email address, so an email reply is unavailable.</p>
+            )}
           </article>
         );
       })}
