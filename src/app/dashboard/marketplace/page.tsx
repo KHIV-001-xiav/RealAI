@@ -79,7 +79,10 @@ export default async function MarketplaceSellerPage({
   let loadFailed = Boolean(membershipResult.error);
 
   if (organizationIds.length) {
-    const [organizationResult, profileResult, verificationResult] = await Promise.all([
+    const managerOrganizationIds = memberships
+      .filter((item) => ["owner", "admin", "manager"].includes(item.role))
+      .map((item) => item.organization_id);
+    const [organizationResult, profileResult] = await Promise.all([
       supabase.from("organizations")
         .select("id,name,country_code,business_type,is_archived")
         .in("id", organizationIds)
@@ -87,11 +90,13 @@ export default async function MarketplaceSellerPage({
       supabase.from("business_network_profiles")
         .select("organization_id,verification_status,is_published")
         .in("organization_id", organizationIds),
-      supabase.from("marketplace_seller_verifications")
-        .select("id,organization_id,legal_business_name,verification_type,status,review_note,submitted_at,reviewed_at")
-        .in("organization_id", organizationIds)
-        .order("submitted_at", { ascending: false }),
     ]);
+    const verificationResult = managerOrganizationIds.length
+      ? await supabase.from("marketplace_seller_verifications")
+          .select("id,organization_id,legal_business_name,verification_type,status,review_note,submitted_at,reviewed_at")
+          .in("organization_id", managerOrganizationIds)
+          .order("submitted_at", { ascending: false })
+      : { data: [], error: null };
     if (organizationResult.error || profileResult.error || verificationResult.error) loadFailed = true;
     organizations = (organizationResult.data ?? []) as Organization[];
     profiles = (profileResult.data ?? []) as Profile[];
