@@ -21,21 +21,54 @@ export function stopXiavSpeech() {
   if ("speechSynthesis" in window) window.speechSynthesis.cancel();
 }
 
-function speakInBrowserAndWait(text: string, locale: Locale, voicePreference?: VoicePreference): Promise<boolean> {
-  if (typeof window === "undefined" || !("speechSynthesis" in window)) return Promise.resolve(false);
+function loadBrowserVoices(synthesis: SpeechSynthesis): Promise<SpeechSynthesisVoice[]> {
+  const available = synthesis.getVoices();
+  if (available.length > 0) return Promise.resolve(available);
+
+  return new Promise((resolve) => {
+    let settled = false;
+    let timeoutId: number | undefined;
+
+    const finish = () => {
+      if (settled) return;
+      settled = true;
+      if (timeoutId !== undefined) window.clearTimeout(timeoutId);
+      synthesis.removeEventListener("voiceschanged", onVoicesChanged);
+      resolve(synthesis.getVoices());
+    };
+
+    const onVoicesChanged = () => {
+      if (synthesis.getVoices().length > 0) finish();
+    };
+
+    synthesis.addEventListener("voiceschanged", onVoicesChanged);
+    timeoutId = window.setTimeout(finish, 1200);
+    onVoicesChanged();
+  });
+}
+
+async function speakInBrowserAndWait(text: string, locale: Locale, voicePreference?: VoicePreference): Promise<boolean> {
+  if (typeof window === "undefined" || !("speechSynthesis" in window)) return false;
+
+  const synthesis = window.speechSynthesis;
+  const voices = await loadBrowserVoices(synthesis);
+  const options = speechPlaybackOptions(locale);
+  const gender = voicePreference ? genderFromVoicePreference(voicePreference, locale) : null;
+  const preferredVoice = pickNaturalVoice(voices, locale, gender);
+  // Do not assign a voice from another language to an English reply.
+  const voice = locale === "en" && preferredVoice && !preferredVoice.lang.toLowerCase().startsWith("en")
+    ? null
+    : preferredVoice;
+
   return new Promise((resolve) => {
     const utterance = new SpeechSynthesisUtterance(text);
-    const options = speechPlaybackOptions(locale);
-    utterance.lang = options.language;
+    utterance.lang = voice?.lang || options.language;
     utterance.rate = options.rate;
-    const voices = window.speechSynthesis.getVoices();
-    const gender = voicePreference ? genderFromVoicePreference(voicePreference, locale) : null;
-    const voice = pickNaturalVoice(voices, locale, gender);
     if (voice) utterance.voice = voice as SpeechSynthesisVoice;
     utterance.onend = () => resolve(true);
     utterance.onerror = () => resolve(false);
-    window.speechSynthesis.cancel();
-    window.speechSynthesis.speak(utterance);
+    synthesis.cancel();
+    synthesis.speak(utterance);
   });
 }
 
