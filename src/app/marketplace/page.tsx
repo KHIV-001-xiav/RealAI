@@ -80,46 +80,42 @@ export default async function MarketplacePage({
   if (isSupabaseConfigured()) {
     try {
       const supabase = await createClient();
-      const { data: listingRows, error: listingError } = await supabase
-        .from("business_supply_listings")
-        .select("id,organization_id,product_name,product_category,product_unit,product_image_path,available_quantity,minimum_order_quantity,asking_price,currency,lead_time_days,updated_at")
-        .eq("is_active", true)
-        .order("updated_at", { ascending: false })
+      const sellerResult = await supabase
+        .from("business_network_profiles")
+        .select("organization_id,public_name,about,district,city,country_code,verification_status")
+        .eq("is_published", true)
+        .eq("verification_status", "verified")
+        .order("public_name", { ascending: true })
         .limit(120);
-
-      if (listingError) throw listingError;
-      const rows = (listingRows ?? []) as Listing[];
-      const organizationIds = [...new Set(rows.map((row) => row.organization_id))];
+      if (sellerResult.error) throw sellerResult.error;
+      sellers = (sellerResult.data ?? []) as Seller[];
+      const organizationIds = sellers.map((seller) => seller.organization_id);
 
       if (organizationIds.length) {
-        const [sellerResult, storeResult] = await Promise.all([
+        const [listingResult, storeResult] = await Promise.all([
           supabase
-            .from("business_network_profiles")
-            .select("organization_id,public_name,about,district,city,country_code,verification_status")
+            .from("business_supply_listings")
+            .select("id,organization_id,product_name,product_category,product_unit,product_image_path,available_quantity,minimum_order_quantity,asking_price,currency,lead_time_days,updated_at")
             .in("organization_id", organizationIds)
-            .eq("is_published", true)
-            .eq("verification_status", "verified"),
+            .eq("is_active", true)
+            .order("updated_at", { ascending: false })
+            .limit(120),
           supabase
             .from("storefront_settings")
             .select("organization_id,store_slug,store_name,description,currency")
             .in("organization_id", organizationIds)
             .eq("is_published", true),
         ]);
-        if (sellerResult.error) throw sellerResult.error;
+        if (listingResult.error) throw listingResult.error;
         if (storeResult.error) throw storeResult.error;
-        sellers = (sellerResult.data ?? []) as Seller[];
         stores = (storeResult.data ?? []) as Store[];
-      }
-
-      const approvedIds = new Set(sellers.map((seller) => seller.organization_id));
-      listings = rows
-        .filter((row) => approvedIds.has(row.organization_id))
-        .map((row) => ({
+        listings = ((listingResult.data ?? []) as Listing[]).map((row) => ({
           ...row,
           product_image_url: row.product_image_path
             ? supabase.storage.from("product-images").getPublicUrl(row.product_image_path).data.publicUrl
             : "",
         }));
+      }
     } catch {
       unavailable = true;
     }
