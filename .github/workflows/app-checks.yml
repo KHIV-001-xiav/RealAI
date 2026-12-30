@@ -4,6 +4,8 @@ on:
   push:
     branches:
       - main
+      - 'feat/**'
+      - 'fix/**'
       - feat/xiav-app-foundation
       - feat/xiav-demand-matching
       - mobile/phase-1-native-client
