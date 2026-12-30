@@ -35,7 +35,7 @@ const errorMessages: Record<string, string> = {
   "invalid-business-type": "Describe the type of business.",
   "invalid-document-type": "Choose an accepted verification document.",
   "invalid-contact": "Enter a valid business contact phone number.",
-  "invalid-document": "Upload a PDF, JPG, PNG or WEBP file smaller than 8 MB.",
+  "invalid-document": "Upload a PDF, JPG, PNG or WEBP file 4 MB or smaller.",
   "workspace-access": "You do not have access to that business workspace.",
   role: "Only a business owner, admin or manager can submit verification.",
   "already-pending": "A verification request is already waiting for review.",
@@ -215,7 +215,7 @@ export default async function MarketplaceSellerPage({
                             <label className="field">
                               Upload document
                               <input name="document" type="file" required accept=".pdf,.jpg,.jpeg,.png,.webp,application/pdf,image/jpeg,image/png,image/webp" />
-                              <span className="field-help">PDF, JPG, PNG or WEBP · Maximum 8 MB · Visible only to authorised XiAV reviewers.</span>
+                              <span className="field-help">PDF, JPG, PNG or WEBP · Maximum 4 MB · Visible only to authorised XiAV reviewers.</span>
                             </label>
                             <button className="button button-primary" type="submit">Submit business verification</button>
                           </form>
