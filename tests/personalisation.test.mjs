@@ -11,7 +11,7 @@ import {
 import { cropSourceRect, fitWithinEdge } from "../src/lib/profile/crop-image.ts";
 import { isPublicStorageUrl } from "../src/lib/profile/prefs.ts";
 import { firstNameFrom } from "../src/lib/copy/plain.ts";
-import { pickNaturalVoice } from "../src/lib/speech/pick-voice.ts";
+import { pickNaturalVoice, speechPlaybackOptions } from "../src/lib/speech/pick-voice.ts";
 import { sunbirdVoiceForPreference } from "../src/lib/speech/voice-preference.ts";
 import { toPublicReceiptView } from "../src/lib/tokens/public-access.ts";
 
@@ -47,6 +47,8 @@ test("voice preference maps Luganda speakers and Swahili gender", () => {
     { name: "Google UK English Male", lang: "en-GB" },
   ], "en", "male");
   assert.match(picked?.name ?? "", /Male/);
+  assert.equal(speechPlaybackOptions("en").language, "en-US");
+  assert.equal(speechPlaybackOptions("lg").language, "lg-UG");
 });
 
 test("circle crop stays inside the photo and public receipts keep shop logos", () => {
