@@ -82,6 +82,7 @@ export function VoiceAssistant({
   const [approvalHistoryAvailable, setApprovalHistoryAvailable] = useState(false);
   const [paymentUrl, setPaymentUrl] = useState("");
   const keepListeningRef = useRef(false);
+  const speechLanguageRef = useRef("en-UG");
   const currentSessionTranscriptRef = useRef("");
   const completedTranscriptRef = useRef<string[]>([]);
   const restartTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -97,9 +98,9 @@ export function VoiceAssistant({
   const startNativeRecognition = () => {
     try {
       ExpoSpeechRecognitionModule.start({
-        lang: "en-UG",
+        lang: speechLanguageRef.current,
         interimResults: true,
-        continuous: true,
+        continuous: false,
         maxAlternatives: 1,
         addsPunctuation: true,
         contextualStrings: ["XiAV", "inventory", "stock", "UGX", "customer", "orders", "supplier", "reorder", "purchase order", "SKU", "sales", "cash", "payment", "balance"],
@@ -164,7 +165,10 @@ export function VoiceAssistant({
       });
       errorSub = ExpoSpeechRecognitionModule.addListener("error", (event) => {
         const code = String(event.error ?? "");
-        if (code === "not-allowed" || code === "service-not-allowed" || code === "language-not-supported") {
+        if (code === "language-not-supported" && speechLanguageRef.current === "en-UG") {
+          speechLanguageRef.current = "en-US";
+          setNotice("This phone does not support the regional English setting. XiAV is switching to standard English recognition.");
+        } else if (code === "not-allowed" || code === "service-not-allowed" || code === "language-not-supported") {
           keepListeningRef.current = false;
           clearListeningTimers();
           setListening(false);
@@ -223,6 +227,7 @@ export function VoiceAssistant({
       setStockMatches([]);
       completedTranscriptRef.current = [];
       currentSessionTranscriptRef.current = "";
+      speechLanguageRef.current = "en-UG";
       keepListeningRef.current = true;
       setListening(true);
       setNotice("Listening… speak naturally. Tap the microphone again when you finish.");
