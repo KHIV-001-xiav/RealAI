@@ -1,4 +1,7 @@
 import "server-only";
+import { flutterwavePaymentOptions } from "@/lib/payments/payment-methods";
+
+export { flutterwavePaymentOptions } from "@/lib/payments/payment-methods";
 
 export type FlutterwaveEnvironment = "sandbox" | "live";
 
@@ -55,21 +58,6 @@ async function requestJson<T>(
   }
 
   return payload as T;
-}
-
-export function flutterwavePaymentOptions(currency: string): string {
-  switch (currency.trim().toUpperCase()) {
-    case "UGX":
-      return "card, mobilemoneyuganda";
-    case "KES":
-      return "card, mpesa";
-    case "TZS":
-      return "card, mobilemoneytanzania";
-    case "RWF":
-      return "card, mobilemoneyrwanda";
-    default:
-      return "card";
-  }
 }
 
 /**
