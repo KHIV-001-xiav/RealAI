@@ -359,6 +359,7 @@ export function CommandCentre({
     }
 
     const recognition = new SpeechRecognitionApi();
+    let usedEnglishFallback = false;
     recognitionRef.current = recognition;
     finalTranscriptRef.current = [];
     recognition.lang = speechRecognitionLang(locale);
@@ -390,7 +391,21 @@ export function CommandCentre({
       }
     };
     recognition.onerror = (event) => {
-      if (event.error === "not-allowed" || event.error === "service-not-allowed") {
+      if (event.error === "language-not-supported" && locale === "en" && !usedEnglishFallback) {
+        usedEnglishFallback = true;
+        recognition.lang = "en-US";
+        setNotice("Switching to standard English speech recognition for this phone…");
+        return;
+      }
+      if (event.error === "language-not-supported") {
+        keepListeningRef.current = false;
+        if (stopTimerRef.current !== null) window.clearTimeout(stopTimerRef.current);
+        stopTimerRef.current = null;
+        activeStopRef.current = null;
+        recognitionRef.current = null;
+        setListening(false);
+        setNotice(t("talk.voiceUnsupported"));
+      } else if (event.error === "not-allowed" || event.error === "service-not-allowed") {
         keepListeningRef.current = false;
         if (stopTimerRef.current !== null) window.clearTimeout(stopTimerRef.current);
         stopTimerRef.current = null;
