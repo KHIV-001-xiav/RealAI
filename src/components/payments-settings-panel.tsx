@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, useTransition } from "react";
+import { useEffect, useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { PaymentReconciliationPanel } from "@/components/payment-reconciliation-panel";
 import type { ReconciliationProvider } from "@/lib/payments/reconciliation";
@@ -126,6 +126,12 @@ export function PaymentsSettingsPanel({
   ));
   const visibleAttempts = attempts.filter((item) => item.organization_id === workspaceId);
   const visibleReports = reports.filter((item) => item.organization_id === workspaceId);
+
+  useEffect(() => {
+    if (uniqueEnabledProviders.length > 0 && !uniqueEnabledProviders.includes(paymentProvider)) {
+      setPaymentProvider(uniqueEnabledProviders[0]);
+    }
+  }, [workspaceId, paymentEnvironment, uniqueEnabledProviders.join("|"), paymentProvider]);
 
   function showMessage(message: string, failed = false) {
     setNotice(message);
