@@ -78,6 +78,35 @@ with check (
   )
 );
 
+-- A verification row must point to a real private object in that business/user folder.
+create or replace function private.guard_marketplace_verification_document()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $function$
+begin
+  if split_part(new.document_path, '/', 1) <> new.organization_id::text
+     or split_part(new.document_path, '/', 2) <> new.submitted_by::text
+     or not exists (
+       select 1
+       from storage.objects so
+       where so.bucket_id = 'marketplace-verification-documents'
+         and so.name = new.document_path
+     ) then
+    raise exception 'marketplace-verification-document-missing'
+      using errcode = '22023';
+  end if;
+  return new;
+end;
+$function$;
+
+revoke all on function private.guard_marketplace_verification_document() from public, anon, authenticated;
+
+create trigger marketplace_verification_document_guard
+before insert on public.marketplace_seller_verifications
+for each row execute function private.guard_marketplace_verification_document();
+
 create or replace function private.mark_marketplace_seller_pending()
 returns trigger
 language plpgsql
@@ -118,6 +147,7 @@ create policy marketplace_verification_documents_manager_upload
 on storage.objects for insert to authenticated
 with check (
   bucket_id = 'marketplace-verification-documents'
+  and (storage.foldername(name))[2] = (select auth.uid())::text
   and exists (
     select 1
     from public.organization_members om
