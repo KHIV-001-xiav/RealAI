@@ -2,6 +2,14 @@
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { createCustomerWithApproval, createProductWithApproval, recordReceivedStockWithApproval } from "@/app/dashboard/agent-actions";
+import { recordCashBookEntry } from "@/app/dashboard/cash-book-actions";
+import {
+  CASH_BOOK_EXPENSE_CATEGORIES,
+  CASH_BOOK_SALE_CATEGORIES,
+  formatMoney,
+  type CashBookKind,
+} from "@/lib/cash-book/totals";
+import { parseCashBookVoiceEntry } from "@/lib/cash-book/voice-entry";
 import { decideApprovalRequest } from "@/app/dashboard/approval-actions";
 import { canDecideApprovals } from "@/lib/approvals/payloads";
 import { isProductCreationCommand, parseProductDraft, type SpokenProductDraft } from "../../apps/mobile/src/lib/spoken-product-parser";
@@ -72,7 +80,16 @@ const agents = [
   },
 ];
 
-type WorkspaceChoice = { id: string; name: string; role: string };
+type WorkspaceChoice = { id: string; name: string; role: string; default_currency: string };
+type CashBookDraft = {
+  organizationId: string;
+  workspaceName: string;
+  currency: string;
+  kind: CashBookKind;
+  amount: string;
+  description: string;
+  category: string;
+};
 type CustomerDraft = {
   name: string;
   businessName: string;
@@ -157,6 +174,8 @@ export function CommandCentre({
   const [stockDraft, setStockDraft] = useState<StockDraft | null>(null);
   const [selectedProductId, setSelectedProductId] = useState("");
   const [recordingStock, setRecordingStock] = useState(false);
+  const [cashBookDraft, setCashBookDraft] = useState<CashBookDraft | null>(null);
+  const [savingCashBook, setSavingCashBook] = useState(false);
   const [speaking, setSpeaking] = useState(false);
   const [usedVoice, setUsedVoice] = useState(false);
   const [pendingActionRequests, setPendingActionRequests] = useState<Array<{ id: string; title: string; actionType: string; explanation: string }>>([]);
@@ -257,6 +276,43 @@ export function CommandCentre({
       setNotice("Something went wrong. XiAV could not confirm that stock was recorded.");
     } finally {
       setRecordingStock(false);
+    }
+  }
+
+  async function confirmCashBookEntry() {
+    if (!cashBookDraft || savingCashBook) return;
+    const amount = Number(cashBookDraft.amount);
+    const description = cashBookDraft.description.trim();
+    if (!Number.isFinite(amount) || amount <= 0 || amount > 1_000_000_000) {
+      setNotice("Enter a valid amount before saving this money record.");
+      return;
+    }
+    if (!description || description.length > 180) {
+      setNotice("Add a short description of what the money was for.");
+      return;
+    }
+
+    setSavingCashBook(true);
+    setNotice("Saving the money record you approved…");
+    try {
+      const result = await recordCashBookEntry({
+        organizationId: cashBookDraft.organizationId,
+        kind: cashBookDraft.kind,
+        amount,
+        description,
+        category: cashBookDraft.category,
+      });
+      setReply(result.message);
+      setNotice(result.message);
+      if (result.ok) {
+        setCashBookDraft(null);
+        setCommand("");
+        if (usedVoice) void speakCleanText(result.message);
+      }
+    } catch {
+      setNotice("XiAV could not save that money record. Nothing was changed.");
+    } finally {
+      setSavingCashBook(false);
     }
   }
 
@@ -530,6 +586,39 @@ export function CommandCentre({
 
     setPendingActionRequests([]);
     setPaymentUrl("");
+
+    const proposedCashEntry = parseCashBookVoiceEntry(text);
+    if (proposedCashEntry) {
+      const workspace = workspaces.find((item) => item.id === selectedWorkspaceId) ??
+        (workspaces.length === 1 ? workspaces[0] : null);
+      if (!workspace) {
+        setNotice("Choose which business this money record belongs to, then repeat the request.");
+        return;
+      }
+      if (!["owner", "admin", "manager", "staff"].includes(workspace.role)) {
+        setNotice("This account can view money records but cannot add new ones.");
+        return;
+      }
+      setCashBookDraft({
+        organizationId: workspace.id,
+        workspaceName: workspace.name,
+        currency: workspace.default_currency,
+        kind: proposedCashEntry.kind,
+        amount: String(proposedCashEntry.amount),
+        description: proposedCashEntry.description,
+        category: "",
+      });
+      setCustomerDraft(null);
+      setProductDraft(null);
+      setStockDraft(null);
+      setReply("");
+      const summary = "I prepared a " + proposedCashEntry.kind + " record for " +
+        proposedCashEntry.description + ", amount " + formatMoney(proposedCashEntry.amount, workspace.default_currency) +
+        ". Nothing has been saved yet. Review and confirm it. This does not mark an order as paid or verify a Mobile Money transfer.";
+      setNotice("Review the money record. XiAV will save it only after you confirm.");
+      if (fromVoice) void speakCleanText(summary);
+      return;
+    }
 
     if (isProductCreationCommand(text)) {
       const proposedProduct = parseProductDraft(text);
@@ -851,6 +940,69 @@ export function CommandCentre({
             <button type="button" className="button button-primary" onClick={() => void copyPaymentUrl()}>Copy payment link</button>
             <p>Share this link with the customer. XiAV has not sent it automatically.</p>
           </div>
+        )}
+        {cashBookDraft && (
+          <section className="customer-approval-panel" aria-label="Review cash-book entry">
+            <p className="eyebrow">MONEY HELPER · CONFIRMATION REQUIRED</p>
+            <h3>Review money record</h3>
+            <p className="customer-approval-copy">
+              This is an extra cash-book record for {cashBookDraft.workspaceName}. It does not mark an order as paid, verify an MTN or Airtel Money transfer, or change stock.
+            </p>
+            <div className="stock-product-match">
+              <span>Record type</span>
+              <strong>{cashBookDraft.kind === "sale" ? "Money in · Sale" : "Money out · Expense"}</strong>
+            </div>
+            <label className="customer-approval-field">
+              <span>Amount ({cashBookDraft.currency})</span>
+              <input
+                type="number"
+                inputMode="decimal"
+                min="0.01"
+                max="1000000000"
+                step="0.01"
+                value={cashBookDraft.amount}
+                onChange={(event) => setCashBookDraft({ ...cashBookDraft, amount: event.target.value })}
+              />
+            </label>
+            <label className="customer-approval-field">
+              <span>What was it for?</span>
+              <input
+                value={cashBookDraft.description}
+                maxLength={180}
+                onChange={(event) => setCashBookDraft({ ...cashBookDraft, description: event.target.value })}
+              />
+            </label>
+            <label className="customer-approval-field">
+              <span>Category (optional)</span>
+              <select
+                value={cashBookDraft.category}
+                onChange={(event) => setCashBookDraft({ ...cashBookDraft, category: event.target.value })}
+              >
+                <option value="">No category</option>
+                {(cashBookDraft.kind === "sale" ? CASH_BOOK_SALE_CATEGORIES : CASH_BOOK_EXPENSE_CATEGORIES).map((item) => (
+                  <option key={item} value={item}>{item}</option>
+                ))}
+              </select>
+            </label>
+            <div className="customer-approval-actions">
+              <button
+                type="button"
+                className="button button-secondary"
+                onClick={() => { setCashBookDraft(null); setCommand(""); }}
+                disabled={savingCashBook}
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                className="button button-primary"
+                onClick={() => void confirmCashBookEntry()}
+                disabled={savingCashBook || !cashBookDraft.amount.trim() || !(Number(cashBookDraft.amount) > 0) || !cashBookDraft.description.trim()}
+              >
+                {savingCashBook ? "Saving…" : "Confirm & save money record"}
+              </button>
+            </div>
+          </section>
         )}
         {productDraft && (
           <section className="customer-approval-panel" aria-label="Review new product">
