@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { startPublicPesapalCheckout } from "@/app/dashboard/payment-actions";
+import { startPublicPaymentCheckout } from "@/app/dashboard/payment-actions";
 
 export function PaymentCheckoutForm({
   token,
@@ -30,7 +30,7 @@ export function PaymentCheckoutForm({
     setBusy(true);
     setMessage("");
     try {
-      const result = await startPublicPesapalCheckout({
+      const result = await startPublicPaymentCheckout({
         token,
         customerName: name,
         customerPhone: phone,
