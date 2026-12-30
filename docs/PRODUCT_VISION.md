@@ -8,7 +8,7 @@ RealAI should become more than a chatbot. It should connect business information
 
 ## 2. The problem
 
-Many small and growing businesses coordinate operations through a mixture of WhatsApp messages, notebooks, spreadsheets, mobile-money messages, and separate applications. Important information becomes fragmented. Owners struggle to answer basic questions:
+Many small and growing businesses coordinate operations through a mixture of WhatsApp messages, phone calls, notebooks, spreadsheets, mobile-money messages, cash and separate applications. Some keep paper or phone records; others rely on memory or a mix of both. The problem is not that every business has no records. It is that the activity is scattered across channels and is difficult to reconcile into one dependable view. Owners struggle to answer basic questions:
 
 - Which customers have unpaid orders?
 - What stock is running low?
@@ -17,6 +17,14 @@ Many small and growing businesses coordinate operations through a mixture of Wha
 - Which customer needs a follow-up today?
 
 The first product should make these answers easier without forcing a business to replace every tool it already uses.
+
+**Operating reality to design around**
+- Customer enquiries and orders may begin in WhatsApp, phone calls or face-to-face conversations.
+- Money may arrive through cash, MTN MoMo, Airtel Money or a bank transfer. A message or screenshot from a customer is useful evidence, but is not the same as a provider-verified payment.
+- Sales, expenses, stock and supplier debts may be recorded in notebooks, SMS, phone notes or spreadsheets.
+- One owner and a very small team often cover sales, purchasing, stock, customer service and bookkeeping. XiAV should reduce administration rather than add a new job or a large menu system.
+
+XiAV's role is to sit above these existing habits and turn business activity into structured, searchable records. Capture should be possible by voice or simple text first, with channel integrations added only where they reduce work. Every uncertain record should be reviewable. A captured payment report must remain distinct from a verified payment, and recording a sale must not silently create an order, deduct stock or settle an invoice.
 
 ## 3. Initial customer
 
@@ -36,6 +44,16 @@ The MVP will provide one workspace with:
 - **Approvals:** require a person to approve consequential actions before execution.
 
 The first AI capability should be read-only business intelligence: for example, “Which products are running low?” or “Show me orders that need attention.” Later, carefully permissioned actions can be added.
+
+## 5. Channel-first operating layer
+
+XiAV should not ask a shop owner to move every customer into a new chat app or stop using mobile money. The first integration priority is to capture and organize the information that already exists.
+
+- **WhatsApp:** begin with safe click-to-chat sharing and owner-controlled message drafts. Add inbound WhatsApp Business messaging later through an approved business account, explicit consent, webhook verification, duplicate-message protection and human handoff. Do not scrape personal chats or read a phone's private messages.
+- **Mobile money:** support a clear payment record with provider, amount, date, transaction reference and verification state. Manual entry or a customer screenshot is "reported", not "verified". Only a trusted provider status response or reconciled statement can mark a transfer verified.
+- **Informal records:** make voice and text capture faster than opening a spreadsheet. Start with sales, expenses, customer balances, stock receipts and supplier payables; let the owner review extracted details before they are saved.
+- **Small teams:** design around one owner and a few staff, with simple workspace roles and approvals rather than seat-heavy enterprise administration.
+- **Unreliable connectivity:** allow the user to keep working when the network drops, clearly showing what is saved locally, pending sync or confirmed in the database. Never say a write succeeded before the server confirms it.
 
 ## 5. What we will not build first
 
