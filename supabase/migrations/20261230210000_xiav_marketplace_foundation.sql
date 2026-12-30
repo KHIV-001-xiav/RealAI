@@ -78,6 +78,29 @@ with check (
   )
 );
 
+create or replace function private.mark_marketplace_seller_pending()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $function$
+begin
+  update public.business_network_profiles
+    set verification_status = 'pending_review',
+        verified_at = null,
+        verified_by = null,
+        updated_at = now()
+  where organization_id = new.organization_id;
+  return new;
+end;
+$function$;
+
+revoke all on function private.mark_marketplace_seller_pending() from public, anon, authenticated;
+
+create trigger marketplace_verification_submission_updates_profile
+after insert on public.marketplace_seller_verifications
+for each row execute function private.mark_marketplace_seller_pending();
+
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
 values (
   'marketplace-verification-documents',
