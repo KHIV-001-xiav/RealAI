@@ -241,10 +241,31 @@ using (
   )
 );
 
+-- Remove the earlier broad anonymous profile grants and expose only the public
+-- storefront fields plus the flags required by the marketplace RLS predicates.
+revoke select on public.business_network_profiles from anon;
+revoke select (
+  organization_id, public_name, about, country_code, district, city,
+  operating_areas, is_published, accepts_demand, created_at, updated_at,
+  verification_status, verified_at, verified_by
+) on public.business_network_profiles from anon;
 grant select (
   organization_id, public_name, about, country_code, district, city,
-  operating_areas, is_published, accepts_demand, verification_status, verified_at
-) on public.business_network_profiles to anon, authenticated;
+  operating_areas, is_published, accepts_demand, verification_status
+) on public.business_network_profiles to anon;
+
+-- Anonymous storefront visitors need only fields rendered by the public store.
+revoke select on public.storefront_settings from anon;
+revoke select (
+  organization_id, store_slug, store_name, description, whatsapp_phone,
+  currency, is_published, created_at, updated_at
+) on public.storefront_settings from anon;
+grant select (
+  organization_id, store_slug, store_name, description, whatsapp_phone,
+  currency, is_published
+) on public.storefront_settings to anon;
+
+-- Authenticated members retain the existing full workspace access to profiles.
 
 drop policy if exists business_supply_listings_authenticated_read
   on public.business_supply_listings;
