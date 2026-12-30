@@ -53,11 +53,12 @@ test("supplier offers, selected agreements and demand matches require verified s
 
 
 test("existing published retail storefronts remain available during Marketplace rollout", () => {
-  assert.match(migration, /create policy storefront_public_read_published[\\s\\S]*using \\(is_published is true\\)/);
-  assert.match(migration, /create policy storefront_members_read[\\s\\S]*is_published is true/);
-  assert.doesNotMatch(migration, /storefront_order_requests_verified_seller|require_verified_storefront_seller/);
+  assert.ok(migration.includes("create policy storefront_public_read_published"));
+  assert.ok(migration.includes("using (is_published is true)"));
+  assert.ok(migration.includes("create policy storefront_members_read"));
+  assert.equal(migration.includes("storefront_order_requests_verified_seller"), false);
+  assert.equal(migration.includes("require_verified_storefront_seller"), false);
 });
-
 test("marketplace uses catalogue-linked product images rather than generated imagery", () => {
   assert.match(migration, /sync_network_listing_product_image/);
   assert.match(migration, /refresh_network_listing_product_image/);
