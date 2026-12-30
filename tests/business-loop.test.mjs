@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { shouldDraftReorder, pickNextSupplier, reorderQuantityFor, isLeadTimeElapsed } from "../src/lib/reorder/logic.ts";
+import { shouldDraftReorder, pickNextSupplier, reorderQuantityFor, isLeadTimeElapsed, draftedPurchaseOrderCount } from "../src/lib/reorder/logic.ts";
 import { isPublicToken, toPublicDeliveryView, toPublicReceiptView, toPublicTrackView, publicViewLeaksPrivateFields } from "../src/lib/tokens/public-access.ts";
 import { canBuyerConfirm, shouldAutoComplete, moneyInAlreadyRecorded } from "../src/lib/orders/completion.ts";
 import { haversineKm, formatAboutKm, googleMapsDirectionsUrl } from "../src/lib/maps/geo.ts";
@@ -26,6 +26,15 @@ test("reorder drafts only when stock is low, a supplier is linked, and no open o
     { id: "s2", rank: 2, name: "B" },
   ], "s1")?.id, "s2");
   assert.equal(isLeadTimeElapsed({ sentAt: "2026-12-20T00:00:00.000Z", leadTimeDays: 3, now: new Date("2026-12-24T00:00:00.000Z") }), true);
+});
+
+test("supplier reorder RPC counts are accepted only when they are valid non-negative integers", () => {
+  assert.equal(draftedPurchaseOrderCount({ drafted: 3 }), 3);
+  assert.equal(draftedPurchaseOrderCount({ drafted: 0 }), 0);
+  assert.equal(draftedPurchaseOrderCount({ drafted: -1 }), null);
+  assert.equal(draftedPurchaseOrderCount({ drafted: 1.5 }), null);
+  assert.equal(draftedPurchaseOrderCount({ drafted: "3" }), null);
+  assert.equal(draftedPurchaseOrderCount(null), null);
 });
 
 test("public tokens must be unguessable hex and views drop private fields", () => {
