@@ -36,7 +36,7 @@ test("verification evidence stays private and tied to the submitting workspace u
   assert.match(migration, /marketplace-verification-document-missing/);
   assert.match(migration, /\(storage\.foldername\(name\)\)\[2\] = \(select auth\.uid\(\)\)::text/);
   assert.match(sellerActions, /marketplace-verification-documents/);
-  assert.match(sellerActions, /maxFileBytes = 8 \* 1024 \* 1024/);
+  assert.match(sellerActions, /maxFileBytes = 4 \* 1024 \* 1024/);
 });
 
 test("only the founder review action can approve and set a seller as verified", () => {
