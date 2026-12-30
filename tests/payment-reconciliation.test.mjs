@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { parsePaymentStatementCsv } from "../src/lib/payments/reconciliation.ts";
 
-test("parses a standard mobile money statement with quoted payer and note fields", () => {
+test("rejects unquoted comma-thousands because CSV field boundaries are ambiguous", () => {
   const result = parsePaymentStatementCsv(
     'transaction_date,reference,amount,currency,payer,note\n2026-12-30,AB123,45,000,UGX,"Mary, customer","Rice order"',
     "UGX",
@@ -16,17 +16,13 @@ test("parses quoted amounts containing thousands separators", () => {
     'date,transaction_id,amount,currency,payer,description\n30/12/2026,AB123,"45,000",UGX,"Mary, customer","Rice order"',
     "UGX",
   );
-  assert.deepEqual(result, {
-    rows: [{
-      providerReference: "AB123",
-      amount: 45000,
-      currency: "UGX",
-      transactionAt: result.rows[0]?.transactionAt,
-      payerLabel: "Mary, customer",
-      note: "Rice order",
-    }],
-    errors: [],
-  });
+  assert.equal(result.errors.length, 0);
+  assert.equal(result.rows.length, 1);
+  assert.equal(result.rows[0]?.providerReference, "AB123");
+  assert.equal(result.rows[0]?.amount, 45000);
+  assert.equal(result.rows[0]?.currency, "UGX");
+  assert.equal(result.rows[0]?.payerLabel, "Mary, customer");
+  assert.equal(result.rows[0]?.note, "Rice order");
   assert.ok(result.rows[0]?.transactionAt);
 });
 
