@@ -34,7 +34,14 @@ export default async function FounderAccountsPage() {
 
   try {
     const admin = createPlatformAdminClient();
-    const authUsers = [];
+    const authUsers: Array<{
+      id: string;
+      email?: string;
+      created_at?: string;
+      last_sign_in_at?: string;
+      email_confirmed_at?: string;
+      banned_until?: string | null;
+    }> = [];
     for (let page = 1; page <= 20; page += 1) {
       const result = await admin.auth.admin.listUsers({ page, perPage: 1000 });
       if (result.error) throw result.error;
