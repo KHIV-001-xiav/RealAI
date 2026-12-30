@@ -41,6 +41,7 @@ export default async function HomePage() {
         </Link>
         <div className="landing-nav-actions">
           <Link className="landing-feature-link" href="#features">{messages.landing.explore}</Link>
+          <Link className="landing-feature-link" href="/feedback">Feedback</Link>
           <LanguageGlobe />
           <Link className="nav-login" href="/login">{messages.landing.signIn}</Link>
           <Link className="button button-primary button-small" href="/signup">
@@ -182,6 +183,7 @@ export default async function HomePage() {
           <Image src="/xiav-primary-logo.webp" alt="XiAV" width={112} height={40} unoptimized />
         </Link>
         <span>{messages.landing.version}</span>
+        <Link href="/feedback">Share feedback</Link>
         <Link href="/login">{messages.landing.signIn}</Link>
       </footer>
     </main>
