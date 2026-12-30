@@ -13,13 +13,13 @@ export default async function PaymentStatusPage({
   const { id } = await params;
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id)) notFound();
 
-  let attempt: { id: string; organization_id: string; order_id: string; amount: number | string; currency: string; status: string } | null = null;
+  let attempt: { id: string; organization_id: string; order_id: string; provider: "pesapal" | "flutterwave"; amount: number | string; currency: string; status: string } | null = null;
   let order: { order_number: string; payment_status: string } | null = null;
   let business: { name: string } | null = null;
   try {
     const admin = createPaymentAdminClient();
     const result = await admin.from("payment_attempts")
-      .select("id,organization_id,order_id,amount,currency,status")
+      .select("id,organization_id,order_id,provider,amount,currency,status")
       .eq("id", id)
       .maybeSingle();
     attempt = result.data;
@@ -36,6 +36,7 @@ export default async function PaymentStatusPage({
   }
   if (!attempt || !order || !business) notFound();
 
+  const providerName = attempt.provider === "flutterwave" ? "Flutterwave" : "Pesapal";
   const paid = attempt.status === "completed" && order.payment_status === "paid";
   const businessMarkedPaid = order.payment_status === "paid" && attempt.status !== "completed";
   const needsHelp = attempt.status === "reversed" || attempt.status === "under_review" ||
@@ -55,13 +56,13 @@ export default async function PaymentStatusPage({
         <strong>{formatMoney(Number(attempt.amount), attempt.currency)}</strong>
         <p>
           {paid
-            ? "Pesapal confirmed this transaction and XiAV recorded the order as paid."
+            ? providerName + " confirmed this transaction and XiAV recorded the order as paid."
             : businessMarkedPaid
               ? "The business has marked this order as paid. Do not pay again through this link; contact the business if you need confirmation."
               : needsHelp
                 ? "The order or payment provider reported a reversal, partial payment or mismatch that needs the business to review. Do not pay again until the business confirms."
                 : failed
-                  ? "Pesapal did not complete this transaction. Contact the business before trying again."
+                  ? providerName + " did not complete this transaction. Contact the business before trying again."
                   : "XiAV has not received a completed payment confirmation yet. Do not pay again while this status is pending."}
         </p>
         <Link href="/">Return to XiAV</Link>
