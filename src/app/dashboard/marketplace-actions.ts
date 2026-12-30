@@ -8,7 +8,7 @@ import { isSupabaseConfigured } from "@/lib/supabase/env";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const allowedTypes = new Set(["application/pdf", "image/jpeg", "image/png", "image/webp"]);
-const maxFileBytes = 8 * 1024 * 1024;
+const maxFileBytes = 4 * 1024 * 1024;
 
 function text(formData: FormData, key: string): string {
   const value = formData.get(key);
