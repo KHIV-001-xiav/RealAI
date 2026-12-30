@@ -59,7 +59,7 @@ XiAV should not ask a shop owner to move every customer into a new chat app or s
 
 - A full accounting or banking system.
 - Autonomous payments or lending decisions.
-- A marketplace for every African industry.
+- A broad marketplace for every African industry before the first buyer and supplier workflows are validated.
 - A collection of disconnected AI chatbots.
 - Complex integrations before the core workflow is useful.
 
@@ -112,3 +112,15 @@ The first network milestone uses transparent deterministic ranking. A later AI l
 - Buyer contact details remain private until a separate, explicit contact-sharing step is implemented.
 - A match or quotation is not an order, payment, reservation or delivery commitment.
 - Business verification, reviews, dispute handling, messaging, payments and logistics each require their own evidence, permissions and safeguards.
+
+## 10. One business system, one connected marketplace
+
+XiAV serves two connected jobs:
+
+- **Business operating system:** each seller tracks customers, products, stock, orders, sales, expenses, payments, suppliers, staff and daily decisions in one workspace. The AI reads authorised business records, prepares work and waits for approval before consequential changes.
+- **Marketplace:** buyers discover published supply, describe demand, compare quotations and create trade agreements with sellers. Marketplace activity should flow into each seller's existing orders, inventory and payment records, rather than creating a disconnected second business system.
+
+The same payment layer should serve storefront orders and marketplace trades. Each seller connects its own approved merchant account. Buyers see only methods enabled for that seller, market and currency. An order is marked paid only after the provider confirms it server-to-server. A buyer-confirmed marketplace trade creates a seller-side unpaid order; payment, dispatch and receipt remain separate states. XiAV does not pool customer funds or pay out suppliers in this phase.
+
+Start with retailers and wholesalers in Uganda, then validate Kenya and wider East African payment and trade flows with real businesses. Uganda checkout should route UGX to enabled MTN MoMo/Airtel Money and card options; Kenyan M-Pesa belongs to KES checkout, not a UGX payment link. Expand by country and provider capability rather than assuming all African markets share one payment rail.
+

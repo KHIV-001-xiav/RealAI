@@ -280,7 +280,7 @@ export async function runXiAVAgent(input: {
       "When the owner asks you to change records, look up the real matching records first, then call the matching prepare tool. Those tools only create a pending approval request. Never claim the action is complete until a later tool result says it was executed.",
       "For a new customer order, identify the exact active customer if one is named and resolve every requested product to one exact active product in this workspace. If any name is missing or ambiguous, ask a short clarification and do not queue a partial order. Call prepareCreateOrder only after all requested product names and positive quantities are clear. Describe the prepared order as a DRAFT. Creating a draft does not reduce stock or collect money; a separate prepareConfirmOrder approval is required to confirm the sale and update stock.",
       "When the owner explicitly asks what to reorder or asks you to prepare supplier purchase orders for low stock, first use getInventorySummary when stock facts are needed, then call draftLowStockPurchaseOrders only after the owner asks you to prepare the supplier orders. It prepares orders only for active products at or below their reorder level with an active preferred supplier and no existing open purchase order. It creates pending approvals; it does not send anything, contact suppliers, reserve stock, or spend money. Never say an order was sent until an authorised person approves it and XiAV confirms successful sending.",
-      "For payment links, call prepareCreatePaymentLink only when the owner clearly asks to create a link for a specific existing confirmed unpaid order. Use SANDBOX by default. Use LIVE only when the same instruction explicitly asks for a live, real, or production payment link. Never create a link when the owner only asks whether an order has been paid or asks to check payment status. Always state the order number, amount and sandbox/live mode. A payment link is not a payment and is never sent automatically; payment is marked paid only after Pesapal verifies it server-to-server.",
+      "For payment links, call prepareCreatePaymentLink only when the owner clearly asks to create a link for a specific existing confirmed unpaid order. Use SANDBOX by default. Use LIVE only when the same instruction explicitly asks for a live, real, or production payment link. Never create a link when the owner only asks whether an order has been paid or asks to check payment status. Always state the order number, amount and sandbox/live mode. A payment link is not a payment and is never sent automatically; payment is marked paid only after the selected provider verifies it server-to-server.",
       "If a prepare tool cannot queue an approval, say so clearly and tell the owner to use the matching XiAV form. Do not imply that a proposal is already saved.",
       "Mention when a report is incomplete or limited to a sample. Keep sensitive customer details to the minimum needed; do not reveal phone numbers or email addresses.",
       "Prefer short answers, show a simple calculation when money is involved, and distinguish recorded facts from recommendations.",
@@ -998,16 +998,17 @@ export async function runXiAVAgent(input: {
       }),
       prepareCreatePaymentLink: tool({
         description: "Prepare a Pesapal hosted payment link for an existing confirmed, unpaid order. Sandbox is the default. Use live only when the owner explicitly asks for a live or real payment link. This queues approval and does not create or send a link yet.",
-        inputSchema: jsonSchema<{ orderNumber: string; environment?: "sandbox" | "live" }>({
+        inputSchema: jsonSchema<{ orderNumber: string; environment?: "sandbox" | "live"; provider?: "pesapal" | "flutterwave" }>({
           type: "object",
           properties: {
             orderNumber: { type: "string", minLength: 3, maxLength: 80 },
             environment: { type: "string", enum: ["sandbox", "live"] },
+            provider: { type: "string", enum: ["pesapal", "flutterwave"] },
           },
           required: ["orderNumber"],
           additionalProperties: false,
         }),
-        execute: async ({ orderNumber, environment }) => {
+        execute: async ({ orderNumber, environment, provider }) => {
           const { data: order, error: orderError } = await supabase.from("orders")
             .select("id,order_number,status,payment_status,total_amount,currency")
             .eq("organization_id", workspace.id)
@@ -1034,38 +1035,72 @@ export async function runXiAVAgent(input: {
           }
           const selectedEnvironment = environmentChoice.environment;
 
+          let selectedProvider: "pesapal" | "flutterwave" | null = null;
           try {
             const admin = createPaymentAdminClient();
-            const { data: connection, error: connectionError } = await admin.from("payment_connections")
-              .select("organization_id")
+            const { data: connections, error: connectionError } = await admin.from("payment_connections")
+              .select("provider")
               .eq("organization_id", workspace.id)
-              .eq("provider", "pesapal")
               .eq("environment", selectedEnvironment)
               .eq("status", "active")
-              .eq("enabled", true)
-              .maybeSingle();
+              .eq("enabled", true);
             if (connectionError) {
-              return { queued: false, error: "XiAV could not check this business's Pesapal connection. Nothing was prepared." };
+              return { queued: false, error: "XiAV could not check this business's payment connections. Nothing was prepared." };
             }
-            if (!connection) {
+
+            const activeProviders = Array.from(new Set(
+              (connections ?? [])
+                .map((row) => row.provider)
+                .filter((value): value is "pesapal" | "flutterwave" => value === "pesapal" || value === "flutterwave"),
+            ));
+            const promptedProvider = provider ??
+              (/\bflutterwave\b/i.test(prompt) ? "flutterwave" :
+                /\bpesapal\b/i.test(prompt) ? "pesapal" : undefined);
+
+            if (promptedProvider && !activeProviders.includes(promptedProvider)) {
               return {
                 queued: false,
-                error: "This business has no active Pesapal " + selectedEnvironment + " account. Connect its " + selectedEnvironment + " account in Payments first. Nothing was prepared.",
+                error: "This business has no active " + promptedProvider + " " + selectedEnvironment +
+                  " account. Connect it in Payments first. Nothing was prepared.",
+              };
+            }
+
+            selectedProvider = promptedProvider ??
+              (currency === "KES" && activeProviders.includes("flutterwave") ? "flutterwave" :
+                currency === "UGX" && activeProviders.includes("pesapal") ? "pesapal" :
+                  activeProviders[0] ?? null);
+
+            if (!selectedProvider) {
+              return {
+                queued: false,
+                error: "This business has no active payment gateway in " + selectedEnvironment +
+                  ". Connect Pesapal or Flutterwave in Payments first. Nothing was prepared.",
+              };
+            }
+
+            if (/\bmpesa\b|m-pesa/i.test(prompt) && currency !== "KES") {
+              return {
+                queued: false,
+                error: "M-Pesa is a KES payment option. This order is " + currency +
+                  "; XiAV will not offer M-Pesa on the wrong currency.",
               };
             }
           } catch {
             return { queued: false, error: "XiAV payment services are not configured for this business yet. Nothing was prepared." };
           }
 
+          const providerName = selectedProvider === "flutterwave" ? "Flutterwave" : "Pesapal";
           const amountLabel = amount.toLocaleString("en-UG") + " " + currency;
           return queueApproval({
             supabase, workspace, userId, pending: pendingApprovals,
             actionType: "create_payment_link",
-            title: "Create " + selectedEnvironment + " payment link for " + order.order_number,
+            title: "Create " + providerName + " " + selectedEnvironment + " payment link for " + order.order_number,
             explanation: selectedEnvironment === "live"
-              ? "LIVE payment request for " + amountLabel + ". After approval, XiAV will create a hosted checkout link. The customer can then make a real payment through this business's Pesapal account. XiAV will not send the link automatically."
-              : "SANDBOX test link for " + amountLabel + ". After approval, XiAV will create a Pesapal test checkout link. This does not collect real money, and XiAV will not send the link automatically.",
-            payload: { orderId: order.id, environment: selectedEnvironment },
+              ? "LIVE payment request for " + amountLabel + " through this business's " + providerName +
+                " merchant account. The customer's available Mobile Money and card methods depend on country, currency and merchant approval. XiAV will not send the link automatically."
+              : "SANDBOX test link for " + amountLabel + " through " + providerName +
+                ". This does not collect real money, and XiAV will not send the link automatically.",
+            payload: { orderId: order.id, environment: selectedEnvironment, provider: selectedProvider },
           });
         },
       }),

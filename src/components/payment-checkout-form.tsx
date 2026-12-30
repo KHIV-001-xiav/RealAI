@@ -1,19 +1,21 @@
 "use client";
 
 import { useState } from "react";
-import { startPublicPesapalCheckout } from "@/app/dashboard/payment-actions";
+import { startPublicPaymentCheckout } from "@/app/dashboard/payment-actions";
 
 export function PaymentCheckoutForm({
   token,
   initialName,
   initialPhone,
   initialEmail,
+  providerName = "secure payment provider",
   resumeOnly = false,
 }: {
   token: string;
   initialName: string;
   initialPhone: string;
   initialEmail: string;
+  providerName?: string;
   resumeOnly?: boolean;
 }) {
   const [name, setName] = useState(initialName);
@@ -28,7 +30,7 @@ export function PaymentCheckoutForm({
     setBusy(true);
     setMessage("");
     try {
-      const result = await startPublicPesapalCheckout({
+      const result = await startPublicPaymentCheckout({
         token,
         customerName: name,
         customerPhone: phone,
@@ -50,7 +52,7 @@ export function PaymentCheckoutForm({
     <form className="public-store-request-form" onSubmit={pay}>
       <div>
         <p className="eyebrow">CUSTOMER DETAILS</p>
-        <h2>{resumeOnly ? "Return to Pesapal secure checkout" : "Where can Pesapal reach you?"}</h2>
+        <h2>{resumeOnly ? "Return to " + providerName + " checkout" : "Where can the payment provider reach you?"}</h2>
         <p className="muted">Use a phone number or email address for this payment.</p>
       </div>
       <label className="field">
@@ -67,10 +69,10 @@ export function PaymentCheckoutForm({
       </label>
       {message && <p className="inline-notice error-notice" role="alert">{message}</p>}
       <button className="button button-primary public-store-submit" type="submit" disabled={busy}>
-        {busy ? "Connecting to Pesapal…" : resumeOnly ? "Return to existing checkout" : "Continue to secure payment"}
+        {busy ? "Preparing secure checkout…" : resumeOnly ? "Return to existing checkout" : "Continue to secure payment"}
       </button>
       <p className="field-help">
-        Payment details are entered on Pesapal's secure hosted checkout. XiAV never asks for a card number, CVV or wallet PIN.
+        Payment details are entered on the provider's secure hosted checkout. XiAV never asks for a card number, CVV or wallet PIN.
       </p>
     </form>
   );

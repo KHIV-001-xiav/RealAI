@@ -30,7 +30,18 @@ test("payment link approvals require a valid order and explicit environment", ()
   assert.deepEqual(validateApprovalPayload("create_payment_link", {
     orderId: validOrderId,
     environment: "live",
+    provider: "flutterwave",
   }), { ok: true });
+  assert.deepEqual(validateApprovalPayload("create_payment_link", {
+    orderId: validOrderId,
+    environment: "sandbox",
+    provider: "pesapal",
+  }), { ok: true });
+  assert.equal(validateApprovalPayload("create_payment_link", {
+    orderId: validOrderId,
+    environment: "sandbox",
+    provider: "unsupported",
+  }).ok, false);
   assert.equal(validateApprovalPayload("create_payment_link", {
     orderId: "not-an-id",
     environment: "sandbox",

@@ -19,6 +19,7 @@ export default async function PublicPaymentPage({
     id: string;
     organization_id: string;
     order_id: string;
+    provider: "pesapal" | "flutterwave";
     amount: number | string;
     currency: string;
     status: string;
@@ -35,7 +36,7 @@ export default async function PublicPaymentPage({
     const admin = createPaymentAdminClient();
     const { data } = await admin
       .from("payment_attempts")
-      .select("id,organization_id,order_id,amount,currency,status,customer_name,customer_phone,customer_email,expires_at")
+      .select("id,organization_id,order_id,provider,amount,currency,status,customer_name,customer_phone,customer_email,expires_at")
       .eq("public_token_hash", hashPublicPaymentToken(token))
       .maybeSingle();
     attempt = data;
@@ -62,6 +63,7 @@ export default async function PublicPaymentPage({
   }
 
   if (!attempt || !order || !business) notFound();
+  const providerName = attempt.provider === "flutterwave" ? "Flutterwave" : "Pesapal";
   const expired = attempt.status !== "pending" && (
     new Date(attempt.expires_at).getTime() <= Date.now() || attempt.status === "expired"
   );
@@ -122,26 +124,28 @@ export default async function PublicPaymentPage({
           <>
             <div className="public-store-result">
               <strong>Payment processing</strong>
-              <p>Pesapal is still processing this payment. You can return to the same secure checkout below. Do not start a second payment.</p>
+              <p>{providerName} is still processing this payment. You can return to the same secure checkout below. Do not start a second payment.</p>
             </div>
             <PaymentCheckoutForm
               token={token}
               initialName={attempt.customer_name}
               initialPhone={attempt.customer_phone ?? ""}
               initialEmail={attempt.customer_email ?? ""}
+              providerName={providerName}
               resumeOnly
             />
           </>
         ) : (
           <>
             <p className="muted">
-              Continue to Pesapal's hosted checkout. Available Mobile Money and card methods depend on the business's verified Pesapal account.
+              Continue to {providerName}'s secure hosted checkout. Available payment methods depend on the business's verified merchant account and the order currency.
             </p>
             <PaymentCheckoutForm
               token={token}
               initialName={attempt.customer_name}
               initialPhone={attempt.customer_phone ?? ""}
               initialEmail={attempt.customer_email ?? ""}
+              providerName={providerName}
             />
           </>
         )}

@@ -82,3 +82,24 @@ export function createPublicPaymentToken(): string {
 export function hashPublicPaymentToken(token: string): string {
   return createHash("sha256").update(token, "utf8").digest("hex");
 }
+
+/**
+ * Flutterwave's single secret key uses the same authenticated-encryption
+ * envelope as legacy Pesapal credentials, without exposing it to clients.
+ */
+export function encryptFlutterwaveCredentials(secretKey: string): string {
+  return encryptPaymentCredentials({ consumerKey: "FLUTTERWAVE", consumerSecret: secretKey });
+}
+
+export function decryptFlutterwaveCredentials(envelope: string): string {
+  const credentials = decryptPaymentCredentials(envelope);
+  if (credentials.consumerKey !== "FLUTTERWAVE" || !credentials.consumerSecret) {
+    throw new Error("Stored Flutterwave credentials are invalid.");
+  }
+  return credentials.consumerSecret;
+}
+
+export function hashFlutterwaveWebhookSecret(secret: string): string {
+  if (!secret || secret.length > 512) throw new Error("Enter a valid Flutterwave webhook secret hash.");
+  return createHash("sha256").update(secret, "utf8").digest("hex");
+}

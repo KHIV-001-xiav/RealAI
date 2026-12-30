@@ -1,9 +1,9 @@
 # XiAV Payments Milestone
 
-**Status:** application and database foundation implemented; merchant onboarding and live activation remain gated. No customer payment has been collected by XiAV yet.  
-**Initial market:** Uganda.  
+**Status:** Pesapal and Flutterwave hosted-checkout adapters are implemented; merchant onboarding, gateway-specific sandbox tests and live activation remain gated. No customer payment has been collected by XiAV yet.  
+**Initial market:** Uganda, designed for country/currency-specific expansion across East Africa.  
 **Primary model:** each business is the merchant of record and receives settlement into its own payment-provider merchant account.  
-**First provider to validate:** Pesapal hosted checkout.
+**Gateway model:** seller-owned Pesapal or Flutterwave connections; customer methods depend on merchant approval, currency and provider availability.
 
 ## 1. The customer experience
 
@@ -13,10 +13,10 @@ XiAV must not ask a customer to pay an unconfirmed estimate. The current storefr
 2. The business reviews the request, confirms quantities, product availability, delivery or collection terms, and the final payable amount.
 3. The business confirms the order using the existing order lifecycle. The business can then create a payment request for that confirmed order.
 4. XiAV creates a random, unguessable, expiring payment URL. The business shares it with the customer using its existing contact channel. The first release does not assume an SMS or WhatsApp messaging integration.
-5. The customer opens the mobile-friendly payment page, reviews the business name, order reference, amount and currency, and chooses a payment method offered by that merchant's Pesapal account.
-6. The customer is redirected to Pesapal's hosted checkout. XiAV never collects or stores card numbers, CVV or wallet PINs.
-7. Pesapal sends an asynchronous notification. XiAV uses the notification only to locate the transaction, then asks Pesapal's server API for the authoritative transaction status.
-8. XiAV marks an order paid only after the server-side status is completed and the provider's merchant reference, XiAV order reference, amount and currency all match the expected values.
+5. The customer opens the mobile-friendly payment page, reviews the business name, order reference, amount and currency. The business chooses an active gateway when preparing the request; the hosted provider page shows the methods available to that merchant and currency.
+6. The customer is redirected to the provider's hosted checkout. XiAV never collects or stores card numbers, CVV or wallet PINs.
+7. Pesapal IPN or Flutterwave webhook/callback events are treated only as signals. XiAV asks the relevant provider's server API for the authoritative transaction status.
+8. XiAV marks an order paid only after server-side verification confirms a successful status and matching merchant reference, transaction ID, amount and currency.
 9. XiAV records the verified transaction, adds an audit event and makes a receipt available to the customer and business.
 
 A return to XiAV's success page is not proof of payment. A customer closing the browser, a delayed notification or a provider redirect must never mark an order paid.
@@ -25,19 +25,20 @@ A return to XiAV's success page is not proof of payment. A customer closing the 
 
 The initial Uganda checkout should expose only methods actually enabled for the connected merchant account:
 
-- **MTN Mobile Money**
-- **Airtel Money**
-- **Visa and Mastercard**
+- **Uganda (UGX):** MTN MoMo and Airtel Money through an enabled Pesapal or Flutterwave merchant account; Visa/Mastercard through the merchant's enabled card route.
+- **Kenya (KES):** M-Pesa through Flutterwave's Kenya payment option, and cards where enabled. Do not show M-Pesa for UGX checkout.
+- **Tanzania/Rwanda:** country-specific mobile-money methods only when the provider and merchant account enable them for TZS/RWF.
+- **Lyca-issued Mastercard and other bank cards:** use the ordinary card option; issuer permissions, online/international settings and any 3-D Secure challenge still apply.
 - **Cash on delivery or collection**, only when the business enables it. This is a manual collection workflow and must not be shown as an online payment confirmation.
 
 The gateway and merchant account determine which electronic methods are available. XiAV must not promise every method for every merchant, customer or transaction. The UI should hide unavailable methods and show the supported currency before payment begins.
 
-The first online gateway to validate is Pesapal because its Uganda business offering advertises Mobile Money and card acceptance and it publishes an API v3 hosted-checkout flow. This is a provider-selection decision, not proof that any XiAV merchant account has been approved or activated. Confirm onboarding eligibility, KYC, settlement timing, supported currencies, fees, refund handling and support with Pesapal and the pilot businesses before production.
+Pesapal remains an important Uganda option for MTN/Airtel Mobile Money and cards. Flutterwave is added as a second hosted-checkout connector, with a country/currency payment-method map (UGX local mobile money and cards; KES M-Pesa and cards). These are provider capabilities, not proof that a particular XiAV merchant is approved or every method is active. Confirm onboarding eligibility, KYC, settlement timing, supported currencies, fees, refund handling and support with each provider and pilot business before production.
 
 ## 3. Merchant ownership and settlement
 
 - Each business connects its own verified payment-provider merchant account.
-- Each business's Pesapal credentials and IPN registration belong to that business and must be scoped to its XiAV workspace.
+- Each business's Pesapal credentials/IPN registration or Flutterwave secret key/webhook hash belongs to that business and must be scoped to its XiAV workspace and environment.
 - The customer pays the business merchant account. XiAV does not receive pooled funds, hold funds, split payouts, run escrow or promise seller settlement.
 - XiAV must not collect a business's consumer key or secret through an ordinary storefront form or send it to a browser/mobile client.
 - Only authorised workspace owners/admins can add, rotate, test or disconnect payment credentials. Managers and staff may see safe connection status and payment outcomes only when the workspace role permits it.
@@ -45,9 +46,9 @@ The first online gateway to validate is Pesapal because its Uganda business offe
 
 This model keeps the early product focused on checkout and payment records. A marketplace settlement/split-payment model would create materially different merchant vetting, dispute, chargeback, refund and regulatory responsibilities and is not part of this milestone.
 
-## 4. Proposed application and data boundaries
+## 4. Application and data boundaries
 
-Build a provider-neutral interface (for example, `createCheckout`, `registerNotificationUrl`, `getTransactionStatus`, and, later, `requestRefund`). Implement Pesapal first; do not spread Pesapal-specific API shapes through order components.
+Use a provider-neutral checkout entry point at the order/payment layer. Provider-specific API shapes remain inside their server adapters: Pesapal API v3 or Flutterwave V3 hosted checkout, callbacks and transaction verification. The current implementation keeps one active checkout attempt per order at a time, regardless of gateway; a new attempt can only be created after the prior attempt reaches a terminal state or an unused link expires.
 
 Proposed persistence concepts:
 
@@ -93,7 +94,23 @@ Pesapal documentation:
 
 Verify the current endpoint paths, request fields, API versions and provider requirements against the documentation when coding. Do not copy sandbox credentials into production configuration.
 
-## 6. Security, tenant isolation and operational safeguards
+
+## 6. Flutterwave V3 integration rules
+
+- Use the merchant's server-only secret key; encrypt it with the same authenticated-encryption envelope used for other provider credentials.
+- Save a hash of the merchant-configured webhook Secret Hash. The public webhook route validates the incoming `verif-hash` header against the stored workspace/environment hash.
+- Submit a hosted checkout using the XiAV merchant reference, fixed order amount/currency, buyer contact details, and an HTTPS callback URL.
+- Select checkout methods by order currency: UGX uses the Uganda mobile-money option plus cards; KES uses M-Pesa plus cards; TZS/RWF use their documented local mobile-money options plus cards; other currencies default to cards unless provider coverage is validated.
+- Treat browser redirects and webhook payloads as signals only. Query Flutterwave's transaction verification endpoint server-side and check transaction ID, tx_ref, status, amount and currency before an order is marked paid.
+- Keep provider secret keys and webhook Secret Hashes out of client bundles, URLs, logs and mobile app configuration.
+
+Flutterwave references:
+- [V3 Standard hosted checkout](https://developer.flutterwave.com/docs/collecting-payments/standard)
+- [Verify a transaction](https://developer.flutterwave.com/docs/transaction-verification)
+- [Webhooks](https://developer.flutterwave.com/docs/webhooks)
+- [Supported payment methods and currencies](https://developer.flutterwave.com/docs/payment-methods)
+
+## 7. Security, tenant isolation and operational safeguards
 
 - Keep all payment provider requests on the server. No provider secret or encryption key may use a `NEXT_PUBLIC_` environment variable or be bundled into the mobile application.
 - Encrypt merchant credentials at rest using an authenticated-encryption scheme with a key held outside the database. Fail closed if encryption configuration is absent or invalid.
@@ -107,7 +124,7 @@ Verify the current endpoint paths, request fields, API versions and provider req
 - Define support procedures for delayed, duplicate, reversed, disputed and incorrectly attributed payments before the pilot.
 - Refunds and partial payments require their own verified provider workflows and ledger model; do not simulate them by manually changing an order's payment status.
 
-## 7. Release stages and acceptance criteria
+## 8. Release stages and acceptance criteria
 
 ### A. Sandbox foundation
 - A business can save/test its sandbox merchant connection without exposing the secret.
@@ -134,7 +151,7 @@ Verify the current endpoint paths, request fields, API versions and provider req
 - Launch behind a feature flag; enable only for a business whose connection passes all checks.
 - Monitor payment failures, pending duration, webhook retries, mismatches and duplicate events; provide a clear manual support path.
 
-## 8. Explicitly out of scope for the first release
+## 9. Explicitly out of scope for the first release
 
 - XiAV acting as merchant of record, pooled collections, split settlement or escrow.
 - Automatic transfers to suppliers, riders or other businesses.
@@ -144,10 +161,10 @@ Verify the current endpoint paths, request fields, API versions and provider req
 - Automatic order fulfilment after payment.
 - Claims that all payment methods are available to all merchants or countries.
 
-## 9. Current implementation boundary
+## 10. Current implementation boundary
 
 The current XiAV storefront accepts an order request; the business can accept it and create a draft order. The current `record_order_payment` operation is a manual payment-status update and does not collect money.
 
-The feature branch now contains the Pesapal API v3 adapter, server-side credential encryption, workspace-scoped merchant connections, public expiring payment links, hosted checkout pages, callback/IPN verification, payment attempt/event storage, and a server-only database function that can mark an order paid only after the provider's verified result matches the saved tracking reference, merchant reference, amount and currency. The additive payment schema has been applied to the active XiAV Supabase project. Its payment tables have RLS enabled and no browser-role policies; only the server service role receives table access and permission to execute the payment verification function.
+The current application contains the Pesapal API v3 and Flutterwave V3 hosted-checkout adapters, server-side credential encryption, workspace-scoped merchant connections, expiring payment links, provider callbacks/webhooks, payment attempt/event storage, and server-only verification functions that can mark an order paid only after the provider's verified transaction matches its merchant reference, transaction ID, amount and currency. The checkout is attached to the seller's confirmed order. In the Trade Network, buyer confirmation currently creates a supplier-side unpaid order; the supplier can request payment against that order using the seller's connected gateway. A direct in-marketplace buyer Pay action and native mobile payment-control parity remain follow-up work. The additive payment schema has been applied to the active XiAV Supabase project. Its payment tables have RLS enabled and no browser-role policies; only the server service role receives table access and permission to execute the payment verification function.
 
-The Vercel project already has a server-only `XIAV_PAYMENT_ENCRYPTION_KEY`. The remaining platform setup is to add the Supabase secret key (`SUPABASE_SECRET_KEY`, or legacy `SUPABASE_SERVICE_ROLE_KEY`) as a Sensitive server-only Preview and Production environment variable, deploy the code, and connect a business's Pesapal sandbox credentials from `/dashboard/payments`. Do not put either key in a `NEXT_PUBLIC_*` variable or Git. A sandbox transaction is a test against Pesapal's demo merchant; it is not a settlement to a real business. Production activation still requires each business's approved Pesapal merchant account, production credentials, production IPN registration and end-to-end live verification.
+The Vercel project already has its server-only payment encryption key and Supabase server credential configured. Keep both server-only; do not put either in a `NEXT_PUBLIC_*` variable or Git. The Flutterwave database migration must be applied in production before deploying this connector. A business owner/admin then connects the seller's Pesapal or Flutterwave sandbox account from `/dashboard/payments`, configures the provider notification URL, and runs provider sandbox transactions. A sandbox transaction is not a settlement to a real business. Production activation still requires each business's approved merchant account, live credentials, webhook/IPN registration and end-to-end live verification.

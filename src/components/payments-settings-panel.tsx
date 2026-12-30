@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, useTransition } from "react";
+import { useEffect, useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { PaymentReconciliationPanel } from "@/components/payment-reconciliation-panel";
 import type { ReconciliationProvider } from "@/lib/payments/reconciliation";
@@ -10,11 +10,14 @@ import {
   renewCreatedPaymentLink,
   refreshPaymentAttemptStatus,
   savePesapalConnection,
+  saveFlutterwaveConnection,
+  disableFlutterwaveConnection,
 } from "@/app/dashboard/payment-actions";
 
 type Workspace = { id: string; name: string; role: string; currency: string };
 type Connection = {
   organization_id: string;
+  provider: "pesapal" | "flutterwave";
   environment: "sandbox" | "live";
   status: "active" | "disabled";
   enabled: boolean;
@@ -51,6 +54,7 @@ type PaymentReport = {
 
 type PaymentAttempt = {
   id: string;
+  provider: "pesapal" | "flutterwave";
   organization_id: string;
   order_id: string;
   order_number: string;
@@ -98,6 +102,9 @@ export function PaymentsSettingsPanel({
   const [paymentEnvironment, setPaymentEnvironment] = useState<"sandbox" | "live">("sandbox");
   const [consumerKey, setConsumerKey] = useState("");
   const [consumerSecret, setConsumerSecret] = useState("");
+  const [flutterwaveSecretKey, setFlutterwaveSecretKey] = useState("");
+  const [flutterwaveWebhookSecret, setFlutterwaveWebhookSecret] = useState("");
+  const [paymentProvider, setPaymentProvider] = useState<"pesapal" | "flutterwave">("pesapal");
   const [notice, setNotice] = useState("");
   const [noticeError, setNoticeError] = useState(false);
   const [paymentLink, setPaymentLink] = useState("");
@@ -112,8 +119,24 @@ export function PaymentsSettingsPanel({
     [orders, workspaceId],
   );
   const visibleConnections = connections.filter((item) => item.organization_id === workspaceId);
+  const uniqueEnabledProviders = useMemo(
+    () => Array.from(new Set(
+      connections
+        .filter((item) => item.organization_id === workspaceId &&
+          item.environment === paymentEnvironment &&
+          item.enabled && item.status === "active")
+        .map((item) => item.provider),
+    )),
+    [connections, workspaceId, paymentEnvironment],
+  );
   const visibleAttempts = attempts.filter((item) => item.organization_id === workspaceId);
   const visibleReports = reports.filter((item) => item.organization_id === workspaceId);
+
+  useEffect(() => {
+    if (uniqueEnabledProviders.length > 0 && !uniqueEnabledProviders.includes(paymentProvider)) {
+      setPaymentProvider(uniqueEnabledProviders[0]);
+    }
+  }, [uniqueEnabledProviders, paymentProvider]);
 
   function showMessage(message: string, failed = false) {
     setNotice(message);
@@ -144,13 +167,37 @@ export function PaymentsSettingsPanel({
     });
   }
 
-  function disableAccount(connectionEnvironment: "sandbox" | "live") {
-    if (!window.confirm("Disable online payments for this business in the " + connectionEnvironment + " environment?")) return;
+
+  function connectFlutterwave(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!workspaceId || !flutterwaveSecretKey.trim() || !flutterwaveWebhookSecret.trim() || isPending) return;
+    if (environment === "live" && !window.confirm(
+      "This connects a real Flutterwave merchant account. Continue only after the business has completed Flutterwave onboarding and received live API credentials."
+    )) return;
+    setNotice("");
+    setPaymentLink("");
     startTransition(async () => {
-      const result = await disablePesapalConnection({
+      const result = await saveFlutterwaveConnection({
         organizationId: workspaceId,
-        environment: connectionEnvironment,
+        environment,
+        secretKey: flutterwaveSecretKey,
+        webhookSecret: flutterwaveWebhookSecret,
       });
+      showMessage(result.message, !result.ok);
+      if (result.ok) {
+        setFlutterwaveSecretKey("");
+        setFlutterwaveWebhookSecret("");
+        window.location.reload();
+      }
+    });
+  }
+
+  function disableAccount(provider: "pesapal" | "flutterwave", connectionEnvironment: "sandbox" | "live") {
+    if (!window.confirm("Disable " + (provider === "pesapal" ? "Pesapal" : "Flutterwave") + " payments for this business in the " + connectionEnvironment + " environment?")) return;
+    startTransition(async () => {
+      const result = provider === "pesapal"
+        ? await disablePesapalConnection({ organizationId: workspaceId, environment: connectionEnvironment })
+        : await disableFlutterwaveConnection({ organizationId: workspaceId, environment: connectionEnvironment });
       showMessage(result.message, !result.ok);
       if (result.ok) window.location.reload();
     });
@@ -159,12 +206,12 @@ export function PaymentsSettingsPanel({
   function makeLink(orderId: string) {
     if (isPending) return;
     if (paymentEnvironment === "live" && !window.confirm(
-      "This will create a real customer payment request using this business's live Pesapal account. Continue only when the business is approved for live payments."
+      "This will create a real customer payment request using this business's live " + (paymentProvider === "pesapal" ? "Pesapal" : "Flutterwave") + " account. Continue only after merchant approval."
     )) return;
     setBusyOrder(orderId);
     setPaymentLink("");
     startTransition(async () => {
-      const result = await createOrderPaymentLink({ orderId, environment: paymentEnvironment });
+      const result = await createOrderPaymentLink({ orderId, provider: paymentProvider, environment: paymentEnvironment });
       setBusyOrder("");
       showMessage(result.message, !result.ok);
       if (result.ok && result.url) setPaymentLink(result.url);
@@ -260,12 +307,12 @@ export function PaymentsSettingsPanel({
             <p className="muted">
               Customer payments settle to this business's own Pesapal merchant account. XiAV does not pool or hold business funds.
             </p>
-            {visibleConnections.length ? (
+            {visibleConnections.filter((connection) => connection.provider === "pesapal").length ? (
               <div className="payments-connection-list">
-                {visibleConnections.map((connection) => (
+                {visibleConnections.filter((connection) => connection.provider === "pesapal").map((connection) => (
                   <div className="payments-connection-row" key={connection.organization_id + connection.environment}>
                     <div>
-                      <strong>Pesapal · {connection.environment === "sandbox" ? "Test account" : "Live account"}</strong>
+                      <strong>{connection.provider === "pesapal" ? "Pesapal" : "Flutterwave"} · {connection.environment === "sandbox" ? "Test account" : "Live account"}</strong>
                       <p className="muted">
                         Key ending {connection.consumer_key_hint} · {connection.enabled && connection.status === "active" ? "Connected" : "Disabled"}
                       </p>
@@ -275,7 +322,7 @@ export function PaymentsSettingsPanel({
                         {connection.enabled && connection.status === "active" ? "Enabled" : "Disabled"}
                       </span>
                       {canManage && connection.enabled && (
-                        <button className="product-photo-row-action" type="button" disabled={isPending} onClick={() => disableAccount(connection.environment)}>
+                        <button className="product-photo-row-action" type="button" disabled={isPending} onClick={() => disableAccount(connection.provider, connection.environment)}>
                           Disable
                         </button>
                       )}
@@ -331,11 +378,73 @@ export function PaymentsSettingsPanel({
             )}
           </div>
 
+
+          <div className="module-card" style={{ marginTop: 16 }}>
+            <p className="eyebrow">ADDITIONAL PAYMENT GATEWAY</p>
+            <h2>Flutterwave</h2>
+            <p className="muted">
+              Connect this business's own merchant account. Flutterwave hosted checkout displays methods enabled for its country and currency.
+            </p>
+            {canManage ? (
+              <form className="payments-connect-form" onSubmit={connectFlutterwave}>
+                <h3>Connect Flutterwave</h3>
+                <label className="field">
+                  Environment
+                  <select value={environment} onChange={(event) => setEnvironment(event.target.value as "sandbox" | "live")} disabled={isPending}>
+                    <option value="sandbox">Sandbox · Test payments</option>
+                    <option value="live">Live · Real customer payments</option>
+                  </select>
+                </label>
+                <label className="field">
+                  Flutterwave secret key
+                  <input type="password" value={flutterwaveSecretKey} onChange={(event) => setFlutterwaveSecretKey(event.target.value)} autoComplete="new-password" maxLength={512} required disabled={!serviceAvailable || isPending} />
+                </label>
+                <label className="field">
+                  Flutterwave webhook Secret Hash
+                  <input type="password" value={flutterwaveWebhookSecret} onChange={(event) => setFlutterwaveWebhookSecret(event.target.value)} autoComplete="new-password" maxLength={512} required disabled={!serviceAvailable || isPending} />
+                  <span className="field-help">
+                    In Flutterwave, set the webhook URL to https://xiav.business/api/payments/flutterwave/webhook and use the same Secret Hash here. XiAV verifies payment details with Flutterwave before updating an order.
+                  </span>
+                </label>
+                <button className="button button-primary" type="submit" disabled={!serviceAvailable || isPending || !flutterwaveSecretKey.trim() || !flutterwaveWebhookSecret.trim()}>
+                  {isPending ? "Connecting…" : "Verify and connect Flutterwave"}
+                </button>
+              </form>
+            ) : (
+              <p className="module-helper">Only this business's owner or admin can connect or disable a payment account.</p>
+            )}
+          </div>
+
+            {visibleConnections.filter((connection) => connection.provider === "flutterwave").length ? (
+              <div className="payments-connection-list">
+                {visibleConnections.filter((connection) => connection.provider === "flutterwave").map((connection) => (
+                  <div className="payments-connection-row" key={connection.organization_id + connection.provider + connection.environment}>
+                    <div>
+                      <strong>Flutterwave · {connection.environment === "sandbox" ? "Test account" : "Live account"}</strong>
+                      <p className="muted">Key ending {connection.consumer_key_hint} · {connection.enabled && connection.status === "active" ? "Connected" : "Disabled"}</p>
+                    </div>
+                    <div>
+                      <span className={connection.enabled && connection.status === "active" ? "module-status module-status-active" : "module-status module-status-warning"}>
+                        {connection.enabled && connection.status === "active" ? "Enabled" : "Disabled"}
+                      </span>
+                      {canManage && connection.enabled && (
+                        <button className="product-photo-row-action" type="button" disabled={isPending} onClick={() => disableAccount("flutterwave", connection.environment)}>
+                          Disable
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <p className="module-helper">No Flutterwave merchant account is connected to this business yet.</p>
+            )}
+
           <div className="module-card" style={{ marginTop: 16 }}>
             <p className="eyebrow">PAYMENT ACTIVITY</p>
             <h2>Recent customer payments</h2>
             <p className="muted">
-              XiAV checks pending transactions with Pesapal. Staff cannot manually mark an online transaction as paid.
+              XiAV verifies payment status with the provider's server. Staff cannot manually mark an online transaction as paid.
             </p>
             {visibleAttempts.length ? (
               <div className="payments-order-list">
@@ -358,7 +467,7 @@ export function PaymentsSettingsPanel({
                     <article className="payments-order-row" key={attempt.id}>
                       <div>
                         <strong>{attempt.order_number}</strong>
-                        <p>{money(attempt.amount, attempt.currency)} · {attempt.environment === "sandbox" ? "Sandbox" : "Live"}</p>
+                        <p>{money(attempt.amount, attempt.currency)} · {attempt.provider === "pesapal" ? "Pesapal" : "Flutterwave"} · {attempt.environment === "sandbox" ? "Sandbox" : "Live"}</p>
                         <span className={tone}>{label}</span>
                         <p className="module-helper">{new Date(attempt.created_at).toLocaleString("en-UG")}</p>
                       </div>
@@ -406,10 +515,21 @@ export function PaymentsSettingsPanel({
               Only confirmed, unpaid orders are eligible. XiAV fixes the amount and currency from the saved order.
             </p>
             <label className="field">
+              Payment gateway
+              <select value={paymentProvider} onChange={(event) => setPaymentProvider(event.target.value as "pesapal" | "flutterwave")} disabled={isPending || uniqueEnabledProviders.length === 0}>
+                {uniqueEnabledProviders.map((provider) => <option key={provider} value={provider}>{provider === "pesapal" ? "Pesapal" : "Flutterwave"}</option>)}
+              </select>
+            </label>
+            <label className="field">
               Payment environment
               <select
                 value={paymentEnvironment}
-                onChange={(event) => setPaymentEnvironment(event.target.value as "sandbox" | "live")}
+                onChange={(event) => {
+                  const nextEnvironment = event.target.value as "sandbox" | "live";
+                  setPaymentEnvironment(nextEnvironment);
+                  const providers = visibleConnections.filter((item) => item.environment === nextEnvironment && item.enabled && item.status === "active").map((item) => item.provider);
+                  if (!providers.includes(paymentProvider) && providers.length) setPaymentProvider(providers[0]);
+                }}
                 disabled={isPending}
               >
                 <option value="sandbox">Sandbox · Test payments</option>
@@ -428,7 +548,7 @@ export function PaymentsSettingsPanel({
                     <button
                       className="button button-secondary"
                       type="button"
-                      disabled={!serviceAvailable || isPending || busyOrder === order.id}
+                      disabled={!serviceAvailable || isPending || busyOrder === order.id || !uniqueEnabledProviders.includes(paymentProvider)}
                       onClick={() => makeLink(order.id)}
                     >
                       {busyOrder === order.id ? "Creating…" : "Create payment link"}
