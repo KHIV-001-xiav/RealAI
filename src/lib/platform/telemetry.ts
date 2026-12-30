@@ -1,6 +1,5 @@
 import "server-only";
 
-import { createHash, randomUUID } from "node:crypto";
 import { cookies } from "next/headers";
 import { createPlatformAdminClient } from "@/lib/supabase/platform-admin";
 
@@ -12,7 +11,7 @@ export async function ensurePlatformVisitorId(): Promise<string> {
   const existing = store.get(VISITOR_COOKIE)?.value;
   if (existing && VISITOR_COOKIE_PATTERN.test(existing)) return existing;
 
-  const visitorId = randomUUID();
+  const visitorId = crypto.randomUUID();
   store.set(VISITOR_COOKIE, visitorId, {
     httpOnly: true,
     secure: process.env.NODE_ENV === "production",
@@ -137,9 +136,13 @@ export async function recordPlatformError(input: {
     const route = normalizePlatformRoute(input.route);
     const errorName = cleanToken(input.errorName, 120) ?? "UnknownError";
     const errorCode = cleanToken(input.errorCode, 100);
-    const fingerprint = createHash("sha256")
-      .update([input.source, route, errorName, errorCode ?? ""].join("|"))
-      .digest("hex");
+    const fingerprintInput = new TextEncoder().encode(
+      [input.source, route, errorName, errorCode ?? ""].join("|"),
+    );
+    const fingerprintDigest = await crypto.subtle.digest("SHA-256", fingerprintInput);
+    const fingerprint = Array.from(new Uint8Array(fingerprintDigest))
+      .map((byte) => byte.toString(16).padStart(2, "0"))
+      .join("");
 
     const admin = createPlatformAdminClient();
     const { error } = await admin.from("platform_error_events").insert({
