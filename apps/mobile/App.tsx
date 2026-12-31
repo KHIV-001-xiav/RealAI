@@ -276,13 +276,24 @@ export default function App() {
         supabase.from("products").select("id,name,sku,category,unit,selling_price,reorder_level").eq("organization_id",id).eq("is_active",true).order("name").limit(500),
         supabase.from("customers").select("id,name,business_name,phone,email").eq("organization_id",id).eq("is_active",true).order("name").limit(500),
         supabase.from("orders").select("id,order_number,customer_id,status,payment_status,total_amount,currency,created_at").eq("organization_id",id).order("created_at",{ascending:false}).limit(200),
-        supabase.from("cash_book_entries").select("id,kind,amount,currency,description,category,occurred_on,receipt_status,order_id").eq("organization_id",id).order("created_at",{ascending:false}).limit(200),
+        supabase.from("cash_book_entries").select("id,kind,amount,currency,description,category,occurred_on,receipt_status,order_id").eq("organization_id",id).gte("occurred_on",startOfWeekKey(dateKeyInZone(new Date())??new Date().toISOString().slice(0,10))).order("created_at",{ascending:false}).range(0,999),
         supabase.from("approval_requests").select("id,title,status").eq("organization_id",id).eq("status","pending").order("created_at",{ascending:false}).limit(50),
         supabase.from("storefront_order_requests").select("id",{count:"exact",head:true}).eq("organization_id",id).eq("status","new")
       ]);
       const failure=[p,c,o].find(x=>x.error);if(failure?.error)throw failure.error;
       const orderIds=(o.data??[]).map(row=>row.id);
       let orderPaymentError=false;
+      let cashError=Boolean(cash.error);
+      const cashRows=[...(cash.data??[])];
+      if(!cash.error&&cashRows.length===1000){
+        for(let offset=1000;;offset+=1000){
+          const page=await supabase.from("cash_book_entries").select("id,kind,amount,currency,description,category,occurred_on,receipt_status,order_id,created_at").eq("organization_id",id).gte("occurred_on",startOfWeekKey(dateKeyInZone(new Date())??new Date().toISOString().slice(0,10))).order("created_at",{ascending:false}).range(offset,offset+999);
+          if(page.error){cashError=true;cashRows.length=0;break;}
+          const rows=page.data??[];
+          cashRows.push(...rows);
+          if(rows.length<1000)break;
+        }
+      }
       const orderPaymentRows:Array<{order_id:string|null;kind:string;amount:number;category:string|null;receipt_status:string}>=[];
       if(orderIds.length){
         for(let offset=0;;offset+=1000){
@@ -301,8 +312,8 @@ export default function App() {
         if(entry.kind==="expense"&&entry.category==="Customer refund")current.refunded=Math.round((current.refunded+Number(entry.amount??0))*100)/100;
         orderPaymentTotals.set(entry.order_id,current);
       }
-      setCashUnavailable(Boolean(cash.error||orderPaymentError));
-      setCashEntries(cash.error?[]:((cash.data??[]) as typeof cashEntries));
+      setCashUnavailable(Boolean(cashError||orderPaymentError));
+      setCashEntries(cashError?[]:(cashRows as typeof cashEntries));
       setApprovalsKnown(!approvals.error);
       setPendingApprovals(approvals.error?[]:((approvals.data??[]) as Array<{id:string;title:string}>));
       setNewOrders(storeOrders.error?null:(storeOrders.count??0));
