@@ -338,7 +338,7 @@ export async function recordOrderCashMovement(input: {
   if (movement !== "payment" && movement !== "refund") {
     return { ok: false, message: "Choose a payment received or a refund paid." };
   }
-  if (!Number.isFinite(amount) || amount <= 0 || amount > 99_999_999_999.99 || Math.round(amount * 100) !== amount * 100) {
+  if (!Number.isFinite(amount) || amount <= 0 || amount > 999_999_999_999.99 || Math.round(amount * 100) !== amount * 100) {
     return { ok: false, message: "Enter a positive amount with no more than two decimal places." };
   }
   if (!["cash", "mobile_money", "bank_transfer", "card", "other"].includes(paymentMethod)) {
