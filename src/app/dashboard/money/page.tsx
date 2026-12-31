@@ -51,7 +51,7 @@ export default async function MoneyPage() {
   if (organizationIds.length) {
     const entryResult = await supabase
       .from("cash_book_entries")
-      .select("id,kind,amount,currency,description,category,occurred_on")
+      .select("id,kind,amount,currency,description,category,occurred_on,receipt_status")
       .in("organization_id", workspaces.map((item) => item.id))
       .gte("occurred_on", weekStart)
       .order("created_at", { ascending: false })
@@ -63,18 +63,30 @@ export default async function MoneyPage() {
   const { data: orderRows } = workspaces.length
     ? await supabase
         .from("orders")
-        .select("status,payment_status,total_amount,currency,created_at")
+        .select("id,status,payment_status,total_amount,currency,created_at")
         .in("organization_id", workspaces.map((item) => item.id))
         .order("created_at", { ascending: false })
         .limit(500)
     : { data: [] };
 
-  const orders = ((orderRows ?? []) as CashBookOrder[]).map((order) => ({
+  const paidOrderIds = (orderRows ?? [])
+    .filter((order) => order.payment_status === "paid")
+    .map((order) => order.id);
+  const receiptLookup = paidOrderIds.length
+    ? await supabase.from("cash_book_entries").select("order_id").in("order_id", paidOrderIds)
+    : { data: [], error: null };
+  if (receiptLookup.error) unavailable = true;
+  const linkedReceiptOrderIds = new Set((receiptLookup.data ?? []).map((row) => row.order_id));
+  const orders = ((orderRows ?? []) as Array<CashBookOrder & { id: string }>).map((order) => ({
+    id: order.id,
     status: order.status,
     payment_status: order.payment_status,
     total_amount: Number(order.total_amount ?? 0),
     currency: order.currency,
     created_at: order.created_at,
+    // Fail closed: if link lookup fails, use recorded receipts only rather than
+    // risking a second order-total count on top of a cash-book entry.
+    has_cash_book_entry: receiptLookup.error ? order.payment_status === "paid" : linkedReceiptOrderIds.has(order.id),
   }));
 
   const today = summarizeCashBook({ entries, orders, currency, startKey: todayKey, endKey: todayKey });

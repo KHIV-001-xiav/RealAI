@@ -43,6 +43,40 @@ test("cash book counts only fully paid confirmed orders as money received", () =
   assert.equal(today.confirmedOrderCount, 3);
 });
 
+test("linked order receipts are counted once on the receipt date, not again on the order date", () => {
+  const total = summarizeCashBook({
+    currency: "UGX",
+    startKey: "2026-12-24",
+    endKey: "2026-12-24",
+    entries: [
+      { kind: "sale", amount: 25000, currency: "UGX", occurred_on: "2026-12-24", receipt_status: "recorded", order_id: "order-1" },
+    ],
+    orders: [
+      { id: "order-1", status: "confirmed", payment_status: "paid", total_amount: 25000, currency: "UGX", created_at: "2026-12-20T08:00:00.000Z", has_cash_book_entry: true },
+    ],
+  });
+  assert.equal(total.moneyIn, 25000);
+  assert.equal(total.saleCount, 1);
+  assert.equal(total.confirmedOrderCount, 0);
+});
+
+test("provider-reversed receipts are retained but excluded from money received", () => {
+  const total = summarizeCashBook({
+    currency: "UGX",
+    startKey: "2026-12-24",
+    endKey: "2026-12-24",
+    entries: [
+      { kind: "sale", amount: 25000, currency: "UGX", occurred_on: "2026-12-24", receipt_status: "reversed", order_id: "order-2" },
+    ],
+    orders: [
+      { id: "order-2", status: "confirmed", payment_status: "under_review", total_amount: 25000, currency: "UGX", created_at: "2026-12-24T08:00:00.000Z", has_cash_book_entry: true },
+    ],
+  });
+  assert.equal(total.moneyIn, 0);
+  assert.equal(total.saleCount, 0);
+  assert.equal(total.confirmedOrderCount, 0);
+});
+
 test("sales totals share the same confirmed statuses and exclude drafts and cancellations", () => {
   assert.deepEqual([...CONFIRMED_SALE_STATUSES], ["confirmed", "processing", "fulfilled"]);
   assert.equal(isConfirmedSale("draft"), false);
