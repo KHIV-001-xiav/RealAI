@@ -49,15 +49,23 @@ export default async function MoneyPage() {
   let unavailable = false;
   let entries: Array<CashBookEntry & { id: string; description: string; category: string | null }> = [];
   if (organizationIds.length) {
-    const entryResult = await supabase
-      .from("cash_book_entries")
-      .select("id,kind,amount,currency,description,category,occurred_on,receipt_status")
-      .in("organization_id", workspaces.map((item) => item.id))
-      .gte("occurred_on", weekStart)
-      .order("created_at", { ascending: false })
-      .limit(200);
-    if (entryResult.error) unavailable = true;
-    else entries = (entryResult.data ?? []) as typeof entries;
+    for (let offset = 0; ; offset += 1000) {
+      const entryResult = await supabase
+        .from("cash_book_entries")
+        .select("id,kind,amount,currency,description,category,occurred_on,receipt_status")
+        .in("organization_id", workspaces.map((item) => item.id))
+        .gte("occurred_on", weekStart)
+        .order("created_at", { ascending: false })
+        .range(offset, offset + 999);
+      if (entryResult.error) {
+        unavailable = true;
+        entries = [];
+        break;
+      }
+      const rows = entryResult.data ?? [];
+      entries.push(...rows as typeof entries);
+      if (rows.length < 1000) break;
+    }
   }
 
   const { data: orderRows } = workspaces.length
