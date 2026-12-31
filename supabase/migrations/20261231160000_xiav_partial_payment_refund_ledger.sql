@@ -93,7 +93,6 @@ declare
   v_outstanding numeric(14,2);
   v_refundable numeric(14,2);
   v_payment_status text;
-  v_receipt_source text;
   v_entry_id uuid;
   v_kind text;
   v_category text;
@@ -416,6 +415,7 @@ declare
   v_received numeric(14,2);
   v_refunded numeric(14,2);
   v_remaining numeric(14,2);
+  v_receipt_source text;
   v_result jsonb;
 begin
   if v_user_id is null then
