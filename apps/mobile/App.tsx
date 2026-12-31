@@ -21,7 +21,7 @@ type Tab = "home" | "today" | "money" | "stock" | "orders" | "customers" | "talk
 type Workspace = { id:string; name:string; slug:string; country_code:string; default_currency:string; role:string };
 type Product = { id:string; name:string; sku:string; category:string|null; unit:string; selling_price:number; reorder_level:number };
 type Customer = { id:string; name:string; business_name:string|null; phone:string|null; email:string|null };
-type Order = { id:string; order_number:string; customer_id:string|null; status:string; payment_status:string; total_amount:number; currency:string; created_at:string };
+type Order = { id:string; order_number:string; customer_id:string|null; status:string; payment_status:string; total_amount:number; currency:string; created_at:string; has_cash_book_entry?:boolean };
 const uid = () => "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, c => { const r=Math.floor(Math.random()*16); return (c==="x"?r:(r&3)|8).toString(16); });
 const money = (n:number,c="UGX") => formatMoney(Number(n)||0, resolveCurrency(c));
 const dateLabel = (s:string) => { const d=new Date(s); return Number.isNaN(d.getTime())?"Recently":d.toLocaleDateString("en-UG",{day:"numeric",month:"short"}); };
@@ -190,7 +190,7 @@ export default function App() {
   const [loading,setLoading]=useState(false); const [busy,setBusy]=useState(false); const [notice,setNotice]=useState("");
   const [products,setProducts]=useState<Product[]>([]); const [customers,setCustomers]=useState<Customer[]>([]);
   const [orders,setOrders]=useState<Order[]>([]); const [stock,setStock]=useState<Record<string,number>>({});
-  const [cashEntries,setCashEntries]=useState<Array<{id:string;kind:CashBookKind;amount:number;currency:string;description:string;category:string|null;occurred_on:string}>>([]);
+  const [cashEntries,setCashEntries]=useState<Array<{id:string;kind:CashBookKind;amount:number;currency:string;description:string;category:string|null;occurred_on:string;receipt_status?:"recorded"|"reversed"}>>([]);
   const [cashUnavailable,setCashUnavailable]=useState(false);
   const [setupSell,setSetupSell]=useState("");
   const [query,setQuery]=useState(""); const [switcher,setSwitcher]=useState(false); const [workspaceModal,setWorkspaceModal]=useState(false);
@@ -269,12 +269,17 @@ export default function App() {
         supabase.from("products").select("id,name,sku,category,unit,selling_price,reorder_level").eq("organization_id",id).eq("is_active",true).order("name").limit(500),
         supabase.from("customers").select("id,name,business_name,phone,email").eq("organization_id",id).eq("is_active",true).order("name").limit(500),
         supabase.from("orders").select("id,order_number,customer_id,status,payment_status,total_amount,currency,created_at").eq("organization_id",id).order("created_at",{ascending:false}).limit(200),
-        supabase.from("cash_book_entries").select("id,kind,amount,currency,description,category,occurred_on").eq("organization_id",id).order("created_at",{ascending:false}).limit(200),
+        supabase.from("cash_book_entries").select("id,kind,amount,currency,description,category,occurred_on,receipt_status").eq("organization_id",id).order("created_at",{ascending:false}).limit(200),
         supabase.from("approval_requests").select("id,title,status").eq("organization_id",id).eq("status","pending").order("created_at",{ascending:false}).limit(50),
         supabase.from("storefront_order_requests").select("id",{count:"exact",head:true}).eq("organization_id",id).eq("status","new")
       ]);
       const failure=[p,c,o].find(x=>x.error);if(failure?.error)throw failure.error;
-      setCashUnavailable(Boolean(cash.error));
+      const paidOrderIds=(o.data??[]).filter(row=>row.payment_status==="paid").map(row=>row.id);
+      const receiptLookup=paidOrderIds.length
+        ? await supabase.from("cash_book_entries").select("order_id").in("order_id",paidOrderIds)
+        : {data:[],error:null};
+      const linkedReceiptOrderIds=new Set((receiptLookup.data??[]).map(row=>row.order_id));
+      setCashUnavailable(Boolean(cash.error||receiptLookup.error));
       setCashEntries(cash.error?[]:((cash.data??[]) as typeof cashEntries));
       setApprovalsKnown(!approvals.error);
       setPendingApprovals(approvals.error?[]:((approvals.data??[]) as Array<{id:string;title:string}>));
@@ -287,7 +292,8 @@ export default function App() {
         movements.push(...rows.map(row=>({product_id:row.product_id,quantity_delta:Number(row.quantity_delta)})));
         if(rows.length<1000)break;
       }
-      setProducts((p.data??[]) as Product[]);setCustomers((c.data??[]) as Customer[]);setOrders((o.data??[]) as Order[]);
+      setProducts((p.data??[]) as Product[]);setCustomers((c.data??[]) as Customer[]);
+      setOrders((o.data??[]).map(row=>({...row,has_cash_book_entry:receiptLookup.error?row.payment_status==="paid":linkedReceiptOrderIds.has(row.id)})) as Order[]);
       const quantities:Record<string,number>={};for(const row of movements)quantities[row.product_id]=(quantities[row.product_id]??0)+Number(row.quantity_delta);
       setStock(quantities);
     }catch{setNotice("XiAV could not refresh this shop's records. Your data has not been changed.");}
