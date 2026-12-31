@@ -760,7 +760,7 @@ begin
           updated_at = now()
     where id = new.order_id
       and organization_id = new.organization_id
-      and payment_status in ('paid', 'partially_refunded');
+      and payment_status in ('paid', 'partially_refunded', 'refunded');
   end if;
 
   return new;
