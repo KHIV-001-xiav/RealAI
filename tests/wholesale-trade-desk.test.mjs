@@ -31,7 +31,7 @@ test("supply listings and quotations are gated by seller verification and record
   assert.match(desk, /available > recordedStock/);
   assert.match(desk, /stock_movements/);
   assert.match(desk, /quantity > Math\.min\(Number\(currentListing\.available_quantity\), stockOnHand\)/);
-  assert.match(desk, /no stock reservation/);
+  assert.match(desk, /not an accepted order or stock reservation|does not reserve stock/);
 });
 
 test("supplier delivery and buyer receipt remain separate, human-confirmed states", () => {
