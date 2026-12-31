@@ -28,8 +28,9 @@ export function FirstRunSetup({
   const router = useRouter();
   const { t } = useI18n();
   const step = !hasBusiness ? 1 : !hasProduct ? 2 : 3;
-  const [whatYouSell, setWhatYouSell] = useState("");
+  const [productCategory, setProductCategory] = useState("");
   const [productName, setProductName] = useState("");
+  const [unit, setUnit] = useState("piece");
   const [price, setPrice] = useState("");
   const [stock, setStock] = useState("");
   const [saving, setSaving] = useState(false);
@@ -47,8 +48,8 @@ export function FirstRunSetup({
         organizationId: workspaceId,
         name: productName,
         sku: makeProductCode(productName),
-        category: whatYouSell,
-        unit: "piece",
+        category: productCategory.trim(),
+        unit: unit.trim() || "piece",
         sellingPrice: Number(price),
         reorderLevel: 2,
         initialQuantity: Number(stock || 0),
@@ -88,19 +89,23 @@ export function FirstRunSetup({
           <p className="muted">{t("firstRun.sellHelp")}</p>
           <label className="field">
             <span>{t("firstRun.whatSell")}</span>
-            <input value={whatYouSell} onChange={(event) => setWhatYouSell(event.target.value)} maxLength={100} placeholder={t("firstRun.whatSellPlaceholder")} required />
+            <input value={productCategory} onChange={(event) => setProductCategory(event.target.value)} maxLength={100} placeholder={t("firstRun.whatSellPlaceholder")} required />
           </label>
           <label className="field">
             <span>{t("firstRun.firstProduct")}</span>
             <input value={productName} onChange={(event) => setProductName(event.target.value)} maxLength={160} placeholder={t("firstRun.firstProductPlaceholder")} required />
           </label>
           <label className="field">
+            <span>{t("firstRun.unit")}</span>
+            <input value={unit} onChange={(event) => setUnit(event.target.value)} maxLength={24} placeholder={t("firstRun.unitPlaceholder")} required />
+          </label>
+          <label className="field">
             <span>{t("firstRun.sellingPrice")}</span>
-            <input inputMode="decimal" value={price} onChange={(event) => setPrice(event.target.value)} placeholder={t("firstRun.pricePlaceholder")} required />
+            <input type="number" inputMode="decimal" min={0} step="0.01" value={price} onChange={(event) => setPrice(event.target.value)} placeholder={t("firstRun.pricePlaceholder")} required />
           </label>
           <label className="field">
             <span>{t("firstRun.howMany")}</span>
-            <input inputMode="decimal" value={stock} onChange={(event) => setStock(event.target.value)} placeholder={t("firstRun.stockPlaceholder")} />
+            <input type="number" inputMode="decimal" min={0} max={1000000000} step="0.001" value={stock} onChange={(event) => setStock(event.target.value)} placeholder={t("firstRun.stockPlaceholder")} />
           </label>
           {notice && <p className="inline-notice" role="status">{notice}</p>}
           <button className="button button-primary" type="submit" disabled={saving}>{saving ? t("common.saving") : t("firstRun.saveFirstProduct")}</button>
