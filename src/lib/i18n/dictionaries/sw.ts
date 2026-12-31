@@ -323,6 +323,8 @@ export const sw: Messages = {
     catAirtime: "Muda wa maongezi na data",
     catWages: "Mishahara",
     catFood: "Chakula",
+    catCustomerPayment: "Malipo ya mteja",
+    catCustomerRefund: "Rejesho kwa mteja",
     catOtherOut: "Pesa nyingine zilizotoka",
   },
   today: {
@@ -1166,6 +1168,7 @@ export const sw: Messages = {
     unpaid: "haijalipwa",
     paid: "imelipwa",
     partial: "imelipwa sehemu",
+    partiallyRefunded: "Sehemu ya malipo imerejeshwa",
     refunded: "imerudishwa",
     review: "inakaguliwa",
     waitingRider: "inasubiri dereva",
