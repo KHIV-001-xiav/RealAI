@@ -282,18 +282,26 @@ export default function App() {
       ]);
       const failure=[p,c,o].find(x=>x.error);if(failure?.error)throw failure.error;
       const orderIds=(o.data??[]).map(row=>row.id);
-      const orderPaymentLookup=orderIds.length
-        ? await supabase.from("cash_book_entries").select("order_id,kind,amount,category,receipt_status").eq("organization_id",id).in("order_id",orderIds)
-        : {data:[],error:null};
+      let orderPaymentError=false;
+      const orderPaymentRows:Array<{order_id:string|null;kind:string;amount:number;category:string|null;receipt_status:string}>=[];
+      if(orderIds.length){
+        for(let offset=0;;offset+=1000){
+          const page=await supabase.from("cash_book_entries").select("order_id,kind,amount,category,receipt_status,created_at").eq("organization_id",id).in("order_id",orderIds).order("created_at",{ascending:true}).range(offset,offset+999);
+          if(page.error){orderPaymentError=true;break;}
+          const rows=page.data??[];
+          orderPaymentRows.push(...rows);
+          if(rows.length<1000)break;
+        }
+      }
       const orderPaymentTotals=new Map<string,{received:number;refunded:number}>();
-      for(const entry of orderPaymentLookup.data??[]){
+      for(const entry of orderPaymentRows){
         if(!entry.order_id||entry.receipt_status!=="recorded")continue;
         const current=orderPaymentTotals.get(entry.order_id)??{received:0,refunded:0};
         if(entry.kind==="sale")current.received=Math.round((current.received+Number(entry.amount??0))*100)/100;
         if(entry.kind==="expense"&&entry.category==="Customer refund")current.refunded=Math.round((current.refunded+Number(entry.amount??0))*100)/100;
         orderPaymentTotals.set(entry.order_id,current);
       }
-      setCashUnavailable(Boolean(cash.error||orderPaymentLookup.error));
+      setCashUnavailable(Boolean(cash.error||orderPaymentError));
       setCashEntries(cash.error?[]:((cash.data??[]) as typeof cashEntries));
       setApprovalsKnown(!approvals.error);
       setPendingApprovals(approvals.error?[]:((approvals.data??[]) as Array<{id:string;title:string}>));
@@ -311,7 +319,7 @@ export default function App() {
         const totals=orderPaymentTotals.get(row.id)??{received:0,refunded:0};
         const legacyPaidWithoutLedger=!orderPaymentTotals.has(row.id)&&["paid","partially_paid","partially_refunded","refunded"].includes(row.payment_status);
         const net=Math.max(totals.received-totals.refunded,0);
-        const ledgerAvailable=!orderPaymentLookup.error&&!legacyPaidWithoutLedger;
+        const ledgerAvailable=!orderPaymentError&&!legacyPaidWithoutLedger;
         return {...row,has_cash_book_entry:orderPaymentTotals.has(row.id),paid_amount:totals.received,refunded_amount:totals.refunded,outstanding_amount:ledgerAvailable?Math.max(Number(row.total_amount)-net,0):0,refundable_amount:ledgerAvailable?Math.max(totals.received-totals.refunded,0):0,payment_ledger_available:ledgerAvailable};
       }) as Order[]);
       const quantities:Record<string,number>={};for(const row of movements)quantities[row.product_id]=(quantities[row.product_id]??0)+Number(row.quantity_delta);
