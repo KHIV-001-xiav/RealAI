@@ -35,7 +35,7 @@ test("manual payment confirmation creates a single linked full receipt", () => {
 test("verified provider callbacks write linked receipts and reversals are excluded", () => {
   assert.match(migration, /after update of status on public\.payment_attempts/i);
   assert.match(migration, /private\.capture_verified_payment_cash_book/i);
-  assert.match(migration, /payment_attempt_id[\s\S]{0,180}kind[\s\S]{0,140}amount/i);
+  assert.match(migration, /new\.organization_id,\s*new\.order_id,\s*new\.id,\s*'sale',\s*new\.amount/i);
   assert.match(migration, /new\.status = 'reversed' and old\.status = 'completed'/i);
   assert.match(migration, /set receipt_status = 'reversed'/i);
   assert.match(migration, /set payment_status = 'under_review'/i);
