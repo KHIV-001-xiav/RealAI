@@ -152,20 +152,32 @@ export default async function DashboardModulePage({
         .order("created_at", { ascending: true })
     : { data: [] };
   const orderItems = (orderItemRows ?? []) as OrderItemRow[];
-  const orderPaymentResult = section === "orders" && orderIds.length > 0
-    ? await supabase
-        .from("cash_book_entries")
-        .select("order_id,kind,amount,category,receipt_status")
-        .in("organization_id", activeOrganizationIds)
-        .in("order_id", orderIds)
-    : { data: [], error: null };
-  const paymentLedgerEntries = (orderPaymentResult.data ?? []) as Array<{
+  let orderPaymentError = false;
+  const paymentLedgerEntries: Array<{
     order_id: string | null;
     kind: string;
     amount: number;
     category: string | null;
     receipt_status: string;
-  }>;
+  }> = [];
+  if (section === "orders" && orderIds.length > 0) {
+    for (let offset = 0; ; offset += 1000) {
+      const page = await supabase
+        .from("cash_book_entries")
+        .select("order_id,kind,amount,category,receipt_status")
+        .in("organization_id", activeOrganizationIds)
+        .in("order_id", orderIds)
+        .order("created_at", { ascending: true })
+        .range(offset, offset + 999);
+      if (page.error) {
+        orderPaymentError = true;
+        break;
+      }
+      const rows = page.data ?? [];
+      paymentLedgerEntries.push(...rows);
+      if (rows.length < 1000) break;
+    }
+  }
   const paymentTotalsByOrder = new Map<string, { received: number; refunded: number }>();
   for (const entry of paymentLedgerEntries) {
     if (!entry.order_id || entry.receipt_status !== "recorded") continue;
@@ -214,7 +226,7 @@ export default async function DashboardModulePage({
     const legacyPaidWithoutLedger = !hasLedgerEntries &&
       ["paid", "partially_paid", "partially_refunded", "refunded"].includes(order.payment_status);
     const netReceived = Math.max(paymentTotals.received - paymentTotals.refunded, 0);
-    const ledgerAvailable = !orderPaymentResult.error && !legacyPaidWithoutLedger;
+    const ledgerAvailable = !orderPaymentError && !legacyPaidWithoutLedger;
     return {
       ...order,
       paid_amount: paymentTotals.received,
