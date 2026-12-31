@@ -119,6 +119,7 @@ export default async function MarketplaceSellerPage({
             <h1>Sell through XiAV Marketplace</h1>
             <p className="muted">Connect your existing business catalogue. Submit verification once; buyers will only discover approved, published sellers.</p>
           </div>
+          <Link className="button button-secondary" href="/dashboard/marketplace/trade">Open wholesale Trade Desk</Link>
         </div>
 
         {params.submitted === "1" ? (
