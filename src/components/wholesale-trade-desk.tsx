@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import type { FormEvent } from "react";
 import { createClient } from "@/lib/supabase/client";
 
 type Workspace = {
@@ -276,7 +277,6 @@ export function WholesaleTradeDesk({ workspaces, userId }: Props) {
       const supplierMatches = (supplierMatchResult.data ?? []) as Match[];
       const supplierDemandIds = [...new Set(supplierMatches.map((item) => item.demand_id))];
       const buyerDemandIds = demands.map((item) => item.id);
-      const allDemandIds = [...new Set([...buyerDemandIds, ...supplierDemandIds])];
       const buyerMatchesResult = buyerDemandIds.length
         ? await supabase.from("demand_matches")
             .select("id,demand_id,listing_id,organization_id,match_score,match_reasons")
@@ -348,9 +348,6 @@ export function WholesaleTradeDesk({ workspaces, userId }: Props) {
         supplierAgreements: (supplierAgreementResult.data ?? []) as Agreement[],
         notifications: (notificationResult.data ?? []) as Notification[],
       });
-      if (buyerDemandIds.length && !allDemandIds.length) {
-        setNotice("Your buyer requests are saved. Supplier matches will appear as verified businesses publish eligible stock.");
-      }
     } catch (caught) {
       setError(actionError(caught as { code?: string; message?: string }));
     } finally {
@@ -364,7 +361,7 @@ export function WholesaleTradeDesk({ workspaces, userId }: Props) {
   const isManager = workspace ? canManage(workspace.role) : false;
   const verified = snapshot?.profile?.verification_status === "verified";
 
-  const saveProfile = async (event: React.FormEvent<HTMLFormElement>) => {
+  const saveProfile = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!workspace || !isManager) return setError("Only an owner, admin or manager can manage supplier visibility.");
     const name = profileName.trim();
@@ -402,7 +399,7 @@ export function WholesaleTradeDesk({ workspaces, userId }: Props) {
     }
   };
 
-  const createListing = async (event: React.FormEvent<HTMLFormElement>) => {
+  const createListing = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!workspace || !isManager || !verified) return setError("Only a verified seller's owner, admin or manager can publish wholesale supply.");
     const available = Number(availableQuantity);
@@ -448,7 +445,7 @@ export function WholesaleTradeDesk({ workspaces, userId }: Props) {
     }
   };
 
-  const createDemand = async (event: React.FormEvent<HTMLFormElement>) => {
+  const createDemand = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!workspace) return;
     const quantity = Number(demandQuantity);
@@ -503,7 +500,7 @@ export function WholesaleTradeDesk({ workspaces, userId }: Props) {
     setOfferNote("");
   };
 
-  const sendOffer = async (event: React.FormEvent<HTMLFormElement>) => {
+  const sendOffer = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!workspace || !offerDraft || !isManager || !verified) return;
     const quantity = Number(offerQuantity);
