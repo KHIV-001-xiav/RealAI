@@ -255,9 +255,11 @@ export function WholesaleTradeDesk({ workspaces, userId }: Props) {
         supabase.from("demand_matches")
           .select("id,demand_id,listing_id,organization_id,match_score,match_reasons")
           .eq("organization_id", workspace.id).order("created_at", { ascending: false }).limit(100),
+        // RLS already restricts this query to the signed-in user's notifications.
+        // Keep recipient_user_id out of the client query: authenticated cannot select that private column.
         supabase.from("network_notifications")
           .select("id,event_type,title,message,read_at,created_at")
-          .eq("recipient_user_id", userId).order("created_at", { ascending: false }).limit(12),
+          .order("created_at", { ascending: false }).limit(12),
       ]);
 
       const results = [profileResult, listingResult, productResult, stockResult, demandResult,
