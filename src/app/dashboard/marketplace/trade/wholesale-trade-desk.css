@@ -1,0 +1,212 @@
+.wholesale-desk {
+  display: grid;
+  gap: 1rem;
+}
+.wholesale-panel {
+  min-width: 0;
+}
+.wholesale-workspace-picker {
+  max-width: 420px;
+}
+.wholesale-section-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 1rem;
+}
+.wholesale-section-heading h2 {
+  margin: 0.2rem 0 0.35rem;
+}
+.wholesale-section-heading .muted {
+  margin: 0;
+  max-width: 58rem;
+}
+.wholesale-info {
+  margin: 0 0 1rem;
+  padding: 0.85rem 1rem;
+  border-radius: 12px;
+  background: var(--surface-muted, rgba(127, 127, 127, 0.1));
+}
+.wholesale-info a {
+  text-decoration: underline;
+  font-weight: 650;
+}
+.wholesale-form {
+  display: grid;
+  gap: 0.9rem;
+}
+.wholesale-form .field {
+  min-width: 0;
+}
+.wholesale-form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.85rem;
+}
+.wholesale-form-grid-three {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.wholesale-form input,
+.wholesale-form select,
+.wholesale-form textarea,
+.wholesale-offer-form input,
+.wholesale-offer-form textarea {
+  width: 100%;
+  min-width: 0;
+}
+.wholesale-check {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  color: var(--text, inherit);
+}
+.wholesale-check input {
+  width: 1rem;
+  height: 1rem;
+  accent-color: var(--accent, #c99b42);
+}
+.wholesale-helper,
+.wholesale-footer-note {
+  color: var(--muted, #8a8a8a);
+  font-size: 0.9rem;
+  line-height: 1.55;
+}
+.wholesale-helper {
+  margin: 0.7rem 0 0;
+}
+.wholesale-footer-note {
+  padding: 0.25rem 0.3rem 0.75rem;
+}
+.wholesale-list {
+  display: grid;
+  gap: 0;
+  margin-top: 1.25rem;
+}
+.wholesale-list-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+  padding: 0.85rem 0;
+  border-top: 1px solid var(--line, rgba(128, 128, 128, 0.2));
+}
+.wholesale-list-row > div:first-child,
+.wholesale-list-price {
+  display: grid;
+  gap: 0.25rem;
+}
+.wholesale-list-row span,
+.wholesale-list-price small {
+  color: var(--muted, #8a8a8a);
+  font-size: 0.84rem;
+}
+.wholesale-list-price {
+  text-align: right;
+  font-weight: 650;
+}
+.wholesale-two-column {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+  align-items: start;
+}
+.wholesale-count {
+  display: inline-grid;
+  place-items: center;
+  min-width: 2rem;
+  min-height: 2rem;
+  padding: 0.2rem 0.5rem;
+  border-radius: 999px;
+  background: var(--surface-muted, rgba(127, 127, 127, 0.12));
+  font-size: 0.86rem;
+  font-weight: 700;
+}
+.wholesale-trade-card {
+  padding: 1rem 0;
+  border-top: 1px solid var(--line, rgba(128, 128, 128, 0.2));
+}
+.wholesale-trade-card:first-of-type {
+  border-top: 0;
+}
+.wholesale-trade-card-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 1rem;
+}
+.wholesale-trade-card-heading h3 {
+  margin: 0 0 0.3rem;
+  font-size: 1.02rem;
+}
+.wholesale-trade-card-heading p {
+  margin: 0;
+  color: var(--muted, #8a8a8a);
+  font-size: 0.9rem;
+}
+.wholesale-trade-card-heading > span {
+  flex: 0 0 auto;
+  color: var(--muted, #8a8a8a);
+  font-size: 0.83rem;
+  font-weight: 650;
+  text-align: right;
+}
+.wholesale-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem 1.1rem;
+  margin: 0.85rem 0;
+  color: var(--muted, #8a8a8a);
+  font-size: 0.86rem;
+}
+.wholesale-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  margin-top: 0.8rem;
+}
+.wholesale-offer-form {
+  display: grid;
+  gap: 0.75rem;
+  margin-top: 1rem;
+  padding: 1rem;
+  border-radius: 14px;
+  background: var(--surface-muted, rgba(127, 127, 127, 0.08));
+}
+.wholesale-notification {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.8rem 0;
+  border-top: 1px solid var(--line, rgba(128, 128, 128, 0.2));
+}
+.wholesale-notification p {
+  margin: 0.25rem 0 0;
+  color: var(--muted, #8a8a8a);
+  font-size: 0.88rem;
+  line-height: 1.45;
+}
+.wholesale-notification small {
+  color: var(--muted, #8a8a8a);
+  white-space: nowrap;
+}
+@media (max-width: 760px) {
+  .wholesale-two-column {
+    grid-template-columns: 1fr;
+  }
+  .wholesale-form-grid,
+  .wholesale-form-grid-three {
+    grid-template-columns: 1fr;
+  }
+  .wholesale-trade-card-heading {
+    flex-direction: column;
+    gap: 0.45rem;
+  }
+  .wholesale-trade-card-heading > span {
+    text-align: left;
+  }
+  .wholesale-list-row,
+  .wholesale-notification {
+    align-items: flex-start;
+  }
+}
