@@ -273,15 +273,23 @@ export default async function TodayPage({ searchParams }: DashboardProps) {
   let cashUnavailable = false;
   let cashEntries: Array<CashBookEntry & { id: string; description: string; category: string | null }> = [];
   if (activeOrganizationIds.length > 0) {
-    const cashResult = await supabase
-      .from("cash_book_entries")
-      .select("id,kind,amount,currency,description,category,occurred_on,receipt_status")
-      .in("organization_id", activeOrganizationIds)
-      .gte("occurred_on", weekStart)
-      .order("created_at", { ascending: false })
-      .limit(200);
-    if (cashResult.error) cashUnavailable = true;
-    else cashEntries = (cashResult.data ?? []) as typeof cashEntries;
+    for (let offset = 0; ; offset += 1000) {
+      const cashResult = await supabase
+        .from("cash_book_entries")
+        .select("id,kind,amount,currency,description,category,occurred_on,receipt_status")
+        .in("organization_id", activeOrganizationIds)
+        .gte("occurred_on", weekStart)
+        .order("created_at", { ascending: false })
+        .range(offset, offset + 999);
+      if (cashResult.error) {
+        cashUnavailable = true;
+        cashEntries = [];
+        break;
+      }
+      const rows = cashResult.data ?? [];
+      cashEntries.push(...rows as typeof cashEntries);
+      if (rows.length < 1000) break;
+    }
   }
 
   const paidOrderIds = loadedOrders

@@ -26,6 +26,8 @@ type EntryRow = {
 };
 
 const CATEGORY_KEYS: Record<string, string> = {
+  "Customer payment": "cash.catCustomerPayment",
+  "Customer refund": "cash.catCustomerRefund",
   "Shop sales": "cash.catShopSales",
   "Market sales": "cash.catMarketSales",
   "Customer paid later": "cash.catPaidLater",

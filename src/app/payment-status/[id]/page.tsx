@@ -40,7 +40,7 @@ export default async function PaymentStatusPage({
   const paid = attempt.status === "completed" && order.payment_status === "paid";
   const businessMarkedPaid = order.payment_status === "paid" && attempt.status !== "completed";
   const needsHelp = attempt.status === "reversed" || attempt.status === "under_review" ||
-    ["partially_paid", "refunded", "under_review"].includes(order.payment_status);
+    ["partially_paid", "partially_refunded", "refunded", "under_review"].includes(order.payment_status);
   const failed = attempt.status === "failed";
 
   return (

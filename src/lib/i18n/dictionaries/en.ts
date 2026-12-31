@@ -319,6 +319,8 @@ export const en = {
     catAirtime: "Airtime and data",
     catWages: "Wages",
     catFood: "Food",
+    catCustomerPayment: "Customer payment",
+    catCustomerRefund: "Customer refund",
     catOtherOut: "Other money out",
   },
   today: {
@@ -1162,6 +1164,7 @@ export const en = {
     unpaid: "unpaid",
     paid: "paid",
     partial: "partially paid",
+    partiallyRefunded: "partially refunded",
     refunded: "refunded",
     review: "under review",
     waitingRider: "waiting for rider",

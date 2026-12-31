@@ -38,6 +38,11 @@ type OrderRow = {
   receipt_token?: string | null; track_token?: string | null; receipt_sent_at?: string | null;
   buyer_confirmed_at?: string | null; auto_completed_at?: string | null;
   dropoff_latitude?: number | null; dropoff_longitude?: number | null;
+  paid_amount?: number;
+  refunded_amount?: number;
+  outstanding_amount?: number;
+  refundable_amount?: number;
+  payment_ledger_available?: boolean;
 };
 type OrderItemRow = {
   order_id: string;
@@ -147,6 +152,40 @@ export default async function DashboardModulePage({
         .order("created_at", { ascending: true })
     : { data: [] };
   const orderItems = (orderItemRows ?? []) as OrderItemRow[];
+  let orderPaymentError = false;
+  const paymentLedgerEntries: Array<{
+    order_id: string | null;
+    kind: string;
+    amount: number;
+    category: string | null;
+    receipt_status: string;
+  }> = [];
+  if (section === "orders" && orderIds.length > 0) {
+    for (let offset = 0; ; offset += 1000) {
+      const page = await supabase
+        .from("cash_book_entries")
+        .select("order_id,kind,amount,category,receipt_status")
+        .in("organization_id", activeOrganizationIds)
+        .in("order_id", orderIds)
+        .order("created_at", { ascending: true })
+        .range(offset, offset + 999);
+      if (page.error) {
+        orderPaymentError = true;
+        break;
+      }
+      const rows = page.data ?? [];
+      paymentLedgerEntries.push(...rows);
+      if (rows.length < 1000) break;
+    }
+  }
+  const paymentTotalsByOrder = new Map<string, { received: number; refunded: number }>();
+  for (const entry of paymentLedgerEntries) {
+    if (!entry.order_id || entry.receipt_status !== "recorded") continue;
+    const current = paymentTotalsByOrder.get(entry.order_id) ?? { received: 0, refunded: 0 };
+    if (entry.kind === "sale") current.received = Math.round((current.received + Number(entry.amount ?? 0)) * 100) / 100;
+    if (entry.kind === "expense" && entry.category === "Customer refund") current.refunded = Math.round((current.refunded + Number(entry.amount ?? 0)) * 100) / 100;
+    paymentTotalsByOrder.set(entry.order_id, current);
+  }
   const orderLinesById = new Map<string, OrderItemRow[]>();
   for (const item of orderItems) {
     const current = orderLinesById.get(item.order_id) ?? [];
@@ -181,15 +220,28 @@ export default async function DashboardModulePage({
     currency: resolveCurrency(workspaceById.get(product.organization_id)?.default_currency),
   }));
   const customerNameById = new Map(customers.map((customer) => [customer.id, customer.name]));
-  const orders = orderRows.map((order) => ({
-    ...order,
-    customer_name: order.customer_id ? customerNameById.get(order.customer_id) ?? "Customer record" : "",
-    lines: (orderLinesById.get(order.id) ?? []).map((item) => ({
-      product_name_snapshot: item.product_name_snapshot,
-      quantity: Number(item.quantity),
-      unit_price: Number(item.unit_price),
-    })),
-  }));
+  const orders = orderRows.map((order) => {
+    const paymentTotals = paymentTotalsByOrder.get(order.id) ?? { received: 0, refunded: 0 };
+    const hasLedgerEntries = paymentTotalsByOrder.has(order.id);
+    const legacyPaidWithoutLedger = !hasLedgerEntries &&
+      ["paid", "partially_paid", "partially_refunded", "refunded"].includes(order.payment_status);
+    const netReceived = Math.max(paymentTotals.received - paymentTotals.refunded, 0);
+    const ledgerAvailable = !orderPaymentError && !legacyPaidWithoutLedger;
+    return {
+      ...order,
+      paid_amount: paymentTotals.received,
+      refunded_amount: paymentTotals.refunded,
+      outstanding_amount: ledgerAvailable ? Math.max(Number(order.total_amount) - netReceived, 0) : 0,
+      refundable_amount: ledgerAvailable ? Math.max(paymentTotals.received - paymentTotals.refunded, 0) : 0,
+      payment_ledger_available: ledgerAvailable,
+      customer_name: order.customer_id ? customerNameById.get(order.customer_id) ?? "Customer record" : "",
+      lines: (orderLinesById.get(order.id) ?? []).map((item) => ({
+        product_name_snapshot: item.product_name_snapshot,
+        quantity: Number(item.quantity),
+        unit_price: Number(item.unit_price),
+      })),
+    };
+  });
   const storefrontRequests = ((storefrontRequestRows ?? []) as StorefrontOrderRequestRow[]).map((request) => ({
     ...request,
     items: Array.isArray(request.items) ? request.items : [],

@@ -22,6 +22,7 @@ function paymentLabel(status: string, messages: Awaited<ReturnType<typeof getPub
   if (status === "unpaid") return messages.public.unpaid;
   if (status === "paid") return messages.public.paid;
   if (status === "partially_paid" || key === "partiallypaid") return messages.public.partial;
+  if (status === "partially_refunded") return messages.public.partiallyRefunded;
   if (status === "refunded") return messages.public.refunded;
   if (status === "under_review") return messages.public.review;
   return status.replaceAll("_", " ");

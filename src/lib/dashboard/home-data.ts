@@ -120,7 +120,7 @@ export async function loadHomeDashboardData(): Promise<HomeDashboardData> {
         .select("kind,amount,currency,occurred_on,receipt_status")
         .in("organization_id", activeIds)
         .eq("occurred_on", todayKey)
-        .limit(200),
+        .range(0, 999),
       supabase
         .from("orders")
         .select("id,status,payment_status,total_amount,currency,created_at")
@@ -176,6 +176,24 @@ export async function loadHomeDashboardData(): Promise<HomeDashboardData> {
 
     let cashUnavailable = Boolean(cashResult.error);
     const cashEntries = (cashResult.data ?? []) as CashBookEntry[];
+    if (!cashResult.error && cashEntries.length === 1000) {
+      for (let offset = 1000; ; offset += 1000) {
+        const page = await supabase
+          .from("cash_book_entries")
+          .select("kind,amount,currency,occurred_on,receipt_status")
+          .in("organization_id", activeIds)
+          .eq("occurred_on", todayKey)
+          .range(offset, offset + 999);
+        if (page.error) {
+          cashUnavailable = true;
+          cashEntries.length = 0;
+          break;
+        }
+        const rows = page.data ?? [];
+        cashEntries.push(...rows as CashBookEntry[]);
+        if (rows.length < 1000) break;
+      }
+    }
     const paidOrderIds = (orderResult.data ?? [])
       .filter((order) => order.payment_status === "paid")
       .map((order) => order.id);
