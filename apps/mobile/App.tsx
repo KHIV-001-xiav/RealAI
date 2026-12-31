@@ -21,7 +21,7 @@ type Tab = "home" | "today" | "money" | "stock" | "orders" | "customers" | "talk
 type Workspace = { id:string; name:string; slug:string; country_code:string; default_currency:string; role:string };
 type Product = { id:string; name:string; sku:string; category:string|null; unit:string; selling_price:number; reorder_level:number };
 type Customer = { id:string; name:string; business_name:string|null; phone:string|null; email:string|null };
-type Order = { id:string; order_number:string; customer_id:string|null; status:string; payment_status:string; total_amount:number; currency:string; created_at:string; has_cash_book_entry?:boolean };
+type Order = { id:string; order_number:string; customer_id:string|null; status:string; payment_status:string; total_amount:number; currency:string; created_at:string; has_cash_book_entry?:boolean; paid_amount?:number; refunded_amount?:number; outstanding_amount?:number; refundable_amount?:number; payment_ledger_available?:boolean };
 const uid = () => "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, c => { const r=Math.floor(Math.random()*16); return (c==="x"?r:(r&3)|8).toString(16); });
 const money = (n:number,c="UGX") => formatMoney(Number(n)||0, resolveCurrency(c));
 const dateLabel = (s:string) => { const d=new Date(s); return Number.isNaN(d.getTime())?"Recently":d.toLocaleDateString("en-UG",{day:"numeric",month:"short"}); };
@@ -190,12 +190,19 @@ export default function App() {
   const [loading,setLoading]=useState(false); const [busy,setBusy]=useState(false); const [notice,setNotice]=useState("");
   const [products,setProducts]=useState<Product[]>([]); const [customers,setCustomers]=useState<Customer[]>([]);
   const [orders,setOrders]=useState<Order[]>([]); const [stock,setStock]=useState<Record<string,number>>({});
-  const [cashEntries,setCashEntries]=useState<Array<{id:string;kind:CashBookKind;amount:number;currency:string;description:string;category:string|null;occurred_on:string;receipt_status?:"recorded"|"reversed"}>>([]);
+  const [cashEntries,setCashEntries]=useState<Array<{id:string;kind:CashBookKind;amount:number;currency:string;description:string;category:string|null;occurred_on:string;receipt_status?:"recorded"|"reversed";order_id?:string|null}>>([]);
   const [cashUnavailable,setCashUnavailable]=useState(false);
   const [setupSell,setSetupSell]=useState("");
   const [query,setQuery]=useState(""); const [switcher,setSwitcher]=useState(false); const [workspaceModal,setWorkspaceModal]=useState(false);
   const [productModal,setProductModal]=useState(false); const [customerModal,setCustomerModal]=useState(false);
   const [receiptModal,setReceiptModal]=useState(false); const [orderModal,setOrderModal]=useState(false);
+  const [paymentModal,setPaymentModal]=useState(false);
+  const [paymentOrder,setPaymentOrder]=useState<Order|null>(null);
+  const [paymentMovement,setPaymentMovement]=useState<"payment"|"refund">("payment");
+  const [paymentAmount,setPaymentAmount]=useState("");
+  const [paymentMethod,setPaymentMethod]=useState<"cash"|"mobile_money"|"bank_transfer"|"card"|"other">("cash");
+  const [paymentReference,setPaymentReference]=useState("");
+  const [paymentRequestKey,setPaymentRequestKey]=useState("");
   const [workspaceName,setWorkspaceName]=useState(""); const [pName,setPName]=useState(""); const [pSku,setPSku]=useState("");
   const [pCategory,setPCategory]=useState(""); const [pUnit,setPUnit]=useState("piece"); const [pPrice,setPPrice]=useState(""); const [pCost,setPCost]=useState("");
   const [pReorder,setPReorder]=useState("0"); const [pOpening,setPOpening]=useState("0");
@@ -269,17 +276,24 @@ export default function App() {
         supabase.from("products").select("id,name,sku,category,unit,selling_price,reorder_level").eq("organization_id",id).eq("is_active",true).order("name").limit(500),
         supabase.from("customers").select("id,name,business_name,phone,email").eq("organization_id",id).eq("is_active",true).order("name").limit(500),
         supabase.from("orders").select("id,order_number,customer_id,status,payment_status,total_amount,currency,created_at").eq("organization_id",id).order("created_at",{ascending:false}).limit(200),
-        supabase.from("cash_book_entries").select("id,kind,amount,currency,description,category,occurred_on,receipt_status").eq("organization_id",id).order("created_at",{ascending:false}).limit(200),
+        supabase.from("cash_book_entries").select("id,kind,amount,currency,description,category,occurred_on,receipt_status,order_id").eq("organization_id",id).order("created_at",{ascending:false}).limit(200),
         supabase.from("approval_requests").select("id,title,status").eq("organization_id",id).eq("status","pending").order("created_at",{ascending:false}).limit(50),
         supabase.from("storefront_order_requests").select("id",{count:"exact",head:true}).eq("organization_id",id).eq("status","new")
       ]);
       const failure=[p,c,o].find(x=>x.error);if(failure?.error)throw failure.error;
-      const paidOrderIds=(o.data??[]).filter(row=>row.payment_status==="paid").map(row=>row.id);
-      const receiptLookup=paidOrderIds.length
-        ? await supabase.from("cash_book_entries").select("order_id").in("order_id",paidOrderIds)
+      const orderIds=(o.data??[]).map(row=>row.id);
+      const orderPaymentLookup=orderIds.length
+        ? await supabase.from("cash_book_entries").select("order_id,kind,amount,category,receipt_status").eq("organization_id",id).in("order_id",orderIds)
         : {data:[],error:null};
-      const linkedReceiptOrderIds=new Set((receiptLookup.data??[]).map(row=>row.order_id));
-      setCashUnavailable(Boolean(cash.error||receiptLookup.error));
+      const orderPaymentTotals=new Map<string,{received:number;refunded:number}>();
+      for(const entry of orderPaymentLookup.data??[]){
+        if(!entry.order_id||entry.receipt_status!=="recorded")continue;
+        const current=orderPaymentTotals.get(entry.order_id)??{received:0,refunded:0};
+        if(entry.kind==="sale")current.received=Math.round((current.received+Number(entry.amount??0))*100)/100;
+        if(entry.kind==="expense"&&entry.category==="Customer refund")current.refunded=Math.round((current.refunded+Number(entry.amount??0))*100)/100;
+        orderPaymentTotals.set(entry.order_id,current);
+      }
+      setCashUnavailable(Boolean(cash.error||orderPaymentLookup.error));
       setCashEntries(cash.error?[]:((cash.data??[]) as typeof cashEntries));
       setApprovalsKnown(!approvals.error);
       setPendingApprovals(approvals.error?[]:((approvals.data??[]) as Array<{id:string;title:string}>));
@@ -293,7 +307,13 @@ export default function App() {
         if(rows.length<1000)break;
       }
       setProducts((p.data??[]) as Product[]);setCustomers((c.data??[]) as Customer[]);
-      setOrders((o.data??[]).map(row=>({...row,has_cash_book_entry:receiptLookup.error?row.payment_status==="paid":linkedReceiptOrderIds.has(row.id)})) as Order[]);
+      setOrders((o.data??[]).map(row=>{
+        const totals=orderPaymentTotals.get(row.id)??{received:0,refunded:0};
+        const legacyPaidWithoutLedger=!orderPaymentTotals.has(row.id)&&["paid","partially_paid","partially_refunded","refunded"].includes(row.payment_status);
+        const net=Math.max(totals.received-totals.refunded,0);
+        const ledgerAvailable=!orderPaymentLookup.error&&!legacyPaidWithoutLedger;
+        return {...row,has_cash_book_entry:orderPaymentTotals.has(row.id),paid_amount:totals.received,refunded_amount:totals.refunded,outstanding_amount:ledgerAvailable?Math.max(Number(row.total_amount)-net,0):0,refundable_amount:ledgerAvailable?Math.max(totals.received-totals.refunded,0):0,payment_ledger_available:ledgerAvailable};
+      }) as Order[]);
       const quantities:Record<string,number>={};for(const row of movements)quantities[row.product_id]=(quantities[row.product_id]??0)+Number(row.quantity_delta);
       setStock(quantities);
     }catch{setNotice("XiAV could not refresh this shop's records. Your data has not been changed.");}
@@ -396,6 +416,37 @@ export default function App() {
       setNotice(friendlyError(message, "XiAV could not confirm that sale. Stock was not changed."));
     }finally{setBusy(false);}
   };
+  const openOrderMoneyMovement=(order:Order,movement:"payment"|"refund")=>{
+    const amount=movement==="payment"?Number(order.outstanding_amount??0):Number(order.refundable_amount??0);
+    setPaymentOrder(order);setPaymentMovement(movement);setPaymentAmount(amount>0?String(amount):"");
+    setPaymentMethod("cash");setPaymentReference("");setPaymentRequestKey(uid());setPaymentModal(true);
+  };
+  const saveOrderMoneyMovement=async()=>{
+    if(!paymentOrder||!workspace||!canWrite(workspace.role)||busy)return;
+    const amount=Number(paymentAmount);
+    if(!Number.isFinite(amount)||amount<=0||Math.round(amount*100)!==amount*100){setNotice("Enter a positive amount with no more than two decimal places.");return;}
+    if(["mobile_money","bank_transfer"].includes(paymentMethod)&&!paymentReference.trim()){setNotice("Enter the mobile-money or bank transaction reference.");return;}
+    setBusy(true);
+    try{
+      const {data,error}=await supabase.rpc("record_order_cash_movement",{
+        p_order_id:paymentOrder.id,
+        p_movement:paymentMovement,
+        p_amount:amount,
+        p_payment_method:paymentMethod,
+        p_payment_reference:paymentReference.trim()||null,
+        p_request_key:paymentRequestKey||uid()
+      });
+      if(error||!data)throw error??new Error("Payment movement was not recorded");
+      const result=data as {outstanding_amount?:number;refundable_amount?:number;payment_status?:string;idempotent?:boolean};
+      const balance=paymentMovement==="payment"?Number(result.outstanding_amount??0):Number(result.refundable_amount??0);
+      setPaymentModal(false);setPaymentOrder(null);setPaymentAmount("");setPaymentReference("");setPaymentRequestKey("");
+      await refreshData();
+      setNotice((result.idempotent?"This entry was already recorded. ":"")+(paymentMovement==="payment"?"Payment received: ":"Refund recorded: ")+money(amount,paymentOrder.currency)+". "+(paymentMovement==="payment"?"Balance remaining: ":"Still refundable: ")+money(balance,paymentOrder.currency)+". Status: "+String(result.payment_status??"updated").replaceAll("_"," ")+".");
+    }catch(error){
+      const message=typeof error==="object"&&error!==null&&"message" in error?String((error as {message?:unknown}).message??""):"";
+      setNotice(friendlyError(message,"XiAV could not safely record this movement. No payment status was assumed."));
+    }finally{setBusy(false);}
+  };
   const signOut=async()=>{const {error}=await supabase.auth.signOut();if(error)setNotice("Sign-out could not be completed. Try again.");else setNotice("");};
 
   if(!isSupabaseConfigured)return <SafeAreaView style={s.auth}><StatusBar barStyle="light-content"/><View style={s.setup}><BrandLogo width={210}/><Text style={s.authTitle}>Connect XiAV to its business data</Text><Text style={s.muted}>Add EXPO_PUBLIC_SUPABASE_URL and EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY to apps/mobile/.env. Use a publishable key only. Never put a secret or service-role key in a phone app.</Text></View></SafeAreaView>;
@@ -433,11 +484,23 @@ export default function App() {
   </PageScroll>;
 
   const ordersPage=()=> <PageScroll>
-    <View style={s.intro}><Text style={s.eyebrow}>SALES</Text><Text style={s.pageTitle}>Sales</Text><Text style={s.muted}>Write down a sale, then confirm it when it is real.</Text></View>
-    <View style={s.stats}><StatCard label="ALL SALES" value={orders.length} detail="In this shop"/><StatCard label="NOT YET PAID" value={orders.filter(o=>o.payment_status!=="paid").length} detail="Money still waiting" tone="amber"/></View>
+    <View style={s.intro}><Text style={s.eyebrow}>SALES</Text><Text style={s.pageTitle}>Sales</Text><Text style={s.muted}>Track each payment, remaining balance and refund for every order.</Text></View>
+    <View style={s.stats}><StatCard label="ALL SALES" value={orders.length} detail="In this shop"/><StatCard label="NOT YET PAID" value={orders.filter(o=>Number(o.outstanding_amount??0)>0).length} detail="Balance still due" tone="amber"/></View>
     {canWrite(workspace?.role??"")&&products.length?<ActionButton title="+ New sale" onPress={()=>setOrderModal(true)}/>:null}
-    {orders.length?orders.map(o=><Panel key={o.id}><View style={s.row}><View style={{flex:1}}><Text style={s.strong}>{o.order_number}</Text><Text style={s.small}>{dateLabel(o.created_at)} · {customers.find(c=>c.id===o.customer_id)?.name??"Walk-in customer"}</Text></View><Text style={s.strong}>{money(Number(o.total_amount),o.currency)}</Text></View><View style={s.row}><Badge tone={o.status==="fulfilled"?"green":"blue"}>{o.status==="fulfilled"?"Delivered":o.status}</Badge><Badge tone={o.payment_status==="paid"?"green":"amber"}>{o.payment_status==="paid"?"Paid":"Not yet paid"}</Badge></View>{(o.status==="draft"||o.status==="processing")&&canWrite(workspace?.role??"")?<ActionButton title="Confirm sale and update stock" onPress={()=>void confirmOrder(o)} variant="secondary" compact/>:null}</Panel>):<Panel><EmptyState title="No sales yet" detail={products.length?"Tap New sale when a customer is ready to buy.":"Add a product first, then write a sale."} action={products.length&&canWrite(workspace?.role??"")?<ActionButton title="New sale" onPress={()=>setOrderModal(true)}/>:undefined}/></Panel>}
-    <Text style={s.small}>A saved sale does not change stock until you confirm it. Confirming reduces stock, or stops if there is not enough.</Text>
+    {orders.length?orders.map(o=>{
+      const received=Number(o.paid_amount??0),refunded=Number(o.refunded_amount??0);
+      const balance=Number(o.outstanding_amount??0),refundable=Number(o.refundable_amount??0);
+      const canRecord=canWrite(workspace?.role??"")&&["confirmed","processing","fulfilled"].includes(o.status)&&o.payment_status!=="under_review"&&o.payment_ledger_available!==false;
+      return <Panel key={o.id}>
+        <View style={s.row}><View style={{flex:1}}><Text style={s.strong}>{o.order_number}</Text><Text style={s.small}>{dateLabel(o.created_at)} · {customers.find(c=>c.id===o.customer_id)?.name??"Walk-in customer"}</Text></View><Text style={s.strong}>{money(Number(o.total_amount),o.currency)}</Text></View>
+        <View style={s.row}><Badge tone={o.status==="fulfilled"?"green":"blue"}>{o.status==="fulfilled"?"Delivered":o.status}</Badge><Badge tone={o.payment_status==="paid"?"green":o.payment_status==="under_review"?"amber":"blue"}>{o.payment_status.replaceAll("_"," ")}</Badge></View>
+        {o.payment_ledger_available===false?<Text style={s.small}>Payment history needs review before XiAV can record another movement.</Text>:<View style={{gap:4}}><Text style={s.small}>Received: {money(received,o.currency)} · Refunded: {money(refunded,o.currency)}</Text><Text style={s.small}>Balance due: {money(balance,o.currency)} · Refundable: {money(refundable,o.currency)}</Text></View>}
+        {(o.status==="draft"||o.status==="processing")&&canWrite(workspace?.role??"")?<ActionButton title="Confirm sale and update stock" onPress={()=>void confirmOrder(o)} variant="secondary" compact/>:null}
+        {canRecord&&balance>0?<ActionButton title="Record payment received" onPress={()=>openOrderMoneyMovement(o,"payment")} variant="secondary" compact/>:null}
+        {canRecord&&refundable>0?<ActionButton title="Record refund paid" onPress={()=>openOrderMoneyMovement(o,"refund")} variant="quiet" compact/>:null}
+      </Panel>;
+    }):<Panel><EmptyState title="No sales yet" detail={products.length?"Tap New sale when a customer is ready to buy.":"Add a product first, then write a sale."} action={products.length&&canWrite(workspace?.role??"")?<ActionButton title="New sale" onPress={()=>setOrderModal(true)}/>:undefined}/></Panel>}
+    <Text style={s.small}>A saved sale does not change stock until you confirm it. Recording a payment or refund updates the money ledger, but never transfers money or verifies an offline transfer.</Text>
   </PageScroll>;
 
   const customersPage=()=> <PageScroll>
@@ -551,6 +614,19 @@ export default function App() {
       <Pressable onPress={()=>{setTab("settings");setQuery("");}} style={s.tab}><Text style={[s.tabText,tab==="settings"&&s.tabTextOn]}>More</Text></Pressable>
     </View>
 
+    <FormModal visible={paymentModal} title={paymentMovement==="payment"?"Record a payment received":"Record a customer refund"} subtitle={paymentOrder?paymentOrder.order_number+" · "+money(Number(paymentOrder.total_amount),paymentOrder.currency):""} onClose={()=>{setPaymentModal(false);setPaymentOrder(null);setPaymentRequestKey("");}}>
+      {paymentOrder?<>
+        <Text style={s.muted}>{paymentMovement==="payment"?"Outstanding balance: "+money(Number(paymentOrder.outstanding_amount??0),paymentOrder.currency):"Amount still refundable: "+money(Number(paymentOrder.refundable_amount??0),paymentOrder.currency)}</Text>
+        <Field label={"AMOUNT ("+paymentOrder.currency+")"} value={paymentAmount} onChangeText={setPaymentAmount} placeholder="e.g. 25000"/>
+        <Text style={s.kicker}>{paymentMovement==="payment"?"HOW DID THE MONEY ARRIVE?":"HOW WAS THE REFUND PAID?"}</Text>
+        <View style={{flexDirection:"row",flexWrap:"wrap",gap:8}}>
+          {(["cash","mobile_money","bank_transfer","card","other"] as const).map(method=><Pressable key={method} onPress={()=>setPaymentMethod(method)} style={{borderWidth:1,borderColor:paymentMethod===method?palette.cyan:palette.line,borderRadius:10,paddingHorizontal:12,paddingVertical:9,backgroundColor:paymentMethod===method?palette.panel:palette.card}}><Text style={s.small}>{method.replaceAll("_"," ")}</Text></Pressable>)}
+        </View>
+        <Field label={"TRANSACTION REFERENCE "+(["mobile_money","bank_transfer"].includes(paymentMethod)?"(REQUIRED)":"(OPTIONAL)")} value={paymentReference} onChangeText={setPaymentReference} placeholder="Mobile-money or bank reference"/>
+        <Text style={s.small}>XiAV records what your business says it received or returned. It does not transfer money or independently verify an offline payment.</Text>
+        <ActionButton title={paymentMovement==="payment"?"Confirm payment received":"Confirm refund paid"} disabled={busy||!paymentAmount.trim()||Number(paymentAmount)>(paymentMovement==="payment"?Number(paymentOrder.outstanding_amount??0):Number(paymentOrder.refundable_amount??0))||(["mobile_money","bank_transfer"].includes(paymentMethod)&&!paymentReference.trim())} onPress={()=>void saveOrderMoneyMovement()}/>
+      </>:null}
+    </FormModal>
     <FormModal visible={switcher} title="Your businesses" subtitle="Switch between private workspaces." onClose={()=>setSwitcher(false)}>
       {workspaces.map(w=><Pressable key={w.id} style={[s.workspaceOption,workspace?.id===w.id&&s.workspaceSelected]} onPress={()=>{setWorkspace(w);setSwitcher(false);setTab("home");setQuery("");}}><BrandMark size={29}/><View style={{flex:1}}><Text style={s.strong}>{w.name}</Text><Text style={s.small}>{w.country_code} · {w.role}</Text></View>{workspace?.id===w.id?<Badge tone="green">Active</Badge>:null}</Pressable>)}
       <ActionButton title="Create another business" onPress={()=>{setSwitcher(false);setWorkspaceModal(true);}} variant="secondary"/>
