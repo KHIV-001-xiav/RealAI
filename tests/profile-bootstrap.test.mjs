@@ -22,6 +22,7 @@ test("profile bootstrap uses safe metadata and cannot overwrite existing prefere
   assert.match(migration, /left\([\s\S]*?,\s*120\s*\)/i);
   assert.match(migration, /on conflict \(id\) do nothing/i);
   assert.doesNotMatch(migration, /do update set/i);
+  assert.doesNotMatch(migration, /u\\.email|new\\.email/i, "email addresses are not copied into profile display names");
 });
 
 test("existing accounts are repaired only when their profile is missing", () => {
