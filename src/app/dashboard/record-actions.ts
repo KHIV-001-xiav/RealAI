@@ -239,7 +239,24 @@ async function runOrderRpc(
     return { ok: false, message: message || "XiAV could not update that order. No stock change was confirmed." };
   }
 
-  const result = data as { order_number?: string; status?: string; stock_updated?: boolean; stock_restored?: boolean };
+  const result = data as {
+    order_number?: string;
+    status?: string;
+    stock_updated?: boolean;
+    stock_restored?: boolean;
+    already_confirmed?: boolean;
+  };
+
+  // The database RPC returns this flag after locking the order row and seeing
+  // that another request already confirmed it. Do not repeat audit, receipt,
+  // low-stock or purchase-order side effects for an idempotent retry.
+  if (rpc === "confirm_order" && result.already_confirmed) {
+    return {
+      ok: true,
+      message: "Order " + (result.order_number ?? order.order_number) + " was already confirmed. Stock was not deducted again.",
+    };
+  }
+
   await recordAuditEvent({
     supabase: auth.supabase,
     organizationId: order.organization_id,
@@ -294,6 +311,101 @@ export async function cancelOrderRecord(orderId: string): Promise<AgentReply> {
   return runOrderRpc("cancel_order", orderId);
 }
 
+
+export async function recordOrderCashMovement(input: {
+  orderId: string;
+  movement: "payment" | "refund";
+  amount: number;
+  paymentMethod: "cash" | "mobile_money" | "bank_transfer" | "card" | "other";
+  paymentReference?: string;
+  requestKey: string;
+}): Promise<AgentReply> {
+  const auth = await requireUser();
+  if (!auth.ok) return auth;
+
+  const orderId = typeof input?.orderId === "string" ? input.orderId.trim() : "";
+  const requestKey = typeof input?.requestKey === "string" ? input.requestKey.trim() : "";
+  const paymentReference = typeof input?.paymentReference === "string"
+    ? input.paymentReference.trim()
+    : "";
+  const amount = Number(input?.amount);
+  const movement = input?.movement;
+  const paymentMethod = input?.paymentMethod;
+
+  if (!UUID_PATTERN.test(orderId) || !UUID_PATTERN.test(requestKey)) {
+    return { ok: false, message: "XiAV could not identify this order movement. Refresh and try again." };
+  }
+  if (movement !== "payment" && movement !== "refund") {
+    return { ok: false, message: "Choose a payment received or a refund paid." };
+  }
+  if (!Number.isFinite(amount) || amount <= 0 || amount > 999_999_999_999.99 || Math.round(amount * 100) !== amount * 100) {
+    return { ok: false, message: "Enter a positive amount with no more than two decimal places." };
+  }
+  if (!["cash", "mobile_money", "bank_transfer", "card", "other"].includes(paymentMethod)) {
+    return { ok: false, message: "Choose a valid payment method." };
+  }
+  if (paymentReference.length > 120) {
+    return { ok: false, message: "The transaction reference must be 120 characters or fewer." };
+  }
+  if (["mobile_money", "bank_transfer"].includes(paymentMethod) && !paymentReference) {
+    return { ok: false, message: "Enter the mobile-money or bank transaction reference." };
+  }
+
+  const { data: order } = await auth.supabase
+    .from("orders")
+    .select("id,order_number")
+    .eq("id", orderId)
+    .maybeSingle();
+  if (!order) {
+    return { ok: false, message: "That order could not be found in your workspaces." };
+  }
+
+  const { data, error } = await auth.supabase.rpc("record_order_cash_movement", {
+    p_order_id: orderId,
+    p_movement: movement,
+    p_amount: amount,
+    p_payment_method: paymentMethod,
+    p_payment_reference: paymentReference || null,
+    p_request_key: requestKey,
+  });
+
+  if (error || !data || typeof data !== "object") {
+    const message = typeof error?.message === "string" &&
+      /greater than the outstanding|greater than the amount still received|pending or under review|transaction reference|already recorded in this business|confirmed order|permission|request key|two decimal places/i.test(error.message)
+      ? error.message
+      : "XiAV could not safely record this payment movement. No money status was assumed.";
+    return { ok: false, message };
+  }
+
+  const result = data as {
+    payment_status?: string;
+    outstanding_amount?: number | string;
+    refundable_amount?: number | string;
+    idempotent?: boolean;
+    currency?: string;
+  };
+  const balance = movement === "payment"
+    ? Number(result.outstanding_amount ?? 0)
+    : Number(result.refundable_amount ?? 0);
+  const currency = typeof result.currency === "string" ? result.currency.trim() : "UGX";
+  const amountLabel = new Intl.NumberFormat("en-UG", {
+    maximumFractionDigits: 2,
+  }).format(amount);
+  const balanceLabel = new Intl.NumberFormat("en-UG", {
+    maximumFractionDigits: 2,
+  }).format(balance);
+  const movementLabel = movement === "payment" ? "Payment received" : "Refund recorded";
+  const statusLabel = String(result.payment_status ?? "updated").replaceAll("_", " ");
+
+  return {
+    ok: true,
+    message: (result.idempotent ? "This entry was already recorded. " : "") +
+      movementLabel + " for " + order.order_number + ": " + currency + " " + amountLabel +
+      ". " + (movement === "payment" ? "Remaining balance: " : "Still refundable: ") +
+      currency + " " + balanceLabel + ". Payment status: " + statusLabel + ".",
+  };
+}
+
 export async function recordOrderPaymentStatus(
   orderId: string,
   paymentStatus: "unpaid" | "partially_paid" | "paid" | "refunded" | "under_review",
@@ -320,11 +432,15 @@ export async function recordOrderPaymentStatus(
   });
 
   if (error || !data) {
+    const knownPaymentProblem = typeof error?.message === "string" &&
+      /Only a full payment|Partial payments and refunds|partial-payment or refund|provider payment|receipt or provider payment|reset it to unpaid|confirmed order with a positive total|existing receipt does not match|cancelled order/i.test(error.message);
     return {
       ok: false,
       message: error?.code === "PGRST202"
-        ? "Payment recording needs the latest database update. Ask the founder to apply the new XiAV migrations."
-        : "XiAV could not record that payment status. XiAV does not collect money.",
+        ? "Payment recording needs the latest database update. Refresh XiAV and try again."
+        : knownPaymentProblem
+          ? error.message
+          : "XiAV could not safely record that payment. No receipt was added.",
     };
   }
 
@@ -338,8 +454,15 @@ export async function recordOrderPaymentStatus(
     details: { payment_status: paymentStatus },
   });
 
+  const receiptSource = typeof data === "object" && data !== null && "receipt_source" in data
+    ? String((data as { receipt_source?: unknown }).receipt_source ?? "")
+    : "";
   return {
     ok: true,
-    message: "Payment status for " + order.order_number + " is now " + paymentStatus.replace("_", " ") + ". This records what you received; XiAV did not collect money.",
+    message: paymentStatus === "paid"
+      ? receiptSource === "provider_verified"
+        ? "A provider-verified receipt for " + order.order_number + " is already in the cash book. No second receipt was added."
+        : "Full payment for " + order.order_number + " is recorded as received based on your business confirmation. XiAV did not collect or independently verify an offline payment."
+      : "Payment status for " + order.order_number + " is now " + paymentStatus.replace("_", " ") + ".",
   };
 }

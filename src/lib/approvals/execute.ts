@@ -128,7 +128,7 @@ export async function executeApprovedAction(input: {
     }
     case "record_payment": {
       const status = asString(input.payload.paymentStatus) as
-        "unpaid" | "partially_paid" | "paid" | "refunded" | "under_review";
+        "unpaid" | "paid" | "under_review";
       const result = await recordOrderPaymentStatus(asString(input.payload.orderId), status);
       return { ok: result.ok, message: result.message };
     }

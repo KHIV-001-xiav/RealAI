@@ -49,31 +49,52 @@ export default async function MoneyPage() {
   let unavailable = false;
   let entries: Array<CashBookEntry & { id: string; description: string; category: string | null }> = [];
   if (organizationIds.length) {
-    const entryResult = await supabase
-      .from("cash_book_entries")
-      .select("id,kind,amount,currency,description,category,occurred_on")
-      .in("organization_id", workspaces.map((item) => item.id))
-      .gte("occurred_on", weekStart)
-      .order("created_at", { ascending: false })
-      .limit(200);
-    if (entryResult.error) unavailable = true;
-    else entries = (entryResult.data ?? []) as typeof entries;
+    for (let offset = 0; ; offset += 1000) {
+      const entryResult = await supabase
+        .from("cash_book_entries")
+        .select("id,kind,amount,currency,description,category,occurred_on,receipt_status")
+        .in("organization_id", workspaces.map((item) => item.id))
+        .gte("occurred_on", weekStart)
+        .order("created_at", { ascending: false })
+        .range(offset, offset + 999);
+      if (entryResult.error) {
+        unavailable = true;
+        entries = [];
+        break;
+      }
+      const rows = entryResult.data ?? [];
+      entries.push(...rows as typeof entries);
+      if (rows.length < 1000) break;
+    }
   }
 
   const { data: orderRows } = workspaces.length
     ? await supabase
         .from("orders")
-        .select("status,total_amount,currency,created_at")
+        .select("id,status,payment_status,total_amount,currency,created_at")
         .in("organization_id", workspaces.map((item) => item.id))
         .order("created_at", { ascending: false })
         .limit(500)
     : { data: [] };
 
-  const orders = ((orderRows ?? []) as CashBookOrder[]).map((order) => ({
+  const paidOrderIds = (orderRows ?? [])
+    .filter((order) => order.payment_status === "paid")
+    .map((order) => order.id);
+  const receiptLookup = paidOrderIds.length
+    ? await supabase.from("cash_book_entries").select("order_id").in("order_id", paidOrderIds)
+    : { data: [], error: null };
+  if (receiptLookup.error) unavailable = true;
+  const linkedReceiptOrderIds = new Set((receiptLookup.data ?? []).map((row) => row.order_id));
+  const orders = ((orderRows ?? []) as Array<CashBookOrder & { id: string }>).map((order) => ({
+    id: order.id,
     status: order.status,
+    payment_status: order.payment_status,
     total_amount: Number(order.total_amount ?? 0),
     currency: order.currency,
     created_at: order.created_at,
+    // Fail closed: if link lookup fails, use recorded receipts only rather than
+    // risking a second order-total count on top of a cash-book entry.
+    has_cash_book_entry: receiptLookup.error ? order.payment_status === "paid" : linkedReceiptOrderIds.has(order.id),
   }));
 
   const today = summarizeCashBook({ entries, orders, currency, startKey: todayKey, endKey: todayKey });

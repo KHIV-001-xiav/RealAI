@@ -13,7 +13,7 @@ import {
   cancelOrderRecord,
   confirmOrderRecord,
   fulfillOrderRecord,
-  recordOrderPaymentStatus,
+  recordOrderCashMovement,
   updateCustomerRecord,
   updateProductRecord,
 } from "@/app/dashboard/record-actions";
@@ -61,6 +61,11 @@ type Order = {
   payment_status: string; total_amount: number; currency: string; created_at: string;
   customer_id: string | null;
   customer_name: string;
+  paid_amount?: number;
+  refunded_amount?: number;
+  outstanding_amount?: number;
+  refundable_amount?: number;
+  payment_ledger_available?: boolean;
   lines: Array<{ product_name_snapshot: string; quantity: number; unit_price: number }>;
 };
 
@@ -140,6 +145,12 @@ export function BusinessModuleView({
   const [orderNotes, setOrderNotes] = useState("");
   const [orderLines, setOrderLines] = useState<Array<{ productId: string; quantity: string }>>([{ productId: "", quantity: "1" }]);
   const [orderRequestKey, setOrderRequestKey] = useState("");
+  const [paymentOrderId, setPaymentOrderId] = useState("");
+  const [paymentMovement, setPaymentMovement] = useState<"payment" | "refund">("payment");
+  const [paymentAmount, setPaymentAmount] = useState("");
+  const [paymentMethod, setPaymentMethod] = useState<"cash" | "mobile_money" | "bank_transfer" | "card" | "other">("cash");
+  const [paymentReference, setPaymentReference] = useState("");
+  const [paymentRequestKey, setPaymentRequestKey] = useState("");
 
   const filteredCustomers = useMemo(() => customers.filter((item) =>
     [item.name, item.business_name, item.phone, item.email].join(" ").toLowerCase().includes(query.toLowerCase())
@@ -379,7 +390,7 @@ export function BusinessModuleView({
     } finally { setSaving(false); }
   }
 
-  async function runOrderAction(orderId: string, action: "confirm" | "fulfill" | "cancel" | "paid") {
+  async function runOrderAction(orderId: string, action: "confirm" | "fulfill" | "cancel") {
     if (saving) return;
     setSaving(true);
     setNotice(action === "confirm" ? "Confirming the order and updating stock…" : "Updating the order…");
@@ -388,14 +399,72 @@ export function BusinessModuleView({
         ? await confirmOrderRecord(orderId)
         : action === "fulfill"
           ? await fulfillOrderRecord(orderId)
-          : action === "cancel"
-            ? await cancelOrderRecord(orderId)
-            : await recordOrderPaymentStatus(orderId, "paid");
+          : await cancelOrderRecord(orderId);
       setNotice(result.message);
       if (result.ok) router.refresh();
     } catch {
       setNotice("XiAV could not confirm the order update. Stock was not assumed to have changed.");
     } finally { setSaving(false); }
+  }
+
+  async function submitOrderMoneyMovement(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const order = orders.find((item) => item.id === paymentOrderId);
+    const amount = Number(paymentAmount);
+    if (!order || saving) return;
+    if (!Number.isFinite(amount) || amount <= 0 || Math.round(amount * 100) !== amount * 100) {
+      setNotice("Enter a positive amount with no more than two decimal places.");
+      return;
+    }
+    if (["mobile_money", "bank_transfer"].includes(paymentMethod) && !paymentReference.trim()) {
+      setNotice("Enter the transaction reference for mobile money or a bank transfer.");
+      return;
+    }
+    const movementLabel = paymentMovement === "payment" ? "payment received" : "refund paid";
+    const confirmed = window.confirm(
+      "Confirm that " + currencyFormat(amount, order.currency) + " was actually " + movementLabel +
+      " for " + order.order_number + ". XiAV will save this as a cash-book movement. It does not move money or independently verify an offline transfer."
+    );
+    if (!confirmed) return;
+
+    const requestKey = paymentRequestKey || globalThis.crypto.randomUUID();
+    if (!paymentRequestKey) setPaymentRequestKey(requestKey);
+    setSaving(true);
+    setNotice(paymentMovement === "payment" ? "Recording the payment received…" : "Recording the refund paid…");
+    try {
+      const result = await recordOrderCashMovement({
+        orderId: order.id,
+        movement: paymentMovement,
+        amount,
+        paymentMethod,
+        paymentReference,
+        requestKey,
+      });
+      setNotice(result.message);
+      if (result.ok) {
+        setPaymentOrderId("");
+        setPaymentAmount("");
+        setPaymentReference("");
+        setPaymentRequestKey("");
+        router.refresh();
+      }
+    } catch {
+      setNotice("XiAV could not confirm the payment movement. The same request can be retried safely.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  function openOrderMoneyMovement(order: Order, movement: "payment" | "refund") {
+    const amount = movement === "payment"
+      ? Number(order.outstanding_amount ?? Math.max(Number(order.total_amount) - Number(order.paid_amount ?? 0), 0))
+      : Number(order.refundable_amount ?? 0);
+    setPaymentOrderId(order.id);
+    setPaymentMovement(movement);
+    setPaymentAmount(amount > 0 ? String(amount) : "");
+    setPaymentMethod("cash");
+    setPaymentReference("");
+    setPaymentRequestKey(globalThis.crypto.randomUUID());
   }
 
   async function submitOrder(event: FormEvent<HTMLFormElement>) {
@@ -699,8 +768,46 @@ export function BusinessModuleView({
 
       {section === "orders" && (
         orders.length === 0 ? <div className="module-empty"><h2>No sales yet</h2><p>Tap New sale, choose a product and quantity, then save. Confirm the sale when it is real.</p><button type="button" className="button button-primary" onClick={() => setOrderFormOpen(true)} disabled={products.length === 0}>Write first sale</button>{products.length === 0 && <small className="module-helper">Add at least one product in My stock before writing a sale.</small>}</div> :
-        <div className="module-table-wrap"><table className="module-table"><thead><tr><th>Sale</th><th>Business</th><th>Customer</th><th>Items</th><th>Date</th><th>Order status</th><th>Payment</th><th>Total</th><th>Actions</th></tr></thead><tbody>{filteredOrders.map((row) => <tr key={row.id}><td><strong>{row.order_number}</strong></td><td>{(() => { const workspace = workspaces.find((w) => w.id === row.organization_id); return workspace ? workspaceLabel(workspace) : "Workspace"; })()}</td><td>{row.customer_name || "Walk-in"}</td><td><details className="order-item-details"><summary>{row.lines.length} line(s)</summary><div className="order-item-popover">{row.lines.map((line,index) => <div key={`${row.id}-${index}`}><span>{line.product_name_snapshot} × {line.quantity}</span><strong>{currencyFormat(line.quantity * line.unit_price,row.currency)}</strong></div>)}</div></details></td><td>{new Date(row.created_at).toLocaleDateString("en-UG")}</td><td><span className="module-status">{row.status}</span></td><td><span className={row.payment_status.toLowerCase() === "paid" ? "module-status module-status-active" : "module-status module-status-warning"}>{row.payment_status}</span></td><td><strong>{currencyFormat(Number(row.total_amount),row.currency)}</strong></td><td className="module-row-actions">{(row.status === "draft" || row.status === "processing") && <button type="button" className="product-photo-row-action" disabled={saving} onClick={() => runOrderAction(row.id, "confirm")}>Confirm sale</button>}{row.status === "confirmed" && <button type="button" className="product-photo-row-action" disabled={saving} onClick={() => runOrderAction(row.id, "fulfill")}>Deliver</button>}{row.status !== "cancelled" && row.payment_status !== "paid" && <button type="button" className="product-photo-row-action" disabled={saving} onClick={() => runOrderAction(row.id, "paid")}>Record paid</button>}{row.status !== "cancelled" && <button type="button" className="product-photo-row-action" disabled={saving} onClick={() => runOrderAction(row.id, "cancel")}>{t("common.cancel")}</button>}</td></tr>)}</tbody></table></div>
+        <div className="module-table-wrap"><table className="module-table"><thead><tr><th>Sale</th><th>Business</th><th>Customer</th><th>Items</th><th>Date</th><th>Order status</th><th>Payment status</th><th>Received / Refunded</th><th>Balance</th><th>Actions</th></tr></thead><tbody>{filteredOrders.map((row) => { const canRecord = ["confirmed", "processing", "fulfilled"].includes(row.status) && row.payment_status !== "under_review" && row.payment_ledger_available !== false; const received = Number(row.paid_amount ?? 0); const refunded = Number(row.refunded_amount ?? 0); const outstanding = Number(row.outstanding_amount ?? Math.max(Number(row.total_amount) - received + refunded, 0)); const refundable = Number(row.refundable_amount ?? Math.max(received - refunded, 0)); return <tr key={row.id}><td><strong>{row.order_number}</strong></td><td>{(() => { const workspace = workspaces.find((w) => w.id === row.organization_id); return workspace ? workspaceLabel(workspace) : "Workspace"; })()}</td><td>{row.customer_name || "Walk-in"}</td><td><details className="order-item-details"><summary>{row.lines.length} line(s)</summary><div className="order-item-popover">{row.lines.map((line,index) => <div key={`${row.id}-${index}`}><span>{line.product_name_snapshot} × {line.quantity}</span><strong>{currencyFormat(line.quantity * line.unit_price,row.currency)}</strong></div>)}</div></details></td><td>{new Date(row.created_at).toLocaleDateString("en-UG")}</td><td><span className="module-status">{row.status}</span></td><td><span className={row.payment_status === "paid" ? "module-status module-status-active" : "module-status module-status-warning"}>{row.payment_status.replaceAll("_", " ")}</span></td><td><strong>{currencyFormat(received,row.currency)}</strong>{refunded > 0 && <small>Refunded {currencyFormat(refunded,row.currency)}</small>}</td><td><strong>{currencyFormat(outstanding,row.currency)}</strong></td><td className="module-row-actions">{(row.status === "draft" || row.status === "processing") && <button type="button" className="product-photo-row-action" disabled={saving} onClick={() => runOrderAction(row.id, "confirm")}>Confirm sale</button>}{row.status === "confirmed" && <button type="button" className="product-photo-row-action" disabled={saving} onClick={() => runOrderAction(row.id, "fulfill")}>Deliver</button>}{canRecord && outstanding > 0 && <button type="button" className="product-photo-row-action" disabled={saving} onClick={() => openOrderMoneyMovement(row, "payment")}>Record payment</button>}{canRecord && refundable > 0 && <button type="button" className="product-photo-row-action" disabled={saving} onClick={() => openOrderMoneyMovement(row, "refund")}>Record refund</button>}{row.status !== "cancelled" && <button type="button" className="product-photo-row-action" disabled={saving} onClick={() => runOrderAction(row.id, "cancel")}>{t("common.cancel")}</button>}{row.payment_ledger_available === false && <small className="module-helper">Payment ledger unavailable; recording is disabled.</small>}</td></tr>; })}</tbody></table></div>
       )}
+
+      {section === "orders" && paymentOrderId && (() => {
+        const order = orders.find((item) => item.id === paymentOrderId);
+        if (!order) return null;
+        const balance = paymentMovement === "payment"
+          ? Number(order.outstanding_amount ?? 0)
+          : Number(order.refundable_amount ?? 0);
+        return (
+          <form className="module-form-card" onSubmit={submitOrderMoneyMovement}>
+            <h3>{paymentMovement === "payment" ? "Record money received" : "Record money refunded"}</h3>
+            <p className="muted">{order.order_number} · Order total {currencyFormat(Number(order.total_amount), order.currency)}</p>
+            <p className="module-helper">{paymentMovement === "payment" ? "Outstanding balance" : "Amount still received and refundable"}: {currencyFormat(balance, order.currency)}. This records what your business received or returned outside XiAV; it does not transfer money or verify a provider settlement.</p>
+            <label className="field">
+              <span>Amount ({resolveCurrency(order.currency)})</span>
+              <input type="number" min="0.01" max={balance} step="0.01" inputMode="decimal" value={paymentAmount} onChange={(event) => setPaymentAmount(event.target.value)} required />
+            </label>
+            <label className="field">
+              <span>{paymentMovement === "payment" ? "How did the money arrive?" : "How was the refund paid?"}</span>
+              <select value={paymentMethod} onChange={(event) => setPaymentMethod(event.target.value as typeof paymentMethod)}>
+                <option value="cash">Cash</option>
+                <option value="mobile_money">Mobile money</option>
+                <option value="bank_transfer">Bank transfer</option>
+                <option value="card">Card</option>
+                <option value="other">Other</option>
+              </select>
+            </label>
+            <label className="field">
+              <span>Transaction reference {["mobile_money", "bank_transfer"].includes(paymentMethod) ? "(required)" : "(optional)"}</span>
+              <input value={paymentReference} onChange={(event) => setPaymentReference(event.target.value)} maxLength={120} placeholder="Mobile-money or bank reference" required={["mobile_money", "bank_transfer"].includes(paymentMethod)} />
+            </label>
+            <div className="module-form-actions">
+              <button className="button button-secondary" type="button" disabled={saving} onClick={() => { setPaymentOrderId(""); setPaymentRequestKey(""); }}>Cancel</button>
+              <button className="button button-primary" type="submit" disabled={saving || !paymentAmount || Number(paymentAmount) > balance}>{saving ? "Saving…" : paymentMovement === "payment" ? "Confirm payment received" : "Confirm refund paid"}</button>
+            </div>
+          </form>
+        );
+      })()}
+
     </section>
   );
 }

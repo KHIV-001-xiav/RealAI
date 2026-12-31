@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
-import { createClient as createSupabaseClient } from "@supabase/supabase-js";
-import { isSupabaseConfigured, getSupabasePublicConfig } from "@/lib/supabase/env";
+import { isSupabaseConfigured } from "@/lib/supabase/env";
+import { createServiceRoleClient } from "@/lib/supabase/service-role";
 import { isPublicToken, toPublicSupplyView } from "@/lib/tokens/public-access";
 import { SupplyActions } from "@/components/public-loop-forms";
 import { I18nProvider } from "@/components/i18n-provider";
@@ -14,8 +14,7 @@ export const metadata = { robots: { index: false, follow: false } };
 export default async function SupplyPage({ params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;
   if (!isPublicToken(token) || !isSupabaseConfigured()) notFound();
-  const { url, publishableKey } = getSupabasePublicConfig();
-  const supabase = createSupabaseClient(url, publishableKey, { auth: { persistSession: false, autoRefreshToken: false } });
+  const supabase = createServiceRoleClient();
   const { data } = await supabase.rpc("get_public_supply", { p_token: token });
   const supply = toPublicSupplyView(data);
   if (!supply) notFound();

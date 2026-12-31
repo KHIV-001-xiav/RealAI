@@ -8,6 +8,9 @@ import { htmlLang } from "@/lib/i18n/locales";
 import { loadSignedInPersonalisation } from "@/lib/profile/load";
 import "./globals.css";
 import "./landing.css";
+import "./feedback.css";
+import { FeedbackLauncher } from "@/components/feedback-launcher";
+import { PlatformAnalytics } from "@/components/platform-analytics";
 
 const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://xiav.business";
 
@@ -69,6 +72,8 @@ export default async function RootLayout({
           <BuildRefresh />
           {children}
         </I18nProvider>
+        <PlatformAnalytics />
+        <FeedbackLauncher />
         <Analytics />
       </body>
     </html>

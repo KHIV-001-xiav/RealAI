@@ -9,13 +9,18 @@ export type CashBookEntry = {
   amount: number;
   currency: string;
   occurred_on: string;
+  order_id?: string | null;
+  receipt_status?: "recorded" | "reversed";
 };
 
 export type CashBookOrder = {
+  id?: string;
   status: string;
+  payment_status: string;
   total_amount: number;
   currency: string;
   created_at: string;
+  has_cash_book_entry?: boolean;
 };
 
 export type CashBookTotals = {
@@ -28,10 +33,12 @@ export type CashBookTotals = {
   confirmedOrderCount: number;
 };
 
-const CONFIRMED_SALE_STATUSES = new Set(["confirmed", "processing", "fulfilled"]);
+export const CONFIRMED_SALE_STATUSES = ["confirmed", "processing", "fulfilled"] as const;
+
+const confirmedSaleStatuses = new Set<string>(CONFIRMED_SALE_STATUSES);
 
 export function isConfirmedSale(status: string): boolean {
-  return CONFIRMED_SALE_STATUSES.has(status);
+  return confirmedSaleStatuses.has(status);
 }
 
 export function dateKeyInZone(value: string | Date, timeZone = "Africa/Kampala"): string | null {
@@ -85,6 +92,7 @@ export function summarizeCashBook(input: {
     const amount = Number(entry.amount) || 0;
     if (amount <= 0) continue;
     if (entry.kind === "sale") {
+      if (entry.receipt_status === "reversed") continue;
       moneyIn = addAmount(moneyIn, amount);
       saleCount += 1;
     } else if (entry.kind === "expense") {
@@ -94,7 +102,10 @@ export function summarizeCashBook(input: {
   }
 
   for (const order of input.orders) {
-    if (!isConfirmedSale(order.status)) continue;
+    // Money in means money actually received, not an order's advertised total.
+    // Partial payments have no reliable amount-paid field yet, so count only
+    // fully paid orders with a valid sale status.
+    if (!isConfirmedSale(order.status) || order.payment_status !== "paid" || order.has_cash_book_entry === true) continue;
     if (resolveCurrency(order.currency) !== currency) continue;
     const dayKey = dateKeyInZone(order.created_at, timeZone);
     if (!dayKey || !inDateRange(dayKey, input.startKey, input.endKey)) continue;

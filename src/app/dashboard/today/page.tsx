@@ -273,22 +273,41 @@ export default async function TodayPage({ searchParams }: DashboardProps) {
   let cashUnavailable = false;
   let cashEntries: Array<CashBookEntry & { id: string; description: string; category: string | null }> = [];
   if (activeOrganizationIds.length > 0) {
-    const cashResult = await supabase
-      .from("cash_book_entries")
-      .select("id,kind,amount,currency,description,category,occurred_on")
-      .in("organization_id", activeOrganizationIds)
-      .gte("occurred_on", weekStart)
-      .order("created_at", { ascending: false })
-      .limit(200);
-    if (cashResult.error) cashUnavailable = true;
-    else cashEntries = (cashResult.data ?? []) as typeof cashEntries;
+    for (let offset = 0; ; offset += 1000) {
+      const cashResult = await supabase
+        .from("cash_book_entries")
+        .select("id,kind,amount,currency,description,category,occurred_on,receipt_status")
+        .in("organization_id", activeOrganizationIds)
+        .gte("occurred_on", weekStart)
+        .order("created_at", { ascending: false })
+        .range(offset, offset + 999);
+      if (cashResult.error) {
+        cashUnavailable = true;
+        cashEntries = [];
+        break;
+      }
+      const rows = cashResult.data ?? [];
+      cashEntries.push(...rows as typeof cashEntries);
+      if (rows.length < 1000) break;
+    }
   }
 
+  const paidOrderIds = loadedOrders
+    .filter((order) => order.payment_status === "paid")
+    .map((order) => order.id);
+  const receiptLookup = paidOrderIds.length
+    ? await supabase.from("cash_book_entries").select("order_id").in("order_id", paidOrderIds)
+    : { data: [], error: null };
+  if (receiptLookup.error) cashUnavailable = true;
+  const linkedReceiptOrderIds = new Set((receiptLookup.data ?? []).map((row) => row.order_id));
   const cashOrders = loadedOrders.map((order) => ({
+    id: order.id,
     status: order.status,
+    payment_status: order.payment_status,
     total_amount: Number(order.total_amount ?? 0),
     currency: order.currency,
     created_at: order.created_at,
+    has_cash_book_entry: receiptLookup.error ? order.payment_status === "paid" : linkedReceiptOrderIds.has(order.id),
   }));
 
   const todayCash = summarizeCashBook({

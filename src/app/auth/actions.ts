@@ -1,10 +1,12 @@
 "use server";
 
 import { redirect } from "next/navigation";
+import { headers } from "next/headers";
 import { createClient } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
 import { readPassword } from "@/lib/auth/password";
 import { getRequestMessages } from "@/lib/i18n/server";
+import { ensurePlatformVisitorId, recordPlatformEvent } from "@/lib/platform/telemetry";
 
 export type AuthActionState = {
   error: string | null;
@@ -38,7 +40,7 @@ export async function signInAction(
   }
 
   const supabase = await createClient();
-  const { error } = await supabase.auth.signInWithPassword({ email, password });
+  const { data, error } = await supabase.auth.signInWithPassword({ email, password });
 
   if (error) {
     return {
@@ -46,6 +48,16 @@ export async function signInAction(
       error: messages.auth.signInFailed,
     };
   }
+
+  const visitorId = await ensurePlatformVisitorId();
+  const requestHeaders = await headers();
+  await recordPlatformEvent({
+    eventName: "login_completed",
+    userId: data.user?.id ?? null,
+    visitorId,
+    countryCode: requestHeaders.get("x-vercel-ip-country"),
+    route: "/login",
+  });
 
   redirect("/dashboard");
 }
@@ -80,6 +92,15 @@ export async function signUpAction(
     return { ...emptyState, error: messages.auth.passwordShort };
   }
 
+  const visitorId = await ensurePlatformVisitorId();
+  const requestHeaders = await headers();
+  await recordPlatformEvent({
+    eventName: "signup_started",
+    visitorId,
+    countryCode: requestHeaders.get("x-vercel-ip-country"),
+    route: "/signup",
+  });
+
   const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000").replace(/\/$/, "");
   const supabase = await createClient();
 
@@ -105,6 +126,14 @@ export async function signUpAction(
         { id: data.user.id, display_name: displayName || null },
         { onConflict: "id" },
       );
+      const requestHeaders = await headers();
+      await recordPlatformEvent({
+        eventName: "signup_completed",
+        userId: data.user.id,
+        visitorId,
+        countryCode: requestHeaders.get("x-vercel-ip-country"),
+        route: "/signup",
+      });
     }
     redirect("/dashboard");
   }

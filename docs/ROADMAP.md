@@ -43,6 +43,7 @@
 - [x] Deterministic matching based on product/category, quantity, price and location.
 - [x] Matched supplier inbox and quotation submission.
 - [x] Buyer match results and quotation comparison.
+- [x] Responsive web Trade Desk using the existing demand, supply, quotation, agreement, order and seller-checkout records.
 - [ ] Add a live end-to-end test with separate buyer and supplier accounts.
 - [ ] Add explicit contact-sharing consent and in-platform notifications.
 - [ ] Validate supplier stock and quotation freshness before order creation.
@@ -63,7 +64,8 @@
 - [x] Update an order to paid only after provider reference, tracking ID, amount and currency checks pass; preserve newer order states when late or duplicate notifications arrive.
 - [x] Make callbacks and retries idempotent; handle pending, failed, reversed, duplicate and late notifications without allowing a second active charge attempt.
 - [x] Add business payment activity, verified status refresh and recovery/re-sharing for unused or in-flight payment links.
-- [ ] Add a customer-facing payment receipt and operational refund workflow. Refunds are not enabled by this implementation.
+- [x] Add amount-based business-recorded partial payments and customer-refund ledger entries with remaining-balance checks, request idempotency, duplicate mobile-money/bank-reference checks, audit events and web/Android controls.
+- [ ] Add provider-initiated customer refunds and verified online payment links for remaining balances after offline instalments.
 - [ ] Run Pesapal and Flutterwave sandbox tests for cards, mobile money pending/failure/success, duplicate/spoofed callbacks, amount/currency mismatch, expired links, tenant isolation and cancellation.
 - [ ] Pilot with separate merchant accounts and real business owners before enabling production checkout broadly.
 - [ ] Publish live payments only after production migrations, merchant credentials, webhook verification, merchant settlement and end-to-end tests are confirmed.
