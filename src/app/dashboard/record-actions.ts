@@ -239,7 +239,24 @@ async function runOrderRpc(
     return { ok: false, message: message || "XiAV could not update that order. No stock change was confirmed." };
   }
 
-  const result = data as { order_number?: string; status?: string; stock_updated?: boolean; stock_restored?: boolean };
+  const result = data as {
+    order_number?: string;
+    status?: string;
+    stock_updated?: boolean;
+    stock_restored?: boolean;
+    already_confirmed?: boolean;
+  };
+
+  // The database RPC returns this flag after locking the order row and seeing
+  // that another request already confirmed it. Do not repeat audit, receipt,
+  // low-stock or purchase-order side effects for an idempotent retry.
+  if (rpc === "confirm_order" && result.already_confirmed) {
+    return {
+      ok: true,
+      message: "Order " + (result.order_number ?? order.order_number) + " was already confirmed. Stock was not deducted again.",
+    };
+  }
+
   await recordAuditEvent({
     supabase: auth.supabase,
     organizationId: order.organization_id,
