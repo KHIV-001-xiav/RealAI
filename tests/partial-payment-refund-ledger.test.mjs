@@ -93,6 +93,8 @@ test("Android dashboard uses the same server-side ledger and displays the runnin
   assert.match(mobile, /Record payment received/);
   assert.match(mobile, /Record refund paid/);
   assert.match(mobile, /payment_ledger_available/);
+  assert.match(mobile, /reversedLedgerOrderIds/);
+  assert.match(mobile, /has_cash_book_entry:hasLedger/);
   assert.match(mobile, /paymentRequestKey/);
 });
 
