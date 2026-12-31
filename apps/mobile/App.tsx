@@ -305,8 +305,13 @@ export default function App() {
         }
       }
       const orderPaymentTotals=new Map<string,{received:number;refunded:number}>();
+      const ledgerOrderIds=new Set<string>();
+      const reversedLedgerOrderIds=new Set<string>();
       for(const entry of orderPaymentRows){
-        if(!entry.order_id||entry.receipt_status!=="recorded")continue;
+        if(!entry.order_id)continue;
+        ledgerOrderIds.add(entry.order_id);
+        if(entry.receipt_status==="reversed"){reversedLedgerOrderIds.add(entry.order_id);continue;}
+        if(entry.receipt_status!=="recorded")continue;
         const current=orderPaymentTotals.get(entry.order_id)??{received:0,refunded:0};
         if(entry.kind==="sale")current.received=Math.round((current.received+Number(entry.amount??0))*100)/100;
         if(entry.kind==="expense"&&entry.category==="Customer refund")current.refunded=Math.round((current.refunded+Number(entry.amount??0))*100)/100;
@@ -328,10 +333,11 @@ export default function App() {
       setProducts((p.data??[]) as Product[]);setCustomers((c.data??[]) as Customer[]);
       setOrders((o.data??[]).map(row=>{
         const totals=orderPaymentTotals.get(row.id)??{received:0,refunded:0};
-        const legacyPaidWithoutLedger=!orderPaymentTotals.has(row.id)&&["paid","partially_paid","partially_refunded","refunded"].includes(row.payment_status);
+        const hasLedger=ledgerOrderIds.has(row.id);
+        const legacyPaidWithoutLedger=!hasLedger&&["paid","partially_paid","partially_refunded","refunded"].includes(row.payment_status);
         const net=Math.max(totals.received-totals.refunded,0);
-        const ledgerAvailable=!orderPaymentError&&!legacyPaidWithoutLedger;
-        return {...row,has_cash_book_entry:orderPaymentTotals.has(row.id),paid_amount:totals.received,refunded_amount:totals.refunded,outstanding_amount:ledgerAvailable?Math.max(Number(row.total_amount)-net,0):0,refundable_amount:ledgerAvailable?Math.max(totals.received-totals.refunded,0):0,payment_ledger_available:ledgerAvailable};
+        const ledgerAvailable=!orderPaymentError&&!legacyPaidWithoutLedger&&!reversedLedgerOrderIds.has(row.id);
+        return {...row,has_cash_book_entry:hasLedger,paid_amount:totals.received,refunded_amount:totals.refunded,outstanding_amount:ledgerAvailable?Math.max(Number(row.total_amount)-net,0):0,refundable_amount:ledgerAvailable?Math.max(totals.received-totals.refunded,0):0,payment_ledger_available:ledgerAvailable};
       }) as Order[]);
       const quantities:Record<string,number>={};for(const row of movements)quantities[row.product_id]=(quantities[row.product_id]??0)+Number(row.quantity_delta);
       setStock(quantities);
