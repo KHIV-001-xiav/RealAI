@@ -36,6 +36,18 @@ create unique index if not exists cash_book_entries_request_key_uidx
   on public.cash_book_entries (request_key)
   where request_key is not null;
 
+-- A bank or mobile-money transaction reference must not be reused for a
+-- second manual ledger entry within the same business.
+create unique index if not exists cash_book_entries_manual_payment_reference_uidx
+  on public.cash_book_entries (
+    organization_id,
+    payment_method,
+    lower(payment_reference)
+  )
+  where recorded_source = 'business_confirmed'
+    and payment_method in ('mobile_money', 'bank_transfer')
+    and payment_reference is not null;
+
 -- An order may now have multiple active receipts and multiple refund entries.
 drop index if exists public.cash_book_entries_active_order_receipt_uidx;
 create index if not exists cash_book_entries_order_ledger_idx
@@ -91,7 +103,7 @@ begin
       using errcode = '28000';
   end if;
 
-  if p_movement not in ('payment', 'refund') then
+  if p_movement is null or p_movement not in ('payment', 'refund') then
     raise exception 'Choose whether money was received or refunded.'
       using errcode = '22023';
   end if;
@@ -103,7 +115,7 @@ begin
       using errcode = '22023';
   end if;
 
-  if p_payment_method not in ('cash', 'mobile_money', 'bank_transfer', 'card', 'other') then
+  if p_payment_method is null or p_payment_method not in ('cash', 'mobile_money', 'bank_transfer', 'card', 'other') then
     raise exception 'Choose a valid payment method.'
       using errcode = '22023';
   end if;
@@ -122,6 +134,27 @@ begin
      and nullif(btrim(coalesce(p_payment_reference, '')), '') is null then
     raise exception 'Enter the transaction reference for mobile money or a bank transfer.'
       using errcode = '22023';
+  end if;
+
+  if p_payment_method in ('mobile_money', 'bank_transfer')
+     and exists (
+       select 1
+       from public.cash_book_entries cbe
+       where cbe.organization_id = (
+         select o.organization_id from public.orders o where o.id = p_order_id
+       )
+         and cbe.recorded_source = 'business_confirmed'
+         and cbe.payment_method = p_payment_method
+         and lower(cbe.payment_reference) = lower(btrim(p_payment_reference))
+     )
+     and not exists (
+       select 1
+       from public.cash_book_entries cbe
+       where cbe.request_key = p_request_key
+         and cbe.payment_reference = btrim(p_payment_reference)
+     ) then
+    raise exception 'This transaction reference is already recorded in this business.'
+      using errcode = '23505';
   end if;
 
   select *
