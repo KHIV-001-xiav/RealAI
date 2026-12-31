@@ -72,6 +72,7 @@ test("provider-verified receipts remain separate and reversals retain their hist
   assert.match(migration, /new\.status = 'reversed' and old\.status = 'completed'/i);
   assert.match(migration, /set receipt_status = 'reversed'/i);
   assert.match(migration, /payment_status = 'under_review'/i);
+  assert.match(migration, /payment_status in \('paid', 'partially_refunded', 'refunded'\)/i);
 });
 
 test("web dashboard loads exact order balances and records movements through the protected RPC", () => {
