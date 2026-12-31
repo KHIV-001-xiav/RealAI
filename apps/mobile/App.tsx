@@ -639,7 +639,7 @@ export default function App() {
         <Field label={"AMOUNT ("+paymentOrder.currency+")"} value={paymentAmount} onChangeText={setPaymentAmount} placeholder="e.g. 25000"/>
         <Text style={s.kicker}>{paymentMovement==="payment"?"HOW DID THE MONEY ARRIVE?":"HOW WAS THE REFUND PAID?"}</Text>
         <View style={{flexDirection:"row",flexWrap:"wrap",gap:8}}>
-          {(["cash","mobile_money","bank_transfer","card","other"] as const).map(method=><Pressable key={method} onPress={()=>setPaymentMethod(method)} style={{borderWidth:1,borderColor:paymentMethod===method?palette.cyan:palette.line,borderRadius:10,paddingHorizontal:12,paddingVertical:9,backgroundColor:paymentMethod===method?palette.panel:palette.card}}><Text style={s.small}>{method.replaceAll("_"," ")}</Text></Pressable>)}
+          {(["cash","mobile_money","bank_transfer","card","other"] as const).map(method=><Pressable key={method} onPress={()=>setPaymentMethod(method)} style={{borderWidth:1,borderColor:paymentMethod===method?palette.cyan:palette.line,borderRadius:10,paddingHorizontal:12,paddingVertical:9,backgroundColor:paymentMethod===method?palette.surfaceRaised:palette.surface}}><Text style={s.small}>{method.replaceAll("_"," ")}</Text></Pressable>)}
         </View>
         <Field label={"TRANSACTION REFERENCE "+(["mobile_money","bank_transfer"].includes(paymentMethod)?"(REQUIRED)":"(OPTIONAL)")} value={paymentReference} onChangeText={setPaymentReference} placeholder="Mobile-money or bank reference"/>
         <Text style={s.small}>XiAV records what your business says it received or returned. It does not transfer money or independently verify an offline payment.</Text>
