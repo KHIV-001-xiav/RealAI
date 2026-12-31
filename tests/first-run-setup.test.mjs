@@ -10,7 +10,7 @@ const [setup, en, lg, sw] = await Promise.all([
 ]);
 
 test("first-run product setup saves the entered category and selling unit", () => {
-  assert.match(setup, /const \[productCategory, setProductCategory\] = useState\(""?\);/);
+  assert.match(setup, /const \[productCategory, setProductCategory\] = useState\(""\);/);
   assert.match(setup, /const \[unit, setUnit\] = useState\("piece"\);/);
   assert.match(setup, /category: productCategory\.trim\(\)/);
   assert.match(setup, /unit: unit\.trim\(\) \|\| "piece"/);
