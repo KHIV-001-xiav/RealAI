@@ -1,9 +1,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
+import { readFile, readdir } from "node:fs/promises";
+
+const migrationFiles = await readdir(new URL("../supabase/migrations/", import.meta.url));
 
 const migration = await readFile(
-  new URL("../supabase/migrations/20261231114500_xiav_auth_profile_bootstrap.sql", import.meta.url),
+  new URL("../supabase/migrations/20261231114222_xiav_auth_profile_bootstrap.sql", import.meta.url),
   "utf8",
 );
 
@@ -29,4 +31,10 @@ test("existing accounts are repaired only when their profile is missing", () => 
   assert.match(migration, /insert into public\.profiles \(id, display_name\)[\s\S]*?from auth\.users as u/i);
   assert.match(migration, /where not exists \([\s\S]*?p\.id = u\.id[\s\S]*?\)/i);
   assert.match(migration, /on conflict \(id\) do nothing/i);
+});
+
+
+test("migration filename matches the version recorded by production Supabase", () => {
+  assert.ok(migrationFiles.includes("20261231114222_xiav_auth_profile_bootstrap.sql"));
+  assert.ok(!migrationFiles.includes("20261231114500_xiav_auth_profile_bootstrap.sql"));
 });
