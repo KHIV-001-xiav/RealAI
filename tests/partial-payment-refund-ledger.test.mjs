@@ -105,7 +105,7 @@ test("cash book and customer receipt label refunds explicitly", () => {
 });
 
 const insertPolicyMigration = await readFile(
-  new URL("../supabase/migrations/20261231190000_xiav_protect_order_ledger_inserts.sql", import.meta.url),
+  new URL("../supabase/migrations/20261231175514_xiav_protect_order_ledger_inserts.sql", import.meta.url),
   "utf8",
 );
 
