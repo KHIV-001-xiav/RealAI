@@ -14,7 +14,7 @@ const cashPanel = await readFile(new URL("../src/components/cash-book-panel.tsx"
 const receiptPage = await readFile(new URL("../src/app/receipt/[id]/page.tsx", import.meta.url), "utf8");
 
 test("manual order money movements are authenticated, workspace-scoped and least-privilege", () => {
-  assert.match(migration, /auth\.uid\(\) is null/i);
+  assert.match(migration, /v_user_id is null/i);
   assert.match(migration, /security definer\s+set search_path = ''/i);
   assert.match(migration, /om\.user_id = v_user_id/i);
   assert.match(migration, /v_role not in \('owner', 'admin', 'manager', 'staff'\)/i);
