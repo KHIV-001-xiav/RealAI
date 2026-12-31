@@ -63,7 +63,7 @@ export default async function MoneyPage() {
   const { data: orderRows } = workspaces.length
     ? await supabase
         .from("orders")
-        .select("status,total_amount,currency,created_at")
+        .select("status,payment_status,total_amount,currency,created_at")
         .in("organization_id", workspaces.map((item) => item.id))
         .order("created_at", { ascending: false })
         .limit(500)
@@ -71,6 +71,7 @@ export default async function MoneyPage() {
 
   const orders = ((orderRows ?? []) as CashBookOrder[]).map((order) => ({
     status: order.status,
+    payment_status: order.payment_status,
     total_amount: Number(order.total_amount ?? 0),
     currency: order.currency,
     created_at: order.created_at,

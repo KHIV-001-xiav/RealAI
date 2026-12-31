@@ -13,6 +13,7 @@ export type CashBookEntry = {
 
 export type CashBookOrder = {
   status: string;
+  payment_status: string;
   total_amount: number;
   currency: string;
   created_at: string;
@@ -28,10 +29,12 @@ export type CashBookTotals = {
   confirmedOrderCount: number;
 };
 
-const CONFIRMED_SALE_STATUSES = new Set(["confirmed", "processing", "fulfilled"]);
+export const CONFIRMED_SALE_STATUSES = ["confirmed", "processing", "fulfilled"] as const;
+
+const confirmedSaleStatuses = new Set<string>(CONFIRMED_SALE_STATUSES);
 
 export function isConfirmedSale(status: string): boolean {
-  return CONFIRMED_SALE_STATUSES.has(status);
+  return confirmedSaleStatuses.has(status);
 }
 
 export function dateKeyInZone(value: string | Date, timeZone = "Africa/Kampala"): string | null {
@@ -94,7 +97,10 @@ export function summarizeCashBook(input: {
   }
 
   for (const order of input.orders) {
-    if (!isConfirmedSale(order.status)) continue;
+    // Money in means money actually received, not an order's advertised total.
+    // Partial payments have no reliable amount-paid field yet, so count only
+    // fully paid orders with a valid sale status.
+    if (!isConfirmedSale(order.status) || order.payment_status !== "paid") continue;
     if (resolveCurrency(order.currency) !== currency) continue;
     const dayKey = dateKeyInZone(order.created_at, timeZone);
     if (!dayKey || !inDateRange(dayKey, input.startKey, input.endKey)) continue;
