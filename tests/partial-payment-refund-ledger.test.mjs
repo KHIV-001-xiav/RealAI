@@ -73,7 +73,7 @@ test("provider-verified receipts remain separate and reversals retain their hist
 });
 
 test("web dashboard loads exact order balances and records movements through the protected RPC", () => {
-  assert.match(webLoader, /from\("cash_book_entries"\)[\s\S]+?orderPaymentResult/);
+  assert.match(webLoader, /let orderPaymentError[\s\S]+?\.range\(offset, offset \+ 999\)/);
   assert.match(webLoader, /paid_amount: paymentTotals\.received/i);
   assert.match(webLoader, /refunded_amount: paymentTotals\.refunded/i);
   assert.match(webActions, /rpc\("record_order_cash_movement"/);
@@ -81,11 +81,13 @@ test("web dashboard loads exact order balances and records movements through the
   assert.match(webOrders, /Record refund/);
   assert.match(webOrders, /requestKey/);
   assert.match(webOrders, /window\.confirm/);
+  assert.match(webLoader, /paid_amount: paymentTotals\.received/);
+  assert.match(webLoader, /payment_ledger_available: ledgerAvailable/);
 });
 
 test("Android dashboard uses the same server-side ledger and displays the running balance", () => {
   assert.match(mobile, /rpc\("record_order_cash_movement"/);
-  assert.match(mobile, /orderPaymentLookup/);
+  assert.match(mobile, /orderPaymentRows[\s\S]+?\.range\(offset,offset\+999\)/);
   assert.match(mobile, /Record payment received/);
   assert.match(mobile, /Record refund paid/);
   assert.match(mobile, /payment_ledger_available/);
