@@ -62,6 +62,8 @@ test("manual retries are idempotent and the legacy full-payment action records o
   assert.match(migration, /v_existing\.id is not null/i);
   assert.match(migration, /record_order_cash_movement\(\s*v_order\.id,\s*'payment',\s*v_remaining/s);
   assert.match(migration, /'receipt_source', v_receipt_source/i);
+  assert.match(migration, /v_order\.payment_status in \('paid', 'partially_paid', 'partially_refunded', 'refunded', 'under_review'\)/i);
+  assert.match(migration, /pa\.status in \('completed', 'reversed', 'under_review', 'created', 'pending'\)/i);
 });
 
 test("provider-verified receipts remain separate and reversals retain their history", () => {
