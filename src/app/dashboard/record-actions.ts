@@ -337,11 +337,15 @@ export async function recordOrderPaymentStatus(
   });
 
   if (error || !data) {
+    const knownPaymentProblem = typeof error?.message === "string" &&
+      /Only a full payment|Partial payments and refunds|partial-payment or refund|provider payment|receipt or provider payment|reset it to unpaid|confirmed order with a positive total|existing receipt does not match|cancelled order/i.test(error.message);
     return {
       ok: false,
       message: error?.code === "PGRST202"
-        ? "Payment recording needs the latest database update. Ask the founder to apply the new XiAV migrations."
-        : "XiAV could not record that payment status. XiAV does not collect money.",
+        ? "Payment recording needs the latest database update. Refresh XiAV and try again."
+        : knownPaymentProblem
+          ? error.message
+          : "XiAV could not safely record that payment. No receipt was added.",
     };
   }
 
@@ -355,8 +359,15 @@ export async function recordOrderPaymentStatus(
     details: { payment_status: paymentStatus },
   });
 
+  const receiptSource = typeof data === "object" && data !== null && "receipt_source" in data
+    ? String((data as { receipt_source?: unknown }).receipt_source ?? "")
+    : "";
   return {
     ok: true,
-    message: "Payment status for " + order.order_number + " is now " + paymentStatus.replace("_", " ") + ". This records what you received; XiAV did not collect money.",
+    message: paymentStatus === "paid"
+      ? receiptSource === "provider_verified"
+        ? "A provider-verified receipt for " + order.order_number + " is already in the cash book. No second receipt was added."
+        : "Full payment for " + order.order_number + " is recorded as received based on your business confirmation. XiAV did not collect or independently verify an offline payment."
+      : "Payment status for " + order.order_number + " is now " + paymentStatus.replace("_", " ") + ".",
   };
 }
