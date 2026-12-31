@@ -54,3 +54,11 @@ test("public wholesale discovery links to the authenticated Trade Desk", () => {
   assert.match(marketplace, /href="\/dashboard\/marketplace\/trade"/);
   assert.match(desk, /Your contact details are not shown to suppliers/);
 });
+
+test("trade notifications rely on recipient RLS without querying the private recipient id", () => {
+  const query = desk.match(/supabase\\.from\\("network_notifications"\\)[\\s\\S]*?\\.limit\\(12\\)/)?.[0] ?? "";
+  assert.ok(query, "notification query is present");
+  assert.match(query, /\\.select\\("id,event_type,title,message,read_at,created_at"\\)/);
+  assert.match(query, /\\.order\\("created_at", \\{ ascending: false \\}\\)/);
+  assert.doesNotMatch(query, /\\.eq\\(\\s*"recipient_user_id"/);
+});
