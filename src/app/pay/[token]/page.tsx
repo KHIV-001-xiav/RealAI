@@ -69,7 +69,7 @@ export default async function PublicPaymentPage({
   );
   const paid = attempt.status === "completed" && order.payment_status === "paid";
   const orderAlreadyPaid = order.payment_status === "paid" && attempt.status !== "completed";
-  const orderNeedsReview = ["partially_paid", "refunded", "under_review"].includes(order.payment_status);
+  const orderNeedsReview = ["partially_paid", "partially_refunded", "refunded", "under_review"].includes(order.payment_status);
   const attemptNeedsReview = ["failed", "reversed", "under_review", "completed"].includes(attempt.status);
 
   return (
