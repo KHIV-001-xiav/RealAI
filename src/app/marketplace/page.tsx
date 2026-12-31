@@ -261,6 +261,15 @@ export default async function MarketplacePage({
                 </div>
                 <span>{filteredListings.length} listings</span>
               </div>
+              {view === "wholesale" ? (
+                <div className="marketplace-wholesale-action">
+                  <div>
+                    <strong>Buying in bulk?</strong>
+                    <p>Post your requirements, receive supplier quotations and confirm trade terms in XiAV.</p>
+                  </div>
+                  <Link className="marketplace-card-link" href="/dashboard/marketplace/trade">Open wholesale trade desk <span aria-hidden="true">→</span></Link>
+                </div>
+              ) : null}
               {filteredListings.length ? (
                 <div className="marketplace-product-grid">
                   {filteredListings.map((listing) => {

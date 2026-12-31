@@ -183,3 +183,32 @@
   .marketplace-seller-cta { align-items: flex-start; flex-direction: column; }
   .marketplace-seller-cta > a { width: 100%; text-align: center; }
 }
+
+
+.marketplace-wholesale-action {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin: 0 0 1.2rem;
+  padding: 1rem 1.1rem;
+  border: 1px solid var(--marketplace-line, rgba(128, 128, 128, 0.22));
+  border-radius: 16px;
+  background: var(--marketplace-panel, rgba(128, 128, 128, 0.06));
+}
+.marketplace-wholesale-action strong {
+  display: block;
+  margin-bottom: 0.2rem;
+}
+.marketplace-wholesale-action p {
+  margin: 0;
+  color: var(--marketplace-muted, #898989);
+  font-size: 0.9rem;
+  line-height: 1.45;
+}
+@media (max-width: 640px) {
+  .marketplace-wholesale-action {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+}

@@ -43,6 +43,7 @@
 - [x] Deterministic matching based on product/category, quantity, price and location.
 - [x] Matched supplier inbox and quotation submission.
 - [x] Buyer match results and quotation comparison.
+- [x] Responsive web Trade Desk using the existing demand, supply, quotation, agreement, order and seller-checkout records.
 - [ ] Add a live end-to-end test with separate buyer and supplier accounts.
 - [ ] Add explicit contact-sharing consent and in-platform notifications.
 - [ ] Validate supplier stock and quotation freshness before order creation.
