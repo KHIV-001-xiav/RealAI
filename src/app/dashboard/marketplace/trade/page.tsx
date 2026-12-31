@@ -1,4 +1,5 @@
 import Link from "next/link";
+import "./wholesale-trade-desk.css";
 import { redirect } from "next/navigation";
 import { DashboardShell } from "@/components/dashboard-shell";
 import { WholesaleTradeDesk } from "@/components/wholesale-trade-desk";
