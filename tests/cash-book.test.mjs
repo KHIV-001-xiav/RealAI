@@ -60,6 +60,28 @@ test("linked order receipts are counted once on the receipt date, not again on t
   assert.equal(total.confirmedOrderCount, 0);
 });
 
+test("multiple partial receipts and a customer refund are counted on their own cash-book dates", () => {
+  const total = summarizeCashBook({
+    currency: "UGX",
+    startKey: "2026-12-31",
+    endKey: "2026-12-31",
+    entries: [
+      { kind: "sale", amount: 30000, currency: "UGX", occurred_on: "2026-12-31", order_id: "order-3", receipt_status: "recorded" },
+      { kind: "sale", amount: 20000, currency: "UGX", occurred_on: "2026-12-31", order_id: "order-3", receipt_status: "recorded" },
+      { kind: "expense", amount: 5000, currency: "UGX", occurred_on: "2026-12-31", order_id: "order-3", receipt_status: "recorded" },
+    ],
+    orders: [
+      { id: "order-3", status: "confirmed", payment_status: "partially_refunded", total_amount: 50000, currency: "UGX", created_at: "2026-12-31T08:00:00.000Z", has_cash_book_entry: true },
+    ],
+  });
+  assert.equal(total.moneyIn, 50000);
+  assert.equal(total.moneyOut, 5000);
+  assert.equal(total.kept, 45000);
+  assert.equal(total.saleCount, 2);
+  assert.equal(total.expenseCount, 1);
+  assert.equal(total.confirmedOrderCount, 0);
+});
+
 test("provider-reversed receipts are retained but excluded from money received", () => {
   const total = summarizeCashBook({
     currency: "UGX",
