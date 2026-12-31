@@ -8,10 +8,10 @@ import {
   summarizeCashBook,
 } from "../src/lib/cash-book/totals.ts";
 import { readFile } from "node:fs/promises";
-
-const aiAgentSource = await readFile(new URL("../src/lib/ai/xiav-agent.ts", import.meta.url), "utf8");
 import { buildDailySpokenSummary } from "../src/lib/cash-book/daily-summary.ts";
 import { PLAN_CATALOG, getPlan, isWithinPlanLimit } from "../src/lib/plans/catalog.ts";
+
+const aiAgentSource = await readFile(new URL("../src/lib/ai/xiav-agent.ts", import.meta.url), "utf8");
 
 test("cash book counts only fully paid confirmed orders as money received", () => {
   const today = summarizeCashBook({
