@@ -103,3 +103,20 @@ test("cash book and customer receipt label refunds explicitly", () => {
   assert.match(cashPanel, /Customer refund/);
   assert.match(receiptPage, /partially_refunded/);
 });
+
+const insertPolicyMigration = await readFile(
+  new URL("../supabase/migrations/20261231190000_xiav_protect_order_ledger_inserts.sql", import.meta.url),
+  "utf8",
+);
+
+test("browser-role cash-book inserts cannot forge order-linked or provider receipts", () => {
+  assert.match(insertPolicyMigration, /drop policy if exists cash_book_entries_insert_staff/i);
+  assert.match(insertPolicyMigration, /order_id is null/i);
+  assert.match(insertPolicyMigration, /payment_attempt_id is null/i);
+  assert.match(insertPolicyMigration, /request_key is null/i);
+  assert.match(insertPolicyMigration, /receipt_status = 'recorded'/i);
+  assert.match(insertPolicyMigration, /recorded_source = 'business_recorded'/i);
+  assert.match(insertPolicyMigration, /payment_method is null/i);
+  assert.match(insertPolicyMigration, /payment_reference is null/i);
+  assert.match(insertPolicyMigration, /om\.role in \('owner', 'admin', 'manager', 'staff'\)/i);
+});
