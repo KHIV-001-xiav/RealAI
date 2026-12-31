@@ -28,7 +28,7 @@ export default async function WholesaleTradePage() {
   const { data: claimsData, error: claimsError } = await supabase.auth.getClaims();
   const claims = claimsData?.claims;
   if (claimsError || typeof claims?.sub !== "string") {
-    redirect("/login?next=%2Fdashboard%2Fmarketplace%2Ftrade");
+    redirect("/login");
   }
 
   const userId = claims.sub;
