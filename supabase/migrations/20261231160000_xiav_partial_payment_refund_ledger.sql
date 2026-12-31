@@ -93,6 +93,7 @@ declare
   v_outstanding numeric(14,2);
   v_refundable numeric(14,2);
   v_payment_status text;
+  v_receipt_source text;
   v_entry_id uuid;
   v_kind text;
   v_category text;
@@ -136,27 +137,6 @@ begin
       using errcode = '22023';
   end if;
 
-  if p_payment_method in ('mobile_money', 'bank_transfer')
-     and exists (
-       select 1
-       from public.cash_book_entries cbe
-       where cbe.organization_id = (
-         select o.organization_id from public.orders o where o.id = p_order_id
-       )
-         and cbe.recorded_source = 'business_confirmed'
-         and cbe.payment_method = p_payment_method
-         and lower(cbe.payment_reference) = lower(btrim(p_payment_reference))
-     )
-     and not exists (
-       select 1
-       from public.cash_book_entries cbe
-       where cbe.request_key = p_request_key
-         and cbe.payment_reference = btrim(p_payment_reference)
-     ) then
-    raise exception 'This transaction reference is already recorded in this business.'
-      using errcode = '23505';
-  end if;
-
   select *
     into v_order
   from public.orders
@@ -183,6 +163,25 @@ begin
   if v_archived is not false then
     raise exception 'This business workspace is unavailable or archived.'
       using errcode = '22023';
+  end if;
+
+  if p_payment_method in ('mobile_money', 'bank_transfer')
+     and exists (
+       select 1
+       from public.cash_book_entries cbe
+       where cbe.organization_id = v_order.organization_id
+         and cbe.recorded_source = 'business_confirmed'
+         and cbe.payment_method = p_payment_method
+         and lower(cbe.payment_reference) = lower(btrim(p_payment_reference))
+     )
+     and not exists (
+       select 1
+       from public.cash_book_entries cbe
+       where cbe.request_key = p_request_key
+         and cbe.payment_reference = btrim(p_payment_reference)
+     ) then
+    raise exception 'This transaction reference is already recorded in this business.'
+      using errcode = '23505';
   end if;
 
   if v_order.status not in ('confirmed', 'processing', 'fulfilled')
@@ -495,12 +494,23 @@ begin
 
     v_remaining := greatest(round(v_order.total_amount - (v_received - v_refunded), 2), 0);
     if v_remaining <= 0 then
+      select case
+        when coalesce(bool_or(recorded_source = 'provider_verified'), false) then 'provider_verified'
+        else 'business_confirmed'
+      end
+        into v_receipt_source
+      from public.cash_book_entries
+      where order_id = v_order.id
+        and organization_id = v_order.organization_id
+        and kind = 'sale'
+        and receipt_status = 'recorded';
+
       return jsonb_build_object(
         'order_id', v_order.id,
         'order_number', v_order.order_number,
         'payment_status', v_order.payment_status,
         'receipt_recorded', true,
-        'receipt_source', 'existing_ledger',
+        'receipt_source', v_receipt_source,
         'idempotent', true
       );
     end if;
