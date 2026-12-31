@@ -423,7 +423,7 @@ begin
       using errcode = '28000';
   end if;
 
-  if p_payment_status not in ('unpaid', 'paid', 'under_review') then
+  if p_payment_status is null or p_payment_status not in ('unpaid', 'paid', 'under_review') then
     raise exception 'Use an amount-based payment or refund entry for partial payments and refunds.'
       using errcode = '22023';
   end if;
@@ -529,19 +529,20 @@ begin
     );
 
   elsif p_payment_status = 'unpaid' then
-    if exists (
-      select 1
-      from public.cash_book_entries cbe
-      where cbe.order_id = v_order.id
-        and cbe.receipt_status = 'recorded'
-    ) or exists (
-      select 1
-      from public.payment_attempts pa
-      where pa.order_id = v_order.id
-        and pa.organization_id = v_order.organization_id
-        and pa.status in ('completed', 'under_review', 'created', 'pending')
-    ) then
-      raise exception 'A receipt or provider payment already exists for this order. Do not reset it to unpaid; review the payment ledger.'
+    if v_order.payment_status in ('paid', 'partially_paid', 'partially_refunded', 'refunded', 'under_review')
+       or exists (
+         select 1
+         from public.cash_book_entries cbe
+         where cbe.order_id = v_order.id
+       )
+       or exists (
+         select 1
+         from public.payment_attempts pa
+         where pa.order_id = v_order.id
+           and pa.organization_id = v_order.organization_id
+           and pa.status in ('completed', 'reversed', 'under_review', 'created', 'pending')
+       ) then
+      raise exception 'A payment movement or provider attempt already exists for this order. Do not reset it to unpaid; review the payment ledger.'
         using errcode = '22023';
     end if;
 
