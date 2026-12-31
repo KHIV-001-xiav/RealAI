@@ -122,10 +122,19 @@ export function validateApprovalPayload(
     }
     case "confirm_order":
     case "cancel_order":
-    case "fulfill_order":
+    case "fulfill_order": {
+      if (!UUID_PATTERN.test(asString(payload.orderId))) {
+        return { ok: false, message: "Choose a valid order." };
+      }
+      return { ok: true };
+    }
     case "record_payment": {
       if (!UUID_PATTERN.test(asString(payload.orderId))) {
         return { ok: false, message: "Choose a valid order." };
+      }
+      const paymentStatus = asString(payload.paymentStatus);
+      if (!["paid", "unpaid", "under_review"].includes(paymentStatus)) {
+        return { ok: false, message: "XiAV records full payments only. Partial payments and refunds need their own amount and refund records before they can be recorded." };
       }
       return { ok: true };
     }
