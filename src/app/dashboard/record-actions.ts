@@ -371,7 +371,7 @@ export async function recordOrderCashMovement(input: {
 
   if (error || !data || typeof data !== "object") {
     const message = typeof error?.message === "string" &&
-      /greater than the outstanding|greater than the amount still received|pending or under review|transaction reference|confirmed order|permission|request key|two decimal places/i.test(error.message)
+      /greater than the outstanding|greater than the amount still received|pending or under review|transaction reference|already recorded in this business|confirmed order|permission|request key|two decimal places/i.test(error.message)
       ? error.message
       : "XiAV could not safely record this payment movement. No money status was assumed.";
     return { ok: false, message };
