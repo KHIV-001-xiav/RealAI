@@ -323,6 +323,8 @@ export const lg: Messages = {
     catAirtime: "Airtime ne data",
     catWages: "Empeera",
     catFood: "Emmere",
+    catCustomerPayment: "Ssente ezisasuddwa omuguzi",
+    catCustomerRefund: "Ssente ezizzeeyo eri omuguzi",
     catOtherOut: "Ssente endala ezifulumye",
   },
   today: {
@@ -1166,6 +1168,7 @@ export const lg: Messages = {
     unpaid: "tekinnasasulwa",
     paid: "kyasasuddwa",
     partial: "kyasasuddwa ekitundu",
+    partiallyRefunded: "Ezimu ku ssente zaazzibwawo",
     refunded: "kyazzibwawo",
     review: "kikyakeberebwa",
     waitingRider: "kirindiridde omuvuzi",
