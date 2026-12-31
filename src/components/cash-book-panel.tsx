@@ -22,6 +22,7 @@ type EntryRow = {
   description: string;
   category: string | null;
   occurred_on: string;
+  receipt_status?: "recorded" | "reversed";
 };
 
 const CATEGORY_KEYS: Record<string, string> = {
@@ -186,8 +187,8 @@ export function CashBookPanel({
           <ul>
             {recent.map((entry) => (
               <li key={entry.id}>
-                <strong>{entry.kind === "sale" ? t("home.moneyIn") : t("home.moneyOut")} · {formatMoney(Number(entry.amount), entry.currency)}</strong>
-                <span>{entry.description}{entry.category ? " · " + t(CATEGORY_KEYS[entry.category] ?? entry.category) : ""}</span>
+                <strong>{entry.receipt_status === "reversed" ? "Reversed" : entry.kind === "sale" ? t("home.moneyIn") : t("home.moneyOut")} · {formatMoney(Number(entry.amount), entry.currency)}</strong>
+                <span>{entry.receipt_status === "reversed" ? t("cash.paymentReversed") + " · " : ""}{entry.description}{entry.category ? " · " + t(CATEGORY_KEYS[entry.category] ?? entry.category) : ""}</span>
                 <small>{entry.occurred_on}</small>
               </li>
             ))}
