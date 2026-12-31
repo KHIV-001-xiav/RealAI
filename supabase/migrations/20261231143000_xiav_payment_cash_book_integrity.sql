@@ -286,6 +286,7 @@ declare
   v_role text;
   v_archived boolean;
   v_receipt public.cash_book_entries%rowtype;
+  v_receipt_source text := null;
 begin
   if v_user_id is null then
     raise exception 'Authentication is required to record a payment.'
@@ -363,6 +364,10 @@ begin
     for update;
 
     if found then
+      v_receipt_source := case
+        when v_receipt.payment_attempt_id is not null then 'provider_verified'
+        else 'business_confirmed'
+      end;
       if v_receipt.kind <> 'sale'
          or round(v_receipt.amount, 2) <> round(v_order.total_amount, 2)
          or v_receipt.currency <> v_order.currency then
@@ -370,6 +375,7 @@ begin
           using errcode = '22023';
       end if;
     else
+      v_receipt_source := 'business_confirmed';
       if exists (
         select 1
         from public.payment_attempts pa
@@ -447,7 +453,8 @@ begin
     'order_id', v_order.id,
     'order_number', v_order.order_number,
     'payment_status', p_payment_status,
-    'receipt_recorded', p_payment_status = 'paid'
+    'receipt_recorded', p_payment_status = 'paid',
+    'receipt_source', v_receipt_source
   );
 end;
 $function$;
