@@ -3,7 +3,6 @@ import { createClient } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
 import { DashboardShell } from "@/components/dashboard-shell";
 import { LanguageSettings } from "@/components/language-picker";
-import { getRequestMessages } from "@/lib/i18n/server";
 import { preferredPersonName } from "@/lib/profile/prefs";
 import { annualSavingUGX, formatUGX, PLAN_CATALOG, type PlanId } from "@/lib/plans/catalog";
 import { requestXiAVPlanAction } from "@/app/dashboard/plan-actions";
@@ -43,7 +42,6 @@ export default async function PlansPage({ searchParams }: { searchParams: Search
   const { data: profile } = await supabase.from("profiles")
     .select("display_name").eq("id", claims.sub).maybeSingle();
   const displayName = preferredPersonName(profile?.display_name, email);
-  const { messages } = await getRequestMessages();
   const params = await searchParams;
 
   const { data: memberships } = await supabase.from("organization_members")
@@ -89,7 +87,7 @@ export default async function PlansPage({ searchParams }: { searchParams: Search
   const storedPlan = storedPlanId && Object.prototype.hasOwnProperty.call(PLAN_CATALOG, storedPlanId)
     ? PLAN_CATALOG[storedPlanId]
     : PLAN_CATALOG.free;
-  const today = new Date().toISOString().slice(0, 10);
+  const today = new Date(Date.now() + 3 * 60 * 60 * 1000).toISOString().slice(0, 10);
   const activePeriod = selectedSubscription?.status === "active"
     && Boolean(selectedSubscription.current_period_end)
     && (selectedSubscription.current_period_end ?? "") >= today;
