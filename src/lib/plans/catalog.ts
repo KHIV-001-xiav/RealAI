@@ -67,7 +67,7 @@ export const PLAN_CATALOG: Record<PlanId, PlanDefinition> = {
       "Up to 500 active products and 500 customers",
       "35 XiAV AI questions per day",
       "8 saved AI marketing drafts per day",
-      "Email support",
+      "Monthly order and cash-book activity allowances",
     ],
     limits: {
       teamMembers: 2,
@@ -120,7 +120,7 @@ export const PLAN_CATALOG: Record<PlanId, PlanDefinition> = {
       "Up to 20,000 active products and 50,000 customers",
       "300 XiAV AI questions per day",
       "80 saved AI marketing drafts per day",
-      "Priority support",
+      "Higher operating capacity for busier teams",
     ],
     limits: {
       teamMembers: 20,
@@ -143,7 +143,7 @@ export const PLAN_CATALOG: Record<PlanId, PlanDefinition> = {
     benefits: [
       "Capacity and service scope agreed after discovery",
       "Custom commercial proposal",
-      "Named implementation and support arrangements where agreed",
+      "Scope and service commitments written into an agreed contract",
     ],
     limits: {
       teamMembers: unlimited,
