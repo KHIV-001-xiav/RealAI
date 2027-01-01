@@ -17,7 +17,6 @@ type AgentRequestBody = {
   workspaceId?: unknown;
   voiceMode?: unknown;
   locale?: unknown;
-  marketingDraft?: unknown;
 };
 
 function jsonError(message: string, status: number) {
@@ -135,9 +134,10 @@ export async function POST(request: NextRequest) {
 
     // Meter AI work before invoking the provider. Marketing generation consumes
     // both the AI allowance and the separate marketing-draft allowance.
+    const isMarketingDraftRequest = new URL(request.url).pathname === "/api/marketing/draft";
     const usageResult = await supabase.rpc("consume_xiav_agent_usage", {
       p_organization_id: organization.id,
-      p_is_marketing: body.marketingDraft === true,
+      p_is_marketing: isMarketingDraftRequest,
     });
     const usage = usageResult.data as { allowed?: unknown; metric?: unknown } | null;
     if (usageResult.error) {
