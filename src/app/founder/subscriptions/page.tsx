@@ -115,9 +115,17 @@ export default async function FounderSubscriptionsPage({searchParams}:{searchPar
                     <form action={issueSubscriptionInvoiceAction} className="founder-subscription-form">
                       <input type="hidden" name="requestId" value={request.id}/>
                       {request.plan_id === "enterprise" ? (
-                        <label>Agreed invoice amount (UGX)
-                          <input type="number" name="amountUGX" min="1" step="1" required placeholder="Enter approved quote"/>
-                        </label>
+                        <>
+                          <label>Agreed billing cycle
+                            <select name="billingCycle" defaultValue="monthly" required>
+                              <option value="monthly">Monthly</option>
+                              <option value="annual">Annual</option>
+                            </select>
+                          </label>
+                          <label>Agreed invoice amount (UGX)
+                            <input type="number" name="amountUGX" min="1" step="1" required placeholder="Enter approved quote"/>
+                          </label>
+                        </>
                       ) : null}
                       <button className="founder-action-button" type="submit">Issue invoice</button>
                     </form>
