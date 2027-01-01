@@ -80,7 +80,10 @@ export default async function PlansPage({ searchParams }: { searchParams: Search
     )
   );
   const selectedOrganization = manageableOrganizations[0] ?? organizations[0] ?? null;
-  const selectedSubscription = selectedOrganization
+  const canManageSelectedOrganization = Boolean(selectedOrganization && manageableOrganizations.some(
+    (organization) => organization.id === selectedOrganization.id
+  ));
+  const selectedSubscription = selectedOrganization && canManageSelectedOrganization
     ? subscriptions.find((item) => item.organization_id === selectedOrganization.id)
     : null;
   const storedPlanId = selectedSubscription?.plan_id as PlanId | undefined;
@@ -129,7 +132,7 @@ export default async function PlansPage({ searchParams }: { searchParams: Search
           <p className="module-helper" role="status">{requestMessages[params.request]}</p>
         ) : null}
 
-        {selectedOrganization ? (
+        {selectedOrganization && canManageSelectedOrganization ? (
           <section className="plan-current" aria-label="Current subscription">
             <p className="eyebrow">YOUR BUSINESS</p>
             <h2>{selectedOrganization.name}</h2>
@@ -152,6 +155,8 @@ export default async function PlansPage({ searchParams }: { searchParams: Search
               </p>
             ))}
           </section>
+        ) : selectedOrganization ? (
+          <p className="module-helper">Subscription details and billing requests are managed by this business’s owner or an administrator.</p>
         ) : (
           <p className="module-helper">Create a business workspace first. Subscriptions are attached to a business, not a personal user account.</p>
         )}
