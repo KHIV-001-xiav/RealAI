@@ -2,15 +2,36 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
 import { DashboardShell } from "@/components/dashboard-shell";
-import { PLAN_CATALOG } from "@/lib/plans/catalog";
 import { LanguageSettings } from "@/components/language-picker";
 import { getRequestMessages } from "@/lib/i18n/server";
-import Link from "next/link";
 import { preferredPersonName } from "@/lib/profile/prefs";
+import { annualSavingUGX, formatUGX, PLAN_CATALOG, type PlanId } from "@/lib/plans/catalog";
+import { requestXiAVPlanAction } from "@/app/dashboard/plan-actions";
 
 export const dynamic = "force-dynamic";
 
-export default async function PlansPage() {
+type SearchParams = Promise<{ request?: string }>;
+
+const requestMessages: Record<string, string> = {
+  submitted: "Your request has been received. XiAV will review it and contact the business owner about the next step.",
+  pending: "There is already an open request for this business. XiAV will update that request rather than create another.",
+  failed: "The request could not be saved. Please refresh and try again.",
+  invalid: "Check the selected business and plan, then try again.",
+  "not-authorised": "Only the business owner or an admin can request a subscription.",
+  unavailable: "Subscription requests are temporarily unavailable.",
+};
+
+function planPrice(plan: (typeof PLAN_CATALOG)[PlanId], cycle: "monthly" | "annual") {
+  if (plan.customQuote) return "Custom proposal";
+  const amount = cycle === "annual" ? plan.priceAnnualUGX : plan.priceMonthlyUGX;
+  return amount === 0 ? "Free" : amount === null ? "Custom pricing" : formatUGX(amount as number);
+}
+
+function limitLabel(value: number | null): string {
+  return value === null ? "Agreed capacity" : new Intl.NumberFormat("en-UG").format(value);
+}
+
+export default async function PlansPage({ searchParams }: { searchParams: SearchParams }) {
   if (!isSupabaseConfigured()) redirect("/");
   const supabase = await createClient();
   const { data: claimsData, error: claimsError } = await supabase.auth.getClaims();
@@ -18,57 +39,167 @@ export default async function PlansPage() {
   if (claimsError || !claims?.sub) redirect("/login");
 
   const email = typeof claims.email === "string" ? claims.email : "Signed-in account";
-  const { data: profile } = await supabase.from("profiles").select("display_name").eq("id", claims.sub).maybeSingle();
+  const { data: profile } = await supabase.from("profiles")
+    .select("display_name").eq("id", claims.sub).maybeSingle();
   const displayName = preferredPersonName(profile?.display_name, email);
   const { messages } = await getRequestMessages();
-  const planCopy = {
-    free: {
-      name: messages.plans.free,
-      summary: messages.plans.freeSummary,
-      benefits: [messages.plans.free1, messages.plans.free2, messages.plans.free3, messages.plans.free4],
-    },
-    pro: {
-      name: messages.plans.pro,
-      summary: messages.plans.proSummary,
-      benefits: [messages.plans.pro1, messages.plans.pro2, messages.plans.pro3, messages.plans.pro4],
-    },
-  } as const;
+  const params = await searchParams;
+
+  const { data: memberships } = await supabase.from("organization_members")
+    .select("organization_id,role")
+    .eq("user_id", claims.sub)
+    .order("created_at", { ascending: true });
+
+  const organizationIds = (memberships ?? []).map((item) => item.organization_id);
+  const [organizationsResult, subscriptionsResult, requestsResult] = organizationIds.length
+    ? await Promise.all([
+        supabase.from("organizations").select("id,name,default_currency,is_archived")
+          .in("id", organizationIds).eq("is_archived", false),
+        supabase.from("organization_subscriptions")
+          .select("organization_id,plan_id,status,billing_cycle,current_period_end,trial_ends_at,grace_period_ends_at")
+          .in("organization_id", organizationIds),
+        supabase.from("organization_subscription_requests")
+          .select("id,organization_id,plan_id,request_type,billing_cycle,status,created_at")
+          .in("organization_id", organizationIds)
+          .in("status", ["pending","in_review"])
+          .order("created_at", { ascending: false }),
+      ])
+    : [{ data: [] }, { data: [] }, { data: [] }];
+
+  const organizations = organizationsResult.data ?? [];
+  const subscriptions = subscriptionsResult.data ?? [];
+  const requests = requestsResult.data ?? [];
+  const manageableOrganizations = organizations.filter((organization) =>
+    (memberships ?? []).some((member) =>
+      member.organization_id === organization.id && ["owner","admin"].includes(member.role)
+    )
+  );
+  const selectedOrganization = manageableOrganizations[0] ?? organizations[0] ?? null;
+  const selectedSubscription = selectedOrganization
+    ? subscriptions.find((item) => item.organization_id === selectedOrganization.id)
+    : null;
+  const currentPlan = PLAN_CATALOG[(selectedSubscription?.plan_id as PlanId) in PLAN_CATALOG
+    ? selectedSubscription?.plan_id as PlanId
+    : "free"];
+  const activeRequest = selectedOrganization
+    ? requests.find((item) => item.organization_id === selectedOrganization.id)
+    : null;
+
+  const statusLabel = selectedSubscription?.status === "trialing"
+    ? "Trial"
+    : selectedSubscription?.status === "past_due"
+      ? "Payment needs attention"
+      : selectedSubscription?.status === "cancelled" || selectedSubscription?.status === "expired"
+        ? "Free access after expiry"
+        : "Active";
 
   return (
     <DashboardShell email={email} displayName={displayName} activeSection="plans">
       <section className="module-page">
         <div className="module-page-heading">
           <div>
-            <p className="eyebrow">{messages.plans.eyebrow}</p>
-            <h1>{messages.plans.title}</h1>
-            <p className="muted">{messages.plans.help}</p>
+            <p className="eyebrow">XIAV MEMBERSHIP</p>
+            <h1>Choose how your business grows.</h1>
+            <p className="muted">One simple subscription per business workspace. Clear UGX prices, meaningful limits and no surprise charges.</p>
           </div>
         </div>
         <LanguageSettings />
-        <p><Link href="/dashboard/settings">{messages.settings.open}</Link></p>
-        <div className="plans-grid">
-          {Object.values(PLAN_CATALOG).map((plan) => {
-            const copy = planCopy[plan.id];
+
+        {params.request && requestMessages[params.request] ? (
+          <p className="module-helper" role="status">{requestMessages[params.request]}</p>
+        ) : null}
+
+        {selectedOrganization ? (
+          <section className="plan-current" aria-label="Current subscription">
+            <p className="eyebrow">YOUR BUSINESS</p>
+            <h2>{selectedOrganization.name}</h2>
+            <p><strong>{currentPlan.name}</strong> · {statusLabel}</p>
+            {selectedSubscription?.current_period_end ? (
+              <p className="muted">Current paid period ends {new Date(selectedSubscription.current_period_end + "T00:00:00").toLocaleDateString("en-UG",{day:"numeric",month:"long",year:"numeric"})}.</p>
+            ) : null}
+            {selectedSubscription?.trial_ends_at ? (
+              <p className="muted">Trial ends {new Date(selectedSubscription.trial_ends_at).toLocaleDateString("en-UG",{day:"numeric",month:"long",year:"numeric"})}.</p>
+            ) : null}
+            {activeRequest ? (
+              <p className="module-helper">Request in progress: {PLAN_CATALOG[activeRequest.plan_id as PlanId]?.name ?? activeRequest.plan_id} · {activeRequest.request_type === "trial" ? "30-day trial" : activeRequest.billing_cycle ?? "custom"} · {activeRequest.status.replace("_"," ")}.</p>
+            ) : null}
+          </section>
+        ) : (
+          <p className="module-helper">Create a business workspace first. Subscriptions are attached to a business, not a personal user account.</p>
+        )}
+
+        <div className="plans-grid plans-grid-premium">
+          {Object.values(PLAN_CATALOG).filter((plan) => plan.id !== "free").map((plan) => {
+            const current = currentPlan.id === plan.id;
+            const pending = activeRequest?.plan_id === plan.id;
             return (
-            <article className="plan-card" key={plan.id}>
-              <p className="eyebrow">{copy.name.toUpperCase()}</p>
-              <h2>{copy.name}</h2>
-              <strong className="plan-price">{messages.plans.coming}</strong>
-              <p>{copy.summary}</p>
-              <ul>
-                {copy.benefits.map((benefit) => <li key={benefit}>{benefit}</li>)}
-              </ul>
-              <p className="muted">
-                {(plan.limits.businesses === 1 ? messages.plans.limits : messages.plans.limitsMany)
-                  .replace("{products}", String(plan.limits.products))
-                  .replace("{customers}", String(plan.limits.customers))
-                  .replace("{businesses}", String(plan.limits.businesses))}
-              </p>
-            </article>
+              <article className={plan.featured ? "plan-card plan-card-featured" : "plan-card"} key={plan.id}>
+                {plan.featured ? <p className="eyebrow">MOST POPULAR</p> : <p className="eyebrow">XIAV {plan.name.toUpperCase()}</p>}
+                <h2>{plan.name}</h2>
+                {plan.customQuote ? (
+                  <strong className="plan-price">Custom pricing</strong>
+                ) : (
+                  <>
+                    <strong className="plan-price">{planPrice(plan,"monthly")}</strong>
+                    <p className="muted">or {planPrice(plan,"annual")} · save {formatUGX(annualSavingUGX(plan))} per year</p>
+                  </>
+                )}
+                <p>{plan.summary}</p>
+                <ul>{plan.benefits.map((benefit) => <li key={benefit}>{benefit}</li>)}</ul>
+                <p className="muted">
+                  Capacity: {limitLabel(plan.limits.teamMembers)} team members · {limitLabel(plan.limits.products)} products · {limitLabel(plan.limits.customers)} customers.
+                </p>
+                {manageableOrganizations.length > 0 ? (
+                  <form action={requestXiAVPlanAction} className="plan-request-form">
+                    <label className="field-label" htmlFor={"workspace-" + plan.id}>Business workspace</label>
+                    <select id={"workspace-" + plan.id} name="organizationId" defaultValue={selectedOrganization?.id} required>
+                      {manageableOrganizations.map((organization) => (
+                        <option key={organization.id} value={organization.id}>{organization.name}</option>
+                      ))}
+                    </select>
+                    <input type="hidden" name="planId" value={plan.id} />
+                    {plan.customQuote ? (
+                      <input type="hidden" name="billingCycle" value="" />
+                    ) : (
+                      <label className="field-label">
+                        Billing
+                        <select name="billingCycle" defaultValue="monthly">
+                          <option value="monthly">Monthly · {planPrice(plan,"monthly")}</option>
+                          <option value="annual">Annual · {planPrice(plan,"annual")}</option>
+                        </select>
+                      </label>
+                    )}
+                    <input type="hidden" name="requestType" value="subscription" />
+                    <button className="primary-button" type="submit" disabled={current || Boolean(pending) || Boolean(activeRequest)}>
+                      {current ? "Current plan" : pending || activeRequest ? "Request pending" : plan.customQuote ? "Request a proposal" : "Request this plan"}
+                    </button>
+                  </form>
+                ) : (
+                  <p className="muted">Only a business owner or admin can request a plan.</p>
+                )}
+                {plan.id === "pro" && manageableOrganizations.length > 0 ? (
+                  <form action={requestXiAVPlanAction} className="plan-trial-form">
+                    <input type="hidden" name="organizationId" value={selectedOrganization?.id} />
+                    <input type="hidden" name="planId" value="pro" />
+                    <input type="hidden" name="requestType" value="trial" />
+                    <input type="hidden" name="billingCycle" value="" />
+                    <button className="secondary-button" type="submit" disabled={Boolean(activeRequest)}>
+                      Request a 30-day Pro trial
+                    </button>
+                    <p className="muted">No payment card required. Trial activation is reviewed by XiAV.</p>
+                  </form>
+                ) : null}
+              </article>
             );
           })}
         </div>
-        <p className="module-helper">{messages.plans.founder}</p>
+
+        <section className="plan-billing-note">
+          <h2>How billing works during launch</h2>
+          <p>Choose a plan and submit a request. XiAV will review the request and issue a UGX invoice or contact the business owner. A paid plan activates only after XiAV verifies the payment and updates the subscription.</p>
+          <p>No automatic renewals or silent charges. The payment methods and any applicable taxes will be shown on the invoice. A business’s own customer-payment connections are separate from XiAV subscription billing.</p>
+          <p>When a paid period ends without renewal, business records remain available. The workspace returns to Free limits after any applicable grace period; XiAV does not delete business data because a subscription expires.</p>
+        </section>
       </section>
     </DashboardShell>
   );
