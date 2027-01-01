@@ -19,6 +19,7 @@ const requestMessages: Record<string, string> = {
   invalid: "Check the selected business and plan, then try again.",
   "not-authorised": "Only the business owner or an admin can request a subscription.",
   unavailable: "Subscription requests are temporarily unavailable.",
+  "trial-used": "This business has already used its Pro trial. Choose a paid plan or contact XiAV for help.",
 };
 
 function planPrice(plan: (typeof PLAN_CATALOG)[PlanId], cycle: "monthly" | "annual") {
@@ -51,24 +52,30 @@ export default async function PlansPage({ searchParams }: { searchParams: Search
     .order("created_at", { ascending: true });
 
   const organizationIds = (memberships ?? []).map((item) => item.organization_id);
-  const [organizationsResult, subscriptionsResult, requestsResult] = organizationIds.length
+  const [organizationsResult, subscriptionsResult, requestsResult, invoicesResult] = organizationIds.length
     ? await Promise.all([
         supabase.from("organizations").select("id,name,default_currency,is_archived")
           .in("id", organizationIds).eq("is_archived", false),
         supabase.from("organization_subscriptions")
-          .select("organization_id,plan_id,status,billing_cycle,current_period_end,trial_ends_at,grace_period_ends_at")
+          .select("organization_id,plan_id,status,billing_cycle,current_period_end,trial_ends_at,grace_period_ends_at,cancel_at_period_end")
           .in("organization_id", organizationIds),
         supabase.from("organization_subscription_requests")
           .select("id,organization_id,plan_id,request_type,billing_cycle,status,created_at")
           .in("organization_id", organizationIds)
           .in("status", ["pending","in_review"])
           .order("created_at", { ascending: false }),
+        supabase.from("subscription_invoices")
+          .select("id,organization_id,invoice_number,plan_id,amount_ugx,status,due_at,issued_at")
+          .in("organization_id", organizationIds)
+          .order("issued_at", { ascending: false })
+          .limit(20),
       ])
-    : [{ data: [] }, { data: [] }, { data: [] }];
+    : [{ data: [] }, { data: [] }, { data: [] }, { data: [] }];
 
   const organizations = organizationsResult.data ?? [];
   const subscriptions = subscriptionsResult.data ?? [];
   const requests = requestsResult.data ?? [];
+  const invoices = invoicesResult.data ?? [];
   const manageableOrganizations = organizations.filter((organization) =>
     (memberships ?? []).some((member) =>
       member.organization_id === organization.id && ["owner","admin"].includes(member.role)
@@ -138,6 +145,14 @@ export default async function PlansPage({ searchParams }: { searchParams: Search
             {activeRequest ? (
               <p className="module-helper">Request in progress: {PLAN_CATALOG[activeRequest.plan_id as PlanId]?.name ?? activeRequest.plan_id} · {activeRequest.request_type === "trial" ? "30-day trial" : activeRequest.billing_cycle ?? "custom"} · {activeRequest.status.replace("_"," ")}.</p>
             ) : null}
+            {invoices.filter((invoice) => invoice.organization_id === selectedOrganization.id).slice(0, 3).map((invoice) => (
+              <p className="module-helper" key={invoice.id}>
+                Invoice {invoice.invoice_number} · {formatUGX(Number(invoice.amount_ugx))} · {invoice.status}
+                {invoice.status === "issued" || invoice.status === "overdue"
+                  ? " — use the payment instructions shared by XiAV; access changes after payment verification."
+                  : ""}
+              </p>
+            ))}
           </section>
         ) : (
           <p className="module-helper">Create a business workspace first. Subscriptions are attached to a business, not a personal user account.</p>
