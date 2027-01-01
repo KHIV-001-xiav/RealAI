@@ -17,6 +17,7 @@ type AgentRequestBody = {
   workspaceId?: unknown;
   voiceMode?: unknown;
   locale?: unknown;
+  marketingDraft?: unknown;
 };
 
 function jsonError(message: string, status: number) {
