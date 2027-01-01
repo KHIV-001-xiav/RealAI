@@ -1,76 +1,180 @@
-export type PlanId = "free" | "pro";
+export type PlanId = "free" | "start" | "pro" | "business" | "enterprise";
+export type BillingCycle = "monthly" | "annual";
 
 export type PlanLimits = {
-  businesses: number;
-  products: number;
-  customers: number;
-  cashBookEntriesPerDay: number;
-  aiQuestionsPerDay: number;
-  marketingDraftsPerDay: number;
+  teamMembers: number | null;
+  products: number | null;
+  customers: number | null;
+  ordersPerMonth: number | null;
+  cashBookEntriesPerMonth: number | null;
+  aiQuestionsPerDay: number | null;
+  marketingDraftsPerDay: number | null;
 };
 
 export type PlanDefinition = {
   id: PlanId;
   name: string;
+  priceMonthlyUGX: number | null;
+  priceAnnualUGX: number | null;
   priceLabel: string;
+  annualPriceLabel: string;
   summary: string;
   benefits: string[];
   limits: PlanLimits;
+  featured?: boolean;
+  customQuote?: boolean;
 };
 
-/**
- * Founder-controlled plan catalogue.
- * Prices stay as placeholders until the founder decides amounts and a payment provider.
- */
+const unlimited = null;
+
 export const PLAN_CATALOG: Record<PlanId, PlanDefinition> = {
   free: {
     id: "free",
     name: "Free",
-    priceLabel: "Price coming soon",
-    summary: "Start tracking money, stock and customers for one business.",
+    priceMonthlyUGX: 0,
+    priceAnnualUGX: 0,
+    priceLabel: "Free",
+    annualPriceLabel: "Free",
+    summary: "A clear, dependable starting point for one small business.",
     benefits: [
-      "Record sales and expenses in a few taps",
-      "See money in, money out and what you kept",
-      "Keep a simple list of stock and customers",
-      "Ask XiAV for a short daily summary",
+      "Sales, expenses, stock, orders and customer records",
+      "One team member",
+      "Up to 80 active products and 150 customers",
+      "20 XiAV AI questions per day",
+      "3 saved AI marketing drafts per day",
     ],
     limits: {
-      businesses: 1,
+      teamMembers: 1,
       products: 80,
       customers: 150,
-      cashBookEntriesPerDay: 40,
+      ordersPerMonth: 500,
+      cashBookEntriesPerMonth: 1000,
       aiQuestionsPerDay: 20,
       marketingDraftsPerDay: 3,
+    },
+  },
+  start: {
+    id: "start",
+    name: "Start",
+    priceMonthlyUGX: 20000,
+    priceAnnualUGX: 200000,
+    priceLabel: "UGX 20,000 / month",
+    annualPriceLabel: "UGX 200,000 / year",
+    summary: "For a shop ready to organise more of its daily work.",
+    benefits: [
+      "Everything in Free",
+      "2 team members",
+      "Up to 500 active products and 500 customers",
+      "35 XiAV AI questions per day",
+      "8 saved AI marketing drafts per day",
+      "Email support",
+    ],
+    limits: {
+      teamMembers: 2,
+      products: 500,
+      customers: 500,
+      ordersPerMonth: 1500,
+      cashBookEntriesPerMonth: 3000,
+      aiQuestionsPerDay: 35,
+      marketingDraftsPerDay: 8,
     },
   },
   pro: {
     id: "pro",
     name: "Pro",
-    priceLabel: "Price coming soon",
-    summary: "For shops that want more room, more questions and more businesses.",
+    priceMonthlyUGX: 59000,
+    priceAnnualUGX: 590000,
+    priceLabel: "UGX 59,000 / month",
+    annualPriceLabel: "UGX 590,000 / year",
+    summary: "For growing retailers and wholesalers that need more control.",
     benefits: [
-      "Everything in Free",
-      "More products, customers and daily money records",
-      "More XiAV questions each day",
-      "More than one business on the same account",
+      "Everything in Start",
+      "5 team members",
+      "Up to 2,500 active products and 5,000 customers",
+      "100 XiAV AI questions per day",
+      "25 saved AI marketing drafts per day",
+      "Advanced business insights",
     ],
     limits: {
-      businesses: 5,
-      products: 2000,
+      teamMembers: 5,
+      products: 2500,
       customers: 5000,
-      cashBookEntriesPerDay: 400,
-      aiQuestionsPerDay: 200,
-      marketingDraftsPerDay: 30,
+      ordersPerMonth: 5000,
+      cashBookEntriesPerMonth: 10000,
+      aiQuestionsPerDay: 100,
+      marketingDraftsPerDay: 25,
     },
+    featured: true,
+  },
+  business: {
+    id: "business",
+    name: "Business",
+    priceMonthlyUGX: 149000,
+    priceAnnualUGX: 1490000,
+    priceLabel: "UGX 149,000 / month",
+    annualPriceLabel: "UGX 1,490,000 / year",
+    summary: "For established businesses with larger teams and heavier activity.",
+    benefits: [
+      "Everything in Pro",
+      "20 team members",
+      "Up to 20,000 active products and 50,000 customers",
+      "300 XiAV AI questions per day",
+      "80 saved AI marketing drafts per day",
+      "Priority support",
+    ],
+    limits: {
+      teamMembers: 20,
+      products: 20000,
+      customers: 50000,
+      ordersPerMonth: 20000,
+      cashBookEntriesPerMonth: 50000,
+      aiQuestionsPerDay: 300,
+      marketingDraftsPerDay: 80,
+    },
+  },
+  enterprise: {
+    id: "enterprise",
+    name: "Enterprise",
+    priceMonthlyUGX: unlimited,
+    priceAnnualUGX: unlimited,
+    priceLabel: "Custom pricing",
+    annualPriceLabel: "Custom pricing",
+    summary: "A scoped agreement for organisations with specialised requirements.",
+    benefits: [
+      "Capacity and service scope agreed after discovery",
+      "Custom commercial proposal",
+      "Named implementation and support arrangements where agreed",
+    ],
+    limits: {
+      teamMembers: unlimited,
+      products: unlimited,
+      customers: unlimited,
+      ordersPerMonth: unlimited,
+      cashBookEntriesPerMonth: unlimited,
+      aiQuestionsPerDay: unlimited,
+      marketingDraftsPerDay: unlimited,
+    },
+    customQuote: true,
   },
 };
 
 export const DEFAULT_PLAN_ID: PlanId = "free";
 
 export function getPlan(planId: string | null | undefined): PlanDefinition {
-  return planId === "pro" ? PLAN_CATALOG.pro : PLAN_CATALOG.free;
+  return planId && Object.prototype.hasOwnProperty.call(PLAN_CATALOG, planId)
+    ? PLAN_CATALOG[planId as PlanId]
+    : PLAN_CATALOG[DEFAULT_PLAN_ID];
 }
 
-export function isWithinPlanLimit(used: number, limit: number): boolean {
-  return used < limit;
+export function isWithinPlanLimit(used: number, limit: number | null): boolean {
+  return limit === null || used < limit;
+}
+
+export function formatUGX(amount: number): string {
+  return "UGX " + new Intl.NumberFormat("en-UG", { maximumFractionDigits: 0 }).format(amount);
+}
+
+export function annualSavingUGX(plan: PlanDefinition): number {
+  if (plan.priceMonthlyUGX === null || plan.priceAnnualUGX === null) return 0;
+  return Math.max(0, plan.priceMonthlyUGX * 12 - plan.priceAnnualUGX);
 }
