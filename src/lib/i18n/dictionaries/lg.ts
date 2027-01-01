@@ -1023,11 +1023,11 @@ export const lg: Messages = {
   plans: {
     eyebrow: "ENTEEKATEEKA ZA XIAV",
     title: "Enteekateeka",
-    help: "Tandika ku bwereere. Ensasula ejja oluvannyuma lw’okusalawo emiwendo. Tewali ssente zisasulwa mu app leero.",
+    help: "Londa enteekateeka y’ensasula eya bizineensi yo. Emiwendo giri mu UGX. XiAV ejja kusooka okwekenneenya okusaba kwo.",
     coming: "Omuwendo gujja oluvannyuma",
     limits: "Okutuuka ku bintu {products}, abaguzi {customers} ne bizineensi {businesses}",
     limitsMany: "Okutuuka ku bintu {products}, abaguzi {customers} ne bizineensi {businesses}",
-    founder: "Omukulembeze akyetaaga okusalawo emiwendo n’engeri y’okusasula nga MTN Mobile Money, Airtel Money, Flutterwave oba Pesapal.",
+    founder: "XiAV ejja kwekenneenya okusaba kwo nga tannatandika nteekateeka ya kusasula. Tewali ssente ezisazibwawo zokka.",
     free: "Obwereere",
     freeSummary: "Tandika okugoberera ssente, ebintu n’abaguzi ku bizineensi emu.",
     free1: "Wandiika entunda n’ezafuluma mu kukoona",
