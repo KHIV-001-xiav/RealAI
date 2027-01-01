@@ -63,6 +63,26 @@ export async function requestXiAVPlanAction(formData: FormData): Promise<void> {
     redirect("/dashboard/plans?request=not-authorised");
   }
 
+  if (requestType === "trial") {
+    const { data: existingSubscription } = await supabase
+      .from("organization_subscriptions")
+      .select("trial_started_at")
+      .eq("organization_id", organizationId)
+      .maybeSingle();
+    if (existingSubscription?.trial_started_at) {
+      redirect("/dashboard/plans?request=trial-used");
+    }
+    const { data: previousTrial } = await supabase
+      .from("organization_subscription_requests")
+      .select("id")
+      .eq("organization_id", organizationId)
+      .eq("request_type", "trial")
+      .in("status", ["approved","in_review"])
+      .limit(1)
+      .maybeSingle();
+    if (previousTrial) redirect("/dashboard/plans?request=trial-used");
+  }
+
   const { data: pendingRequest } = await supabase
     .from("organization_subscription_requests")
     .select("id")
