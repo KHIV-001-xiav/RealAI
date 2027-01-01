@@ -93,7 +93,7 @@ export const PLAN_CATALOG: Record<PlanId, PlanDefinition> = {
       "Up to 2,500 active products and 5,000 customers",
       "100 XiAV AI questions per day",
       "25 saved AI marketing drafts per day",
-      "Advanced business insights",
+      "Larger daily AI allowance and higher activity limits",
     ],
     limits: {
       teamMembers: 5,
