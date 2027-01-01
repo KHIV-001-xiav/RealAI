@@ -221,7 +221,7 @@ export function MarketingAgent({
         method: "POST",
         credentials: "same-origin",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ message: prompt, workspaceId, locale }),
+        body: JSON.stringify({ message: prompt, workspaceId, locale, marketingDraft: true }),
       });
       const result = await response.json().catch(() => null) as
         | { ok?: boolean; message?: string; error?: string; toolsUsed?: string[] }
