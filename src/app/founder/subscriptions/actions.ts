@@ -19,6 +19,7 @@ export async function issueSubscriptionInvoiceAction(formData: FormData): Promis
   const founder = await requireFounder();
   const requestId = field(formData, "requestId");
   const customAmountRaw = field(formData, "amountUGX");
+  const requestedCycle = field(formData, "billingCycle");
   if (!/^[0-9a-f-]{36}$/i.test(requestId)) redirectStatus("invalid-request");
 
   const admin = createPlatformAdminClient();
@@ -29,8 +30,13 @@ export async function issueSubscriptionInvoiceAction(formData: FormData): Promis
     .maybeSingle();
 
   if (requestError || !request || request.request_type !== "subscription"
-      || !["pending","in_review"].includes(request.status)
-      || !request.billing_cycle) redirectStatus("request-not-invoiceable");
+      || !["pending","in_review"].includes(request.status)) redirectStatus("request-not-invoiceable");
+
+  const billingCycle = request.billing_cycle ?? requestedCycle;
+  if (billingCycle !== "monthly" && billingCycle !== "annual") redirectStatus("request-not-invoiceable");
+  if (request.plan_id !== "enterprise" && request.billing_cycle !== billingCycle) {
+    redirectStatus("request-not-invoiceable");
+  }
 
   const { data: existingInvoice } = await admin
     .from("subscription_invoices")
@@ -49,7 +55,7 @@ export async function issueSubscriptionInvoiceAction(formData: FormData): Promis
 
   if (planError || !plan) redirectStatus("plan-not-found");
 
-  const catalogAmount = request.billing_cycle === "annual"
+  const catalogAmount = billingCycle === "annual"
     ? plan.annual_price_ugx
     : plan.monthly_price_ugx;
   const customAmount = Number(customAmountRaw);
@@ -70,7 +76,7 @@ export async function issueSubscriptionInvoiceAction(formData: FormData): Promis
     subscription_request_id: request.id,
     invoice_number: invoiceNumber,
     plan_id: request.plan_id,
-    billing_cycle: request.billing_cycle,
+    billing_cycle: billingCycle,
     amount_ugx: amountUGX,
     currency: "UGX",
     status: "issued",
