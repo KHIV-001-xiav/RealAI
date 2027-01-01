@@ -78,20 +78,35 @@ export default async function PlansPage({ searchParams }: { searchParams: Search
   const selectedSubscription = selectedOrganization
     ? subscriptions.find((item) => item.organization_id === selectedOrganization.id)
     : null;
-  const currentPlan = PLAN_CATALOG[(selectedSubscription?.plan_id as PlanId) in PLAN_CATALOG
-    ? selectedSubscription?.plan_id as PlanId
-    : "free"];
+  const storedPlanId = selectedSubscription?.plan_id as PlanId | undefined;
+  const storedPlan = storedPlanId && Object.prototype.hasOwnProperty.call(PLAN_CATALOG, storedPlanId)
+    ? PLAN_CATALOG[storedPlanId]
+    : PLAN_CATALOG.free;
+  const today = new Date().toISOString().slice(0, 10);
+  const activePeriod = selectedSubscription?.status === "active"
+    && Boolean(selectedSubscription.current_period_end)
+    && (selectedSubscription.current_period_end ?? "") >= today;
+  const activeTrial = selectedSubscription?.status === "trialing"
+    && Boolean(selectedSubscription.trial_ends_at)
+    && new Date(selectedSubscription.trial_ends_at ?? 0).getTime() > Date.now();
+  const activeGrace = selectedSubscription?.status === "past_due"
+    && Boolean(selectedSubscription.grace_period_ends_at)
+    && new Date(selectedSubscription.grace_period_ends_at ?? 0).getTime() > Date.now();
+  const hasPaidEntitlement = storedPlan.id === "free" || activePeriod || activeTrial || activeGrace;
+  const currentPlan = hasPaidEntitlement ? storedPlan : PLAN_CATALOG.free;
   const activeRequest = selectedOrganization
     ? requests.find((item) => item.organization_id === selectedOrganization.id)
     : null;
 
-  const statusLabel = selectedSubscription?.status === "trialing"
-    ? "Trial"
-    : selectedSubscription?.status === "past_due"
-      ? "Payment needs attention"
-      : selectedSubscription?.status === "cancelled" || selectedSubscription?.status === "expired"
-        ? "Free access after expiry"
-        : "Active";
+  const statusLabel = activeTrial
+    ? "30-day trial"
+    : activeGrace
+      ? "Payment grace period"
+      : storedPlan.id !== "free" && !hasPaidEntitlement
+        ? "Paid period ended · Free access"
+        : selectedSubscription?.cancel_at_period_end
+          ? "Active · ends at period end"
+          : "Active";
 
   return (
     <DashboardShell email={email} displayName={displayName} activeSection="plans">
@@ -148,6 +163,9 @@ export default async function PlansPage({ searchParams }: { searchParams: Search
                 <ul>{plan.benefits.map((benefit) => <li key={benefit}>{benefit}</li>)}</ul>
                 <p className="muted">
                   Capacity: {limitLabel(plan.limits.teamMembers)} team members · {limitLabel(plan.limits.products)} products · {limitLabel(plan.limits.customers)} customers.
+                </p>
+                <p className="muted">
+                  Daily allowance: {limitLabel(plan.limits.aiQuestionsPerDay)} AI questions · {limitLabel(plan.limits.marketingDraftsPerDay)} marketing drafts.
                 </p>
                 {manageableOrganizations.length > 0 ? (
                   <form action={requestXiAVPlanAction} className="plan-request-form">
