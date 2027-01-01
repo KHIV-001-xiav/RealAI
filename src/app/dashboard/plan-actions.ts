@@ -66,11 +66,14 @@ export async function requestXiAVPlanAction(formData: FormData): Promise<void> {
   if (requestType === "trial") {
     const { data: existingSubscription } = await supabase
       .from("organization_subscriptions")
-      .select("trial_started_at")
+      .select("plan_id,status,trial_started_at")
       .eq("organization_id", organizationId)
       .maybeSingle();
     if (existingSubscription?.trial_started_at) {
       redirect("/dashboard/plans?request=trial-used");
+    }
+    if (!existingSubscription || existingSubscription.plan_id !== "free" || existingSubscription.status !== "active") {
+      redirect("/dashboard/plans?request=trial-not-eligible");
     }
     const { data: previousTrial } = await supabase
       .from("organization_subscription_requests")
