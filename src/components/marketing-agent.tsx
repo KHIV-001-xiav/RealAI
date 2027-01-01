@@ -217,11 +217,11 @@ export function MarketingAgent({
     setDraft("");
     setNotice("The Marketing Agent is checking this workspace's product and sales records…");
     try {
-      const response = await fetch("/api/agent", {
+      const response = await fetch("/api/marketing/draft", {
         method: "POST",
         credentials: "same-origin",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ message: prompt, workspaceId, locale, marketingDraft: true }),
+        body: JSON.stringify({ message: prompt, workspaceId, locale }),
       });
       const result = await response.json().catch(() => null) as
         | { ok?: boolean; message?: string; error?: string; toolsUsed?: string[] }
