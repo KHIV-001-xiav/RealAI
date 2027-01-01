@@ -1,0 +1,1 @@
+create unique index if not exists xiav_one_invoice_per_request on public.subscription_invoices (subscription_request_id) where subscription_request_id is not null and status <> 'void';
