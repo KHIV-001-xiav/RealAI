@@ -19,6 +19,7 @@ const requestMessages: Record<string, string> = {
   "not-authorised": "Only the business owner or an admin can request a subscription.",
   unavailable: "Subscription requests are temporarily unavailable.",
   "trial-used": "This business has already used its Pro trial. Choose a paid plan or contact XiAV for help.",
+  "trial-not-eligible": "The Pro trial is available to businesses currently on Free. It cannot be used to switch from an existing paid plan.",
 };
 
 function planPrice(plan: (typeof PLAN_CATALOG)[PlanId], cycle: "monthly" | "annual") {
@@ -55,7 +56,7 @@ export default async function PlansPage({ searchParams }: { searchParams: Search
         supabase.from("organizations").select("id,name,default_currency,is_archived")
           .in("id", organizationIds).eq("is_archived", false),
         supabase.from("organization_subscriptions")
-          .select("organization_id,plan_id,status,billing_cycle,current_period_end,trial_ends_at,grace_period_ends_at,cancel_at_period_end")
+          .select("organization_id,plan_id,status,billing_cycle,current_period_end,trial_started_at,trial_ends_at,grace_period_ends_at,cancel_at_period_end")
           .in("organization_id", organizationIds),
         supabase.from("organization_subscription_requests")
           .select("id,organization_id,plan_id,request_type,billing_cycle,status,created_at")
@@ -213,7 +214,7 @@ export default async function PlansPage({ searchParams }: { searchParams: Search
                 ) : (
                   <p className="muted">Only a business owner or admin can request a plan.</p>
                 )}
-                {plan.id === "pro" && manageableOrganizations.length > 0 ? (
+                {plan.id === "pro" && manageableOrganizations.length > 0 && currentPlan.id === "free" && !selectedSubscription?.trial_started_at ? (
                   <form action={requestXiAVPlanAction} className="plan-trial-form">
                     <input type="hidden" name="organizationId" value={selectedOrganization?.id} />
                     <input type="hidden" name="planId" value="pro" />
