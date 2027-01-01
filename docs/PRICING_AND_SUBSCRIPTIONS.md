@@ -36,8 +36,9 @@ The limits are initial rollout caps, not claims that one tier is suitable for ev
 
 - A subscription covers one XiAV business workspace. Multi-location management is not part of these launch entitlements.
 - Product, customer, team-member, monthly order and cash-book caps are enforced by database triggers. Existing records are not deleted when a workspace reaches a cap; new writes that exceed it are rejected.
-- The Agent API checks the daily AI allowance before calling the AI provider. Marketing Agent generation consumes both the AI allowance and the separate marketing-draft allowance atomically.
+- The Agent API checks the daily AI allowance before calling the AI provider. The Marketing Agent uses its own server endpoint, which consumes both the AI allowance and the separate marketing-draft allowance atomically. The server determines the meter from the endpoint path, not from a client-supplied quota flag.
 - Video generation is not included in the subscription allowance. It remains a separate, explicitly confirmed, pay-as-you-go action because the video provider charges by generated duration/job.
+- Advanced-insights tier gating, priority support, custom integrations and multi-location capability are not launch entitlements. Do not sell them as plan benefits until they have been shipped, tested and included in the plan catalogue.
 - Enterprise limits and service commitments must be written into the individual proposal. Do not promise integrations, priority support or multi-location capability unless separately built and expressly agreed.
 
 ## 3. Workspace subscription state
