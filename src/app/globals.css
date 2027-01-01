@@ -4010,3 +4010,37 @@ body {
   .founder-verification-card-heading { flex-direction: column; }
   .founder-verification-review > div button { flex: 1 1 100%; }
 }
+
+
+/* Premium XiAV plan comparison */
+.plans-grid-premium .plan-card {
+  min-width: 0;
+  margin: 0 0 14px;
+  padding: 21px;
+  align-content: start;
+  border-color: rgba(139, 165, 197, .22);
+  background: linear-gradient(155deg, rgba(18, 34, 55, .96), rgba(10, 19, 33, .96));
+}
+.plans-grid-premium .plan-card-featured {
+  border-color: rgba(214, 178, 111, .68);
+  box-shadow: 0 16px 38px rgba(0, 0, 0, .22), inset 0 0 0 1px rgba(214, 178, 111, .1);
+  background: linear-gradient(155deg, rgba(34, 43, 56, .98), rgba(12, 24, 40, .98));
+}
+.plans-grid-premium .plan-card .eyebrow { color: #d6b26f; letter-spacing: .12em; }
+.plans-grid-premium .plan-price { display: block; font-size: clamp(1.35rem, 2vw, 1.75rem); line-height: 1.15; }
+.plans-grid-premium .plan-card ul { gap: 9px; }
+.plans-grid-premium .plan-card li { position: relative; padding-left: 18px; color: var(--text); font-size: .88rem; line-height: 1.45; }
+.plans-grid-premium .plan-card li::before { content: "✓"; position: absolute; left: 0; color: #d6b26f; font-weight: 800; }
+.plans-grid-premium .plan-request-form,
+.plans-grid-premium .plan-trial-form { display: grid; gap: 10px; margin-top: 4px; }
+.plans-grid-premium .plan-request-form select { width: 100%; }
+.plans-grid-premium .plan-trial-form { padding-top: 12px; border-top: 1px solid var(--line); }
+.plan-billing-note {
+  margin: 12px 0 24px;
+  padding: 18px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: rgba(12, 21, 35, .68);
+}
+.plan-billing-note h2 { margin: 0 0 9px; font-size: 1rem; }
+.plan-billing-note p { margin: 7px 0; color: var(--muted); font-size: .84rem; line-height: 1.6; }
