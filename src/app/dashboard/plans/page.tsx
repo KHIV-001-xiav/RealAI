@@ -6,10 +6,11 @@ import { LanguageSettings } from "@/components/language-picker";
 import { preferredPersonName } from "@/lib/profile/prefs";
 import { annualSavingUGX, formatUGX, PLAN_CATALOG, type PlanId } from "@/lib/plans/catalog";
 import { requestXiAVPlanAction } from "@/app/dashboard/plan-actions";
+import { startXiAVSubscriptionPaymentAction } from "@/app/dashboard/subscription-payment-actions";
 
 export const dynamic = "force-dynamic";
 
-type SearchParams = Promise<{ request?: string }>;
+type SearchParams = Promise<{ request?: string; payment?: string }>;
 
 const requestMessages: Record<string, string> = {
   submitted: "Your request has been received. XiAV will review it and contact the business owner about the next step.",
@@ -20,6 +21,22 @@ const requestMessages: Record<string, string> = {
   unavailable: "Subscription requests are temporarily unavailable.",
   "trial-used": "This business has already used its Pro trial. Choose a paid plan or contact XiAV for help.",
   "trial-not-eligible": "The Pro trial is available to businesses currently on Free. It cannot be used to switch from an existing paid plan.",
+};
+
+const paymentMessages: Record<string, string> = {
+  success: "Payment verified successfully. Your paid plan is now active.",
+  "pending-verification": "Your payment is being checked. Paid access will activate only after provider verification.",
+  review: "A payment was received, but XiAV must review its amount or currency before activating the plan.",
+  failed: "The payment was not completed. No paid access was granted.",
+  cancelled: "You cancelled the payment. No subscription changes were made.",
+  "not-confirmed": "XiAV could not confirm this payment. No paid access was granted.",
+  "not-configured": "Online checkout is not ready yet. XiAV is completing its Flutterwave merchant setup.",
+  "invalid-invoice": "The selected invoice is invalid. Refresh the page and try again.",
+  "invoice-unavailable": "This invoice is no longer available for payment.",
+  "not-authorised": "Only this workspace's owner or an admin can pay its subscription invoice.",
+  "email-required": "Add a valid email address to your XiAV account before paying online.",
+  "checkout-unavailable": "The checkout could not be started. Refresh and try again.",
+  "checkout-failed": "Flutterwave could not create the checkout. No paid access was granted; please try again.",
 };
 
 function planPrice(plan: (typeof PLAN_CATALOG)[PlanId], cycle: "monthly" | "annual") {
@@ -44,6 +61,10 @@ export default async function PlansPage({ searchParams }: { searchParams: Search
     .select("display_name").eq("id", claims.sub).maybeSingle();
   const displayName = preferredPersonName(profile?.display_name, email);
   const params = await searchParams;
+  const checkoutConfigured = Boolean(
+    process.env.XIAV_FLUTTERWAVE_SECRET_KEY?.trim() &&
+    process.env.XIAV_FLUTTERWAVE_WEBHOOK_HASH?.trim()
+  );
 
   const { data: memberships } = await supabase.from("organization_members")
     .select("organization_id,role")
@@ -132,6 +153,9 @@ export default async function PlansPage({ searchParams }: { searchParams: Search
         {params.request && requestMessages[params.request] ? (
           <p className="module-helper" role="status">{requestMessages[params.request]}</p>
         ) : null}
+        {params.payment && paymentMessages[params.payment] ? (
+          <p className="module-helper" role="status">{paymentMessages[params.payment]}</p>
+        ) : null}
 
         {selectedOrganization && canManageSelectedOrganization ? (
           <section className="plan-current" aria-label="Current subscription">
@@ -148,12 +172,19 @@ export default async function PlansPage({ searchParams }: { searchParams: Search
               <p className="module-helper">Request in progress: {PLAN_CATALOG[activeRequest.plan_id as PlanId]?.name ?? activeRequest.plan_id} · {activeRequest.request_type === "trial" ? "30-day trial" : activeRequest.billing_cycle ?? "custom"} · {activeRequest.status.replace("_"," ")}.</p>
             ) : null}
             {invoices.filter((invoice) => invoice.organization_id === selectedOrganization.id).slice(0, 3).map((invoice) => (
-              <p className="module-helper" key={invoice.id}>
-                Invoice {invoice.invoice_number} · {formatUGX(Number(invoice.amount_ugx))} · {invoice.status}
-                {invoice.status === "issued" || invoice.status === "overdue"
-                  ? " — use the payment instructions shared by XiAV; access changes after payment verification."
-                  : ""}
-              </p>
+              <div className="module-helper" key={invoice.id}>
+                <p>Invoice {invoice.invoice_number} · {formatUGX(Number(invoice.amount_ugx))} · {invoice.status}</p>
+                {invoice.status === "issued" || invoice.status === "overdue" ? (
+                  checkoutConfigured ? (
+                    <form action={startXiAVSubscriptionPaymentAction}>
+                      <input type="hidden" name="invoiceId" value={invoice.id} />
+                      <button className="secondary-button" type="submit">Pay securely with Flutterwave</button>
+                    </form>
+                  ) : (
+                    <p>Online checkout is being configured. XiAV will activate paid access only after payment verification.</p>
+                  )
+                ) : null}
+              </div>
             ))}
           </section>
         ) : selectedOrganization ? (
@@ -232,9 +263,10 @@ export default async function PlansPage({ searchParams }: { searchParams: Search
         </div>
 
         <section className="plan-billing-note">
-          <h2>How billing works during launch</h2>
-          <p>Choose a plan and submit a request. XiAV will review the request and issue a UGX invoice or contact the business owner. A paid plan activates only after XiAV verifies the payment and updates the subscription.</p>
-          <p>No automatic renewals or silent charges. The payment methods and any applicable taxes will be shown on the invoice. A business’s own customer-payment connections are separate from XiAV subscription billing.</p>
+          <h2>How subscription payments work</h2>
+          <p>Choose a plan and submit a request. XiAV reviews it and issues a UGX invoice. The workspace owner or admin can then pay through XiAV’s Flutterwave checkout using the payment methods enabled for the XiAV merchant account.</p>
+          <p>XiAV verifies the transaction directly with Flutterwave and checks the invoice reference, exact amount and UGX currency before activating paid access. A browser redirect or payment screenshot alone never activates a subscription. Business owners’ own payment gateway accounts remain separate from XiAV subscription collection.</p>
+          <p>No automatic renewals or silent charges. Subscriptions are prepaid. When a paid period ends without renewal, business records remain available and the workspace returns to Free limits.</p>
           <p>When a paid period ends without renewal, business records remain available. The workspace returns to Free limits after any applicable grace period; XiAV does not delete business data because a subscription expires.</p>
         </section>
       </section>
