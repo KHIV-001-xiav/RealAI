@@ -126,27 +126,27 @@ export async function HomeScreen({
 
         <section className="wallet-card glass-card" aria-labelledby="business-pulse-title">
           <div className="wallet-card-top">
-            <h2 id="business-pulse-title">Business Pulse</h2>
-            <span className="eyebrow">READ-ONLY</span>
+            <h2 id="business-pulse-title">{messages.home.businessPulseTitle}</h2>
+            <span className="eyebrow">{messages.home.businessPulseReadOnly}</span>
           </div>
           <div className="wallet-grid">
             <article>
-              <span>Pending approvals</span>
+              <span>{messages.home.pendingApprovals}</span>
               <strong>{countFigure(data.badges.approvals)}</strong>
-              <small><Link href="/dashboard/approvals">Review</Link></small>
+              <small><Link href="/dashboard/approvals">{messages.home.reviewApprovals}</Link></small>
             </article>
             <article>
-              <span>New order requests</span>
+              <span>{messages.home.newOrderRequests}</span>
               <strong>{countFigure(data.badges.orders)}</strong>
-              <small><Link href="/dashboard/orders">Open orders</Link></small>
+              <small><Link href="/dashboard/orders">{messages.home.openOrders}</Link></small>
             </article>
             <article>
-              <span>Products low on stock</span>
+              <span>{messages.home.productsLowOnStock}</span>
               <strong>{countFigure(data.badges.stock)}</strong>
-              <small><Link href="/dashboard/inventory">View stock</Link></small>
+              <small><Link href="/dashboard/inventory">{messages.home.viewStock}</Link></small>
             </article>
           </div>
-          <p className="muted">A quick summary from saved business records. A dash means XiAV could not verify that count. Nothing is changed.</p>
+          <p className="muted">{messages.home.businessPulseHelp}</p>
         </section>
 
         {data.stories.length > 0 ? (
