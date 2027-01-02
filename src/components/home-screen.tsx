@@ -26,6 +26,10 @@ function walletFigure(amount: number): string {
   return Math.round(amount).toLocaleString("en-UG");
 }
 
+function countFigure(value: number | null): string {
+  return value === null ? "—" : value.toLocaleString("en-UG");
+}
+
 const HELPER_COLORS: Record<string, string> = {
   sales: "#12B886",
   marketing: "#7C5CFF",
@@ -119,6 +123,31 @@ export async function HomeScreen({
 
           <TalkHero />
         </div>
+
+        <section className="wallet-card glass-card" aria-labelledby="business-pulse-title">
+          <div className="wallet-card-top">
+            <h2 id="business-pulse-title">Business Pulse</h2>
+            <span className="eyebrow">READ-ONLY</span>
+          </div>
+          <div className="wallet-grid">
+            <article>
+              <span>Pending approvals</span>
+              <strong>{countFigure(data.badges.approvals)}</strong>
+              <small><Link href="/dashboard/approvals">Review</Link></small>
+            </article>
+            <article>
+              <span>New order requests</span>
+              <strong>{countFigure(data.badges.orders)}</strong>
+              <small><Link href="/dashboard/orders">Open orders</Link></small>
+            </article>
+            <article>
+              <span>Products low on stock</span>
+              <strong>{countFigure(data.badges.stock)}</strong>
+              <small><Link href="/dashboard/inventory">View stock</Link></small>
+            </article>
+          </div>
+          <p className="muted">A quick summary from saved business records. A dash means XiAV could not verify that count. Nothing is changed.</p>
+        </section>
 
         {data.stories.length > 0 ? (
           <section className="story-row" aria-label={messages.home.whatsNew}>

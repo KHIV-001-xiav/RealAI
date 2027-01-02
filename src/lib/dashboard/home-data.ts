@@ -129,7 +129,7 @@ export async function loadHomeDashboardData(): Promise<HomeDashboardData> {
         .limit(200),
       supabase
         .from("products")
-        .select("id,name,reorder_level,image_path")
+        .select("id,name,reorder_level,image_path", { count: "exact" })
         .in("organization_id", activeIds)
         .eq("is_active", true)
         .limit(500),
@@ -140,14 +140,14 @@ export async function loadHomeDashboardData(): Promise<HomeDashboardData> {
       })),
       supabase
         .from("approval_requests")
-        .select("id,title,created_at")
+        .select("id,title,created_at", { count: "exact" })
         .in("organization_id", activeIds)
         .eq("status", "pending")
         .order("created_at", { ascending: false })
         .limit(8),
       supabase
         .from("storefront_order_requests")
-        .select("id,request_number,customer_name,created_at,items")
+        .select("id,request_number,customer_name,created_at,items", { count: "exact" })
         .in("organization_id", activeIds)
         .eq("status", "new")
         .order("created_at", { ascending: false })
@@ -386,9 +386,13 @@ export async function loadHomeDashboardData(): Promise<HomeDashboardData> {
       },
     ];
 
-    const approvalsCount = approvalResult.error ? null : pendingApprovals.length;
-    const ordersCount = storeOrderResult.error ? null : newOrders.length;
-    const stockCount = productResult.error || !stockSnapshot.complete ? null : lowStock.length;
+    // Use exact database counts for the capped approval/order previews. Stock is
+    // shown only when the complete active-product set fits within the 500-row read.
+    const approvalsCount = approvalResult.error || approvalResult.count === null ? null : approvalResult.count;
+    const ordersCount = storeOrderResult.error || storeOrderResult.count === null ? null : storeOrderResult.count;
+    const stockCount = productResult.error || productResult.count === null || productResult.count > 500 || !stockSnapshot.complete
+      ? null
+      : lowStock.length;
     const notificationCount =
       approvalsCount == null && ordersCount == null
         ? null
