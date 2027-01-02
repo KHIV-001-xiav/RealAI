@@ -66,6 +66,16 @@ export async function startXiAVSubscriptionPaymentAction(formData: FormData): Pr
   const customerName = (profile?.display_name || organization?.name || "XiAV customer").slice(0, 120);
 
   const admin = createPlatformAdminClient();
+  const { data: reviewAttempt, error: reviewError } = await admin
+    .from("xiav_subscription_payment_attempts")
+    .select("id")
+    .eq("invoice_id", invoice.id)
+    .eq("status", "under_review")
+    .limit(1)
+    .maybeSingle();
+  if (reviewError) plansResult("checkout-unavailable");
+  if (reviewAttempt) plansResult("payment-review");
+
   const { data: existingAttempt, error: existingError } = await admin
     .from("xiav_subscription_payment_attempts")
     .select("id,checkout_url,status")
