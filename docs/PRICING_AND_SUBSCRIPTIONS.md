@@ -1,6 +1,6 @@
 # XiAV pricing and subscription operating rules
 
-Status: proposed launch configuration; staged for review, not yet a public billing launch.
+Status: production subscription release deployed on 2 January 2027. XiAV plans, workspace entitlements, owner/admin plan requests, founder-issued invoices and manual payment verification are live. Automatic subscription checkout, recurring debit, renewal and payment-provider webhooks are not enabled.
 
 ## 1. Pricing
 
@@ -87,13 +87,22 @@ The invoice table includes provider/reference fields so a later integration can 
 - Usage records are private. Signed-in users can only consume usage for a workspace where they are a member; the RPC applies the current server-side plan limit and resets the counter by Kampala calendar day.
 - Merchant checkout credentials, merchant payment attempts and merchant settlements remain separate from XiAV subscription billing.
 
-## 7. Release sequence
+## 7. Release status and remaining launch work
 
-1. Review the plan names, UGX amounts and caps with the founder.
-2. Apply the additive subscription migrations to the production Supabase project.
-3. Deploy the app containing the plan page, request action, usage gate and founder invoice console.
-4. Verify Free backfill, one paid plan request, one invoice, manual verification and a one-time Pro trial in a controlled test workspace.
-5. Configure the real XiAV-owned subscription collection account before advertising instant online payment. Until then, communicate the manual invoice process clearly.
-6. Monitor daily AI use, failed AI calls, support load, customer conversion and plan limit rejections before revising caps.
+Completed on 2 January 2027:
+- Reviewed the five UGX plan definitions and workspace caps.
+- Applied all ten reviewed subscription migrations to the production Supabase project.
+- Backfilled all nine existing production workspaces to Free.
+- Deployed the web application, including the business plan page and founder subscription console, to the production Vercel project.
+- Verified the production plan catalogue, workspace backfill, RLS on all five subscription tables, and founder-only activation permissions.
+- Ran rollback-only production smoke tests for AI/marketing usage metering, Pro trial activation, and the full paid-plan request → invoice → verified-payment → plan activation lifecycle. Smoke-test records were rolled back; no real workspace was upgraded.
 
-Production database and deployment are intentionally not changed by this branch. The migrations have been applied only to the development Supabase project for validation.
+Remaining before advertising online subscription payments:
+1. Exercise the request and invoice journey with a real consenting pilot business, without marking a payment received until actual settlement is independently confirmed.
+2. Confirm XiAV's legal entity, invoice wording, tax treatment, payment instructions, customer-support contact and refund/cancellation policy.
+3. Connect a XiAV-owned subscription collection account and implement verified provider callbacks before offering automated online payment or renewal.
+4. Reconnect the Vercel project to its Git repository so future pushes to the production branch trigger normal Git deployments. The current release was deployed from the merged Git commit, but the project did not report an active Git-linked project connection at release time.
+5. Repair and test the GitHub Actions `SUPABASE_DB_URL` secret before the next CLI-driven production migration. The subscription migrations for this release were applied through the authenticated Supabase management connection because the GitHub database-URL workflow was failing authentication.
+6. Monitor daily AI use, failed AI calls, support load, customer conversion and plan-limit rejections before changing the published caps.
+
+Do not describe the current launch as automatic checkout, automatic debit, automatic renewal or provider-verified payment. The current Founder Console supports manual invoice issue and manual settlement verification only.
