@@ -27,6 +27,7 @@ const paymentMessages: Record<string, string> = {
   success: "Payment verified successfully. Your paid plan is now active.",
   "pending-verification": "Your payment is being checked. Paid access will activate only after provider verification.",
   review: "A payment was received, but XiAV must review its amount or currency before activating the plan.",
+  "payment-review": "A previous payment is still under review. Please contact XiAV before trying to pay this invoice again.",
   failed: "The payment was not completed. No paid access was granted.",
   cancelled: "You cancelled the payment. No subscription changes were made.",
   "not-confirmed": "XiAV could not confirm this payment. No paid access was granted.",
@@ -266,8 +267,7 @@ export default async function PlansPage({ searchParams }: { searchParams: Search
           <h2>How subscription payments work</h2>
           <p>Choose a plan and submit a request. XiAV reviews it and issues a UGX invoice. The workspace owner or admin can then pay through XiAV’s Flutterwave checkout using the payment methods enabled for the XiAV merchant account.</p>
           <p>XiAV verifies the transaction directly with Flutterwave and checks the invoice reference, exact amount and UGX currency before activating paid access. A browser redirect or payment screenshot alone never activates a subscription. Business owners’ own payment gateway accounts remain separate from XiAV subscription collection.</p>
-          <p>No automatic renewals or silent charges. Subscriptions are prepaid. When a paid period ends without renewal, business records remain available and the workspace returns to Free limits.</p>
-          <p>When a paid period ends without renewal, business records remain available. The workspace returns to Free limits after any applicable grace period; XiAV does not delete business data because a subscription expires.</p>
+          <p>No automatic renewals or silent charges. Subscriptions are prepaid. When a paid period ends without renewal, business records remain available and the workspace returns to Free limits after any applicable grace period.</p>
         </section>
       </section>
     </DashboardShell>
