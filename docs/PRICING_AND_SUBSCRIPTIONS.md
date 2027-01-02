@@ -1,6 +1,6 @@
 # XiAV pricing and subscription operating rules
 
-Status: production subscription release deployed on 2 January 2027. XiAV plans, workspace entitlements, owner/admin plan requests, founder-issued invoices and manual payment verification are live. Automatic subscription checkout, recurring debit, renewal and payment-provider webhooks are not enabled.
+Status: production subscription foundation deployed on 2 January 2027. XiAV plans, workspace entitlements, owner/admin plan requests and founder-issued invoices are live. A separate XiAV-owned Flutterwave hosted checkout, callback/webhook verification and payment activation flow is implemented in PR #96; it remains disabled until XiAV completes provider onboarding and configures its own live credentials. Recurring debit and automatic renewal are not enabled.
 
 ## 1. Pricing
 
@@ -65,9 +65,9 @@ Cancellation is not an automatic renewal operation. The current launch has no cu
 5. The founder checks the actual bank, mobile-money or provider settlement record. The Founder Console requires the payment method, reference and an explicit manual confirmation.
 6. The server-side activation function verifies that the acting account is a XiAV platform administrator, marks the invoice paid and activates the subscription period atomically.
 
-The current flow is **manual verification**. It is not a live Pesapal, Flutterwave, MTN MoMo or Airtel Money subscription checkout. Merchant payment connections configured by an individual business are for that business's own customers and must never be reused for XiAV SaaS fees.
+The automated checkout implementation uses XiAV's own Flutterwave merchant account, not a business workspace's merchant connection. It offers a hosted UGX checkout, receives callbacks/webhooks, then independently retrieves the transaction from Flutterwave and checks the transaction reference, successful status, exact invoice amount and currency. A private payment-attempt ledger and service-role-only database function activate the subscription atomically and safely handle duplicate webhook delivery. A payment redirect, customer screenshot or client-submitted reference never activates access.
 
-The invoice table includes provider/reference fields so a later integration can reconcile provider callbacks. A future automated provider integration must verify webhook signatures, amount, currency, invoice identity, idempotency and settlement status before activating access.
+The checkout is fail-closed and remains unavailable until XiAV's Flutterwave merchant account is approved and the two server-only production variables `XIAV_FLUTTERWAVE_SECRET_KEY` and `XIAV_FLUTTERWAVE_WEBHOOK_HASH` are configured, with the webhook registered at `https://xiav.business/api/subscriptions/flutterwave/webhook`. See [XiAV Subscription Payments Setup](./XIAV_SUBSCRIPTION_PAYMENTS_SETUP.md). Manual founder settlement verification remains available as the fallback for invoices. Merchant payment connections configured by an individual business are for that business's own customers and must never be reused for XiAV SaaS fees.
 
 ## 5. Payment, expiry and data rules
 
@@ -100,7 +100,7 @@ Completed on 2 January 2027:
 Remaining before advertising online subscription payments:
 1. Exercise the request and invoice journey with a real consenting pilot business, without marking a payment received until actual settlement is independently confirmed.
 2. Confirm XiAV's legal entity, invoice wording, tax treatment, payment instructions, customer-support contact and refund/cancellation policy.
-3. Connect a XiAV-owned subscription collection account and implement verified provider callbacks before offering automated online payment or renewal.
+3. Complete XiAV's own Flutterwave Uganda merchant onboarding, set the two Sensitive Production environment variables, register the webhook and pass the low-value live-payment/settlement checklist before advertising live online payments.
 4. Reconnect the Vercel project to its Git repository so future pushes to the production branch trigger normal Git deployments. The current release was deployed from the merged Git commit, but the project did not report an active Git-linked project connection at release time.
 5. Repair and test the GitHub Actions `SUPABASE_DB_URL` secret before the next CLI-driven production migration. The subscription migrations for this release were applied through the authenticated Supabase management connection because the GitHub database-URL workflow was failing authentication.
 6. Monitor daily AI use, failed AI calls, support load, customer conversion and plan-limit rejections before changing the published caps.
