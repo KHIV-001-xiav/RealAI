@@ -1023,11 +1023,11 @@ export const sw: Messages = {
   plans: {
     eyebrow: "MIPANGO YA XIAV",
     title: "Mipango",
-    help: "Anza bure. Mipango ya kulipia itaongezwa baada ya bei na njia za malipo kuamuliwa. Hakuna malipo yanayochukuliwa kwenye programu leo.",
+    help: "Chagua mpango wa biashara yako. Bei zimeonyeshwa kwa UGX. XiAV itakagua ombi kabla ya mpango kuwashwa.",
     coming: "Bei inakuja baadaye",
     limits: "Hadi bidhaa {products}, wateja {customers} na biashara {businesses}",
     limitsMany: "Hadi bidhaa {products}, wateja {customers} na biashara {businesses}",
-    founder: "Mwanzilishi bado anahitaji kuchagua bei na njia ya malipo kama MTN Mobile Money, Airtel Money, Flutterwave au Pesapal.",
+    founder: "XiAV itakagua maombi ya mipango. Hakuna malipo ya moja kwa moja au kujisasisha wakati wa uzinduzi wa mwanzo.",
     free: "Bure",
     freeSummary: "Anza kufuatilia pesa, bidhaa na wateja kwa biashara moja.",
     free1: "Andika mauzo na matumizi kwa kugusa mara chache",

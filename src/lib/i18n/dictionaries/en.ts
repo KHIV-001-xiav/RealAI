@@ -1019,11 +1019,11 @@ export const en = {
   plans: {
     eyebrow: "XIAV PLANS",
     title: "Plans",
-    help: "Start free. Paid plans will be added after prices and payment methods are decided. No payment is taken in the app today.",
+    help: "Choose a plan for one business workspace. Prices are in UGX. Subscription requests are reviewed before activation.",
     coming: "Price coming soon",
     limits: "Up to {products} products, {customers} customers and {businesses} business",
     limitsMany: "Up to {products} products, {customers} customers and {businesses} businesses",
-    founder: "The founder still needs to choose prices and a payment method such as MTN Mobile Money, Airtel Money, Flutterwave or Pesapal.",
+    founder: "Plan requests are reviewed by XiAV. No automatic renewal or charge is made during the initial rollout.",
     free: "Free",
     freeSummary: "Start tracking money, stock and customers for one business.",
     free1: "Record sales and expenses in a few taps",

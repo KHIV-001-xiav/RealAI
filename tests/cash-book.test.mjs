@@ -148,10 +148,17 @@ test("daily spoken summary uses real totals and plain words", () => {
   assert.match(spoken, /Maize flour/);
 });
 
-test("plan catalogue keeps prices as placeholders and limits in one place", () => {
-  assert.equal(PLAN_CATALOG.free.priceLabel, "Price coming soon");
-  assert.equal(PLAN_CATALOG.pro.priceLabel, "Price coming soon");
+test("XiAV tiered UGX plan catalogue keeps prices, annual savings and caps together", () => {
+  assert.equal(PLAN_CATALOG.free.priceLabel, "Free");
+  assert.equal(PLAN_CATALOG.start.priceMonthlyUGX, 20000);
+  assert.equal(PLAN_CATALOG.start.priceAnnualUGX, 200000);
+  assert.equal(PLAN_CATALOG.pro.priceMonthlyUGX, 59000);
+  assert.equal(PLAN_CATALOG.pro.priceAnnualUGX, 590000);
+  assert.equal(PLAN_CATALOG.business.priceMonthlyUGX, 149000);
+  assert.equal(PLAN_CATALOG.business.priceAnnualUGX, 1490000);
+  assert.equal(PLAN_CATALOG.pro.featured, true);
   assert.equal(getPlan("unknown").id, "free");
   assert.equal(isWithinPlanLimit(79, PLAN_CATALOG.free.limits.products), true);
   assert.equal(isWithinPlanLimit(80, PLAN_CATALOG.free.limits.products), false);
+  assert.equal(isWithinPlanLimit(100000, PLAN_CATALOG.enterprise.limits.products), true);
 });

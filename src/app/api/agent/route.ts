@@ -131,6 +131,29 @@ export async function POST(request: NextRequest) {
     }
 
     activeWorkspaceId = organization.id;
+
+    // Meter AI work before invoking the provider. Marketing generation consumes
+    // both the AI allowance and the separate marketing-draft allowance.
+    const isMarketingDraftRequest = new URL(request.url).pathname === "/api/marketing/draft";
+    const usageResult = await supabase.rpc("consume_xiav_agent_usage", {
+      p_organization_id: organization.id,
+      p_is_marketing: isMarketingDraftRequest,
+    });
+    const usage = usageResult.data as { allowed?: unknown; metric?: unknown } | null;
+    if (usageResult.error) {
+      console.error("[XiAV plan usage check failed]", usageResult.error.code ?? "UsageMeterError");
+      return jsonError("XiAV could not check this business's plan allowance. Please try again.", 503);
+    }
+    if (!usage || usage.allowed !== true) {
+      const marketingLimit = usage?.metric === "marketing_drafts";
+      return jsonError(
+        marketingLimit
+          ? "This business has reached today's marketing-draft allowance. It refreshes at midnight East Africa Time."
+          : "This business has reached today's XiAV AI allowance. It refreshes at midnight East Africa Time.",
+        429,
+      );
+    }
+
     const locale = typeof body.locale === "string" ? parseLocale(body.locale) : await getRequestLocale();
     const result = await runXiAVAgent({
       supabase,
