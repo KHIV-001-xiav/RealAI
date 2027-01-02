@@ -7,6 +7,12 @@ on:
     paths:
       - "apps/mobile/**"
       - ".github/workflows/android-test-apk.yml"
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "apps/mobile/**"
+      - ".github/workflows/android-test-apk.yml"
   workflow_dispatch:
 
 permissions:
@@ -86,6 +92,9 @@ jobs:
           config.expo.icon = "./assets/xiav-app-icon.png";
           config.expo.splash.image = "./assets/xiav-primary-logo.png";
           config.expo.android.adaptiveIcon.foregroundImage = "./assets/xiav-app-icon.png";
+          // Give internal test builds their own identity so they can coexist with production XiAV.
+          config.expo.name = "XiAV Test";
+          config.expo.android.package = "com.xiav.app.dev";
           fs.writeFileSync("app.json", JSON.stringify(config, null, 2));
           NODE
 
@@ -126,6 +135,11 @@ jobs:
           set -euo pipefail
           APK="app/build/outputs/apk/release/app-release.apk"
           test -s "$APK"
+          APP_ID="$("$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging "$APK" | sed -n "s/^package: name='\\([^']*\\)'.*/\\1/p")"
+          if [[ "$APP_ID" != "com.xiav.app.dev" ]]; then
+            echo "Expected isolated XiAV test application ID, got: $APP_ID"
+            exit 1
+          fi
           unzip -Z1 "$APK" | grep -qx "assets/index.android.bundle"
           unzip -p "$APK" assets/index.android.bundle | strings > /tmp/xiav-js-strings.txt
           grep -Fq "https://yqfgqitwsrvvujdykeem.supabase.co" /tmp/xiav-js-strings.txt
